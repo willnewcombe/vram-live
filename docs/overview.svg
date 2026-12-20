@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="532" viewBox="0 0 1200 532" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif" fill="#f0f5fc">
+  <title id="title">VRAM Live 3.2 beta for Windows 11 x64</title>
+  <desc id="desc">Illustrative dashboard for a GeForce RTX 3090 Ti. Both error patterns repeated in this example. Of 128 held buffers, six show the main pattern, three show the second and 119 are reserved. Physical memory can still move.</desc>
+  <defs>
+    <radialGradient id="sky" cx="11%" cy="14%" r="83%">
+      <stop stop-color="#193957"/>
+      <stop offset=".55" stop-color="#101e33"/>
+      <stop offset="1" stop-color="#09101d"/>
+    </radialGradient>
+    <linearGradient id="tile" x2=".5" y2="1">
+      <stop stop-color="#254e79"/>
+      <stop offset=".5" stop-color="#0e2245"/>
+      <stop offset="1" stop-color="#06102b"/>
+    </linearGradient>
+    <linearGradient id="die" x2=".5" y2="1">
+      <stop stop-color="#d9fff3"/>
+      <stop offset=".55" stop-color="#35f6d1"/>
+      <stop offset="1" stop-color="#0075ff"/>
+    </linearGradient>
+    <pattern id="buffers" patternUnits="userSpaceOnUse" width="18" height="22">
+      <rect width="14" height="18" rx="3" fill="#3b506a"/>
+    </pattern>
+    <rect id="buffer" width="14" height="18" rx="3"/>
+    <path id="pins" d="M10 4.8V8m4-3.2V8m4-3.2V8m4-3.2V8"/>
+  </defs>
+  <rect width="1200" height="532" rx="24" fill="url(#sky)"/>
+  <g fill="none" stroke="#72b8ff" stroke-width="1.6" opacity=".32">
+    <path d="M88 105V65L54 31V0M104 105V0M120 105V58l25-25V0M136 105V81l30-30h91l26-26h65M0 110h66M0 126h66M0 185l27-27h39M162 110h57l28-28h96l46-46h87M162 126h128l22-22h39M162 142h161l17 17h54M162 158h112l31 31h152"/>
+    <circle cx="354" cy="25" r="5"/><circle cx="357" cy="104" r="5"/>
+    <circle cx="400" cy="159" r="5"/><circle cx="463" cy="189" r="5"/>
+  </g>
+  <g transform="translate(48 70) scale(4)">
+    <rect x="1" y="1" width="30" height="30" rx="6.7" fill="url(#tile)" stroke="#527eab" stroke-width=".3"/>
+    <g stroke="#6bf9e7" stroke-width="2.15" stroke-linecap="round">
+      <use xlink:href="#pins"/>
+      <use xlink:href="#pins" transform="rotate(90 16 16)"/>
+      <use xlink:href="#pins" transform="rotate(180 16 16)"/>
+      <use xlink:href="#pins" transform="rotate(270 16 16)"/>
+    </g>
+    <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#die)" stroke="#96fff0" stroke-width=".22"/>
+    <path fill="url(#tile)" d="M9.8 11h3.9l3.8 10.35h-3.25Zm6.8 5.2 2-5.2h3.7l-4 9.6Z"/>
+  </g>
+  <text x="50" y="281" font-size="76" font-weight="700" letter-spacing="-3">VRAM <tspan fill="#54e5c2">Live</tspan></text>
+  <g font-size="28" fill="#cbd7e7">
+    <text x="54" y="338">Memory testing for the</text>
+    <text x="54" y="375">GeForce RTX 3090 Ti</text>
+  </g>
+  <text x="55" y="439" font-size="17" font-weight="700" fill="#87c5ff" letter-spacing="1.7">3.2 BETA<tspan x="162" fill="#7489a4">/</tspan><tspan x="188" fill="#afc1d7">WINDOWS 11 x64</tspan></text>
+  <rect x="476" y="30" width="688" height="472" rx="22" fill="#0c1220" stroke="#324559" stroke-width="2"/>
+  <g font-size="19" font-weight="600">
+    <text x="510" y="69">Overview</text>
+    <text x="640" y="69" fill="#9eafc6">Controls</text>
+    <text x="1136" y="69" text-anchor="end" fill="#ffc66b" font-size="16" letter-spacing="1.5">ILLUSTRATIVE SAMPLE</text>
+  </g>
+  <path d="M500 86h640" stroke="#253449" stroke-width="2"/>
+  <path d="M503 86h100" stroke="#54e5c2" stroke-width="4"/>
+  <rect x="500" y="104" width="640" height="148" rx="18" fill="#112d31"/>
+  <circle cx="533" cy="132" r="5" fill="#54e5c2"/>
+  <text x="549" y="138" font-size="16" font-weight="700" letter-spacing="1.2" fill="#54e5c2">EXPERIMENTAL HOLD</text>
+  <text x="526" y="176" font-size="30" font-weight="700">Both patterns matched</text>
+  <g font-size="19" fill="#cbd7e7">
+    <text x="527" y="206">Both patterns repeated in a full check.</text>
+    <text x="527" y="230">Physical memory can still move.</text>
+  </g>
+  <g text-anchor="middle">
+    <circle cx="1050" cy="178" r="58" stroke="#54e5c2" stroke-width="9" stroke-dasharray="3.1 2.2594" fill="none"/>
+    <text x="1050" y="181" font-size="38" font-weight="600">2.0</text>
+    <text x="1050" y="205" font-size="16" fill="#bdd0df">GiB held</text>
+  </g>
+  <rect x="500" y="270" width="640" height="208" rx="18" fill="#141f30"/>
+  <text x="532" y="310" font-size="23" font-weight="600">Held buffers</text>
+  <text x="1106" y="310" font-size="18" fill="#afc1d7" text-anchor="end">128 buffers × 16 MiB</text>
+  <g transform="translate(534 332)">
+    <rect width="576" height="88" fill="url(#buffers)"/>
+    <g fill="#54e5c2">
+      <use xlink:href="#buffer" x="504"/><use xlink:href="#buffer" x="522"/><use xlink:href="#buffer" x="558"/>
+      <use xlink:href="#buffer" y="22"/><use xlink:href="#buffer" x="36" y="22"/><use xlink:href="#buffer" x="108" y="22"/>
+    </g>
+    <g fill="#72b8ff">
+      <use xlink:href="#buffer" x="306" y="44"/><use xlink:href="#buffer" x="342" y="44"/><use xlink:href="#buffer" x="360" y="44"/>
+    </g>
+  </g>
+  <g font-size="18" fill="#cbd7e7">
+    <rect x="534" y="440" width="13" height="13" rx="3" fill="#54e5c2"/><text x="557" y="453">Main 6</text>
+    <rect x="675" y="440" width="13" height="13" rx="3" fill="#72b8ff"/><text x="698" y="453">Second 3</text>
+    <rect x="838" y="440" width="13" height="13" rx="3" fill="#ffc66b"/><text x="861" y="453">Extra 0</text>
+    <rect x="974" y="440" width="13" height="13" rx="3" fill="#526880"/><text x="997" y="453">Reserve 119</text>
+  </g>
+</svg>
