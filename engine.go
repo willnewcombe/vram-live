@@ -1,0 +1,401 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"time"
+)
+
+const mib = 1 << 20
+const size = 16 * mib
+const maxBlocks = 1536
+const stride = 8
+const holdLimit = 128
+const minBlocks = 1152
+const nativePasses = 64
+const passes = 4 + nativePasses
+
+type gpu interface {
+	get() uintptr
+	free(uintptr)
+	read(uintptr, []uint32)
+	write(uintptr, []uint32)
+	mem() (uint64, uint64)
+	results() uintptr
+	dispatch(uintptr, int, uint32, uint32, uint32)
+	sync()
+	temp() int
+}
+type block struct {
+	ptr              uintptr
+	id, round, index int
+	hits, checks     int
+	errors           int64
+	mask, bins       uint32
+	kept             bool
+	gpuHits          uint64
+}
+type observation struct{ count, mask, bins, first uint32 }
+type test struct {
+	gpu
+	dir                                      string
+	history                                  [][]*block
+	held                                     []*block
+	owners                                   map[uintptr]bool
+	events, errors, monitor, anchors         *os.File
+	start, last, holdStart, pingAt, loggedAt time.Time
+	liveProbes                               int
+	stop                                     chan os.Signal
+	live                                     bool
+	full                                     []uint32
+	decision                                 decision
+	caution                                  bool
+	selection                                plan
+	heavy, light                             checkResult
+	pairs                                    *os.File
+	request                                  <-chan struct{}
+	extraStart                               time.Time
+	verifications, repeats                   int
+	secondAtDiscovery                        int
+	previousExtra                            string
+	memAvailable                             bool
+	stage                                    string
+	a, b, stats                              []uint32
+}
+
+func fail(msg string) { panic(msg) }
+func must(e error) {
+	if e != nil {
+		panic(e)
+	}
+}
+func (s *test) allocate() uintptr {
+	p := s.get()
+	if p != 0 {
+		if s.owners[p] {
+			fail("Duplicate device pointer")
+		}
+		s.owners[p] = true
+	}
+	return p
+}
+func (s *test) release(p uintptr) {
+	if !s.owners[p] {
+		fail("Unknown allocation")
+	}
+	delete(s.owners, p)
+	s.free(p)
+}
+func (s *test) cleanup() {
+	for p := range s.owners {
+		s.release(p)
+	}
+}
+func (s *test) check() {
+	select {
+	case <-s.stop:
+		fail("User requested stop")
+	default:
+	}
+	if !s.extraStart.IsZero() && time.Since(s.extraStart) > 70*time.Minute {
+		fail("Extended check timed out.")
+	}
+	if !s.live && time.Since(s.start) > 30*time.Minute {
+		fail("Scan time limit reached")
+	}
+	s.sample()
+}
+func hash(x uint32) uint32 {
+	x ^= x >> 16
+	x *= 0x7feb352d
+	x ^= x >> 15
+	x *= 0x846ca68b
+	return x ^ (x >> 16)
+}
+func params(d *block, pass int) (uint32, uint32) {
+	// Adjacent sweeps change ordering. Include the v1 pattern 5 exactly.
+	seed := uint32(d.round)*0x85ebca6b ^ uint32(d.index)*0x9e3779b9 ^ uint32(2+pass/4)*0x27d4eb2d
+	mode := uint32(pass/2%2) | uint32(pass%2)*8 | uint32((pass/4)%3)*2
+	return seed, mode
+}
+func fill(a []uint32, d *block, pass int) {
+	seed, _ := params(d, pass)
+	if pass < 2 {
+		for i := range a {
+			a[i] = hash(uint32(i) ^ seed)
+		}
+		return
+	}
+	// Replicate a per-block ID across byte lanes, with complementary values
+	// on adjacent blocks. This catches faults hidden by uniform fills.
+	v := uint32(d.index&255)*0x01010101 ^ uint32(d.index>>8)*0x01000100
+	if d.index%2 == 1 {
+		v = ^v
+	}
+	for i := range a {
+		a[i] = v
+	}
+}
+func compare(a, b []uint32) observation {
+	var o observation
+	for j, v := range a {
+		if z := v ^ b[j]; z != 0 {
+			if o.count == 0 {
+				o.first = uint32(j)
+			}
+			o.count++
+			o.mask |= z
+			o.bins |= 1 << uint(j>>18)
+		}
+	}
+	return o
+}
+func order(n, i, p int) int {
+	if p%2 == 1 {
+		return n - 1 - i
+	}
+	return i
+}
+func (s *test) host(ds []*block, pass int) []observation {
+	obs := make([]observation, len(ds))
+	for i := range ds {
+		d := ds[order(len(ds), i, pass)]
+		s.check()
+		fill(s.a, d, pass)
+		s.write(d.ptr, s.a)
+	}
+	time.Sleep(320 * time.Millisecond)
+	for i, d := range ds {
+		s.check()
+		fill(s.a, d, pass)
+		s.read(d.ptr, s.b)
+		obs[i] = compare(s.a, s.b)
+	}
+	return obs
+}
+
+// Writes complete over the entire group before read-back. Limit queued
+// work to 32 short launches, so Ctrl+C and temperature checks stay responsive.
+func (s *test) native(ds []*block, pass int, pause time.Duration) []observation {
+	n := len(ds)
+	if n > maxBlocks || n == 0 {
+		fail("Invalid batch")
+	}
+	a := s.stats[:stride*n]
+	clear(a)
+	for i := range ds {
+		a[i*stride+4] = 0xffffffff
+	}
+	s.write(s.results(), a)
+	for op := 0; op < 2; op++ {
+		for i := range ds {
+			j := order(n, i, pass)
+			d := ds[j]
+			seed, mode := params(d, pass)
+			s.dispatch(d.ptr, j, seed, mode, uint32(op))
+			if i%32 == 31 || i == n-1 {
+				s.sync()
+				s.check()
+			}
+		}
+		if op == 0 && pause > 0 {
+			time.Sleep(pause)
+		}
+	}
+	s.read(s.results(), a)
+	out := make([]observation, n)
+	for i, d := range ds {
+		seed, _ := params(d, pass)
+		v := a[i*stride:]
+		if v[3] != seed^0xa7ca32e1 || v[5]|v[6]|v[7] != 0 || v[0] > size/4 || v[2] > 65535 {
+			fail("Invalid GPU test metadata. Do not rely on this run.")
+		}
+		if v[0] == 0 {
+			if v[1] != 0 || v[2] != 0 || v[4] != 0xffffffff {
+				fail("Inconsistent clean read")
+			}
+			continue
+		}
+		if v[1] == 0 || v[2] == 0 || v[4] >= size/4 || v[2]&(1<<(v[4]>>18)) == 0 {
+			fail("Inconsistent mismatch metadata")
+		}
+		out[i] = observation{v[0], v[1], v[2], v[4]}
+	}
+	return out
+}
+func (s *test) selftest() {
+	// Independent CPU verification of the embedded GPU program, plus a
+	// deliberate one-bit mismatch in this process's own scratch buffer.
+	p := s.allocate()
+	if p == 0 {
+		fail("Cannot allocate self-check scratch")
+	}
+	defer s.release(p)
+	d := &block{ptr: p, index: 0, round: 1}
+	seed, mode := params(d, 0)
+	s.dispatch(p, 0, seed, mode, 0)
+	s.sync()
+	s.read(p, s.b)
+	fill(s.a, d, 0)
+	if !slices.Equal(s.a, s.b) {
+		fail("Self-test GPU pattern disagrees with CPU. No hold.")
+	}
+	s.a[37] ^= 0x80000000
+	s.write(p, s.a)
+	a := s.stats[:stride]
+	clear(a)
+	a[4] = 0xffffffff
+	s.write(s.results(), a)
+	s.dispatch(p, 0, seed, mode, 1)
+	s.sync()
+	s.read(s.results(), a)
+	if a[0] != 1 || a[1] != 0x80000000 || a[2] != 1 || a[3] != seed^0xa7ca32e1 || a[4] != 37 {
+		fail("GPU did not report the injected single-bit error correctly. No hold.")
+	}
+}
+func (s *test) record(ds []*block, obs []observation, label string, pass int) {
+	for i, o := range obs {
+		d := ds[i]
+		d.checks++
+		if o.count == 0 {
+			continue
+		}
+		d.hits++
+		d.mask |= o.mask
+		d.bins |= o.bins
+		d.errors += int64(o.count)
+		_, e := fmt.Fprintf(s.errors, "%d,%d,%s,%d,%d,%d,%08x,%04x\n", d.round, d.index, label, pass+1, o.count, o.first*4, o.mask, o.bins)
+		must(e)
+	}
+}
+func (s *test) scanRound(n int) bool {
+	f, t := s.mem()
+	if f < 2*1024*mib || t > 25*1024*mib {
+		fail("Unexpected memory budget")
+	}
+	want := min(int((f-2048*mib)/size), int((t*85/100)/size), maxBlocks)
+	var ds []*block
+	s.stage = fmt.Sprintf("Round %d allocation", n)
+	s.check()
+	for i := 0; i < want; i++ {
+		if i%16 == 0 {
+			s.check()
+			free, _ := s.mem()
+			if free < 2048*mib+uint64(min(want-i, 16))*size {
+				break
+			}
+		}
+		p := s.allocate()
+		if p == 0 {
+			break
+		}
+		ds = append(ds, &block{ptr: p, id: n*maxBlocks + i, round: n, index: i})
+	}
+	if len(s.history) > 1 {
+		s.history = s.history[:1]
+	}
+	s.history = append(s.history, ds)
+	fmt.Printf("\nRound %d | %.2f GiB | %d chunks | %d MiB already held\n", n, float64(len(ds))/64, len(ds), len(s.held)*16)
+	if len(ds) < minBlocks || len(ds)*100 < len(s.history[0])*90 {
+		fail("Inadequate free memory for comparable coverage. Close other apps.")
+	}
+	// Use the same native write/verify batch for retained and new buffers.
+	// Each buffer carries its original seed coordinates. Only the free set
+	// contributes to the retest verdict; the suffix is evidence for the hold.
+	batch := append(slices.Clone(ds), s.held...)
+	if len(batch) > maxBlocks {
+		fail("Combined GPU batch exceeds metadata capacity")
+	}
+	s.full = make([]uint32, len(s.held))
+
+	var total int64
+	for pass := 0; pass < passes; pass++ {
+		var out []observation
+		label := "GPU"
+		p := pass - 4
+		if pass < 4 {
+			label = "CPU"
+			p = pass
+		}
+		s.stage = fmt.Sprintf("Round %d %s %d", n, label, p+1)
+		if pass < 5 || pass%8 == 0 {
+			if s.extraStart.IsZero() {
+				signalUI("scan", fmt.Sprintf("Round %d  /  Sweep %d of %d", n, pass+1, passes))
+			} else {
+				signalUI("scan", fmt.Sprintf("Extended check  /  %d min elapsed  /  sweep %d of %d", int(time.Since(s.extraStart).Minutes()), pass+1, passes))
+			}
+		}
+		if pass < 4 {
+			out = s.host(ds, p)
+		} else {
+			combined := s.native(batch, p, 0)
+			out = combined[:len(ds)]
+			for i, o := range combined[len(ds):] {
+				s.full[i] |= o.bins
+				if o.count > 0 {
+					d := s.held[i]
+					printTo(s.anchors, "%d,%d,%d,%d,%d,%04x\n", n, d.round, d.index, p+1, o.count, o.bins)
+				}
+			}
+			for i, o := range out {
+				if o.count > 0 {
+					ds[i].gpuHits |= uint64(1) << p
+				}
+			}
+		}
+		s.record(ds, out, label, p)
+		for _, o := range out {
+			total += int64(o.count)
+		}
+		fmt.Printf("\r  %s | sweep %d/%d | %d incorrect words       ", label, pass+1, passes, total)
+		if n > 1 && total > 0 {
+			s.caution = true
+			fail(fmt.Sprintf("Round %d. Error outside hold on sweep %d. Stop games and review results.", n, pass+1))
+		}
+		if total > 100000000 {
+			fail("Excessive corruption, ending scan")
+		}
+	}
+	fmt.Println()
+	// Never accept an empty baseline as evidence of a successful hold.
+	if total == 0 {
+		for j, d := range ds {
+			if j%16 == 0 {
+				s.check()
+			}
+			s.release(d.ptr)
+		}
+		if n == 1 {
+			fail("No baseline errors reproduced. Nothing was isolated.")
+		}
+		return true
+	}
+	p, err := derivePlan(ds)
+	must(err)
+	s.selection = p
+	for i, d := range ds {
+		if i%16 == 0 {
+			s.check()
+		}
+		if i >= p.first && i <= p.last {
+			d.kept = true
+			s.held = append(s.held, d)
+			if d.hits > 0 && p.secondary(i) {
+				s.secondAtDiscovery++
+			}
+		} else {
+			s.release(d.ptr)
+		}
+	}
+	if len(s.held) != heldBlocks || len(s.owners) != heldBlocks {
+		fail("Unexpected retained buffer count.")
+	}
+	return false
+}
+
+type evidence struct{ bad, seen, bins, matched, extra int }
+
+func (e evidence) credible() bool {
+	return e.bad > 0 && e.seen == e.bad && e.bins > 0 && 4*e.matched >= 3*e.bins
+}

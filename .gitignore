@@ -1,0 +1,19 @@
+# Local builds and tool caches
+*.exe
+*.test
+*.partial
+*.pdb
+__pycache__/
+dist/
+build/
+.DS_Store
+Thumbs.db
+
+# Keep all runtime logs and test results local
+**/Results/
+VRAM-*/
+*.csv
+*.log
+*.dmp
+Report.html
+*.zip
