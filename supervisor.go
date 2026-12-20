@@ -115,9 +115,14 @@ func (w *wakeClock) sample(stamp uint64, ok bool) bool {
 }
 
 type controller struct {
+	history                          [45]int
+	samples                          int
 	task                             *job
 	startJob                         func(time.Time) (*job, error)
 	status                           update
+	stats                            liveStats
+	reportSession                    string
+	flagged                          bool
 	notice                           string
 	due, last, lastWake, sleepAt     time.Time
 	paused, asleep, stopped, retried bool
@@ -140,6 +145,22 @@ func (c *controller) accept(u update, now time.Time) {
 	}
 	c.task.heartbeat = now
 	switch u.code {
+	case "stats":
+		if v, ok := readStats(u.detail); ok {
+			c.stats = v
+			if v.CoreC > 0 {
+				if c.samples == len(c.history) {
+					copy(c.history[:], c.history[1:])
+					c.samples--
+				}
+				c.history[c.samples] = v.CoreC
+				c.samples++
+			}
+			if v.Session != "" {
+				c.reportSession = v.Session
+			}
+		}
+		return
 	case "note":
 		c.notice = u.detail
 		return
@@ -157,18 +178,18 @@ func (c *controller) accept(u update, now time.Time) {
 	case "failed":
 		c.failClosed(u.detail)
 		return
-	case "held", "partial", "weak", "scan", "wait":
-		if c.status.code != u.code {
-			switch u.code {
-			case "weak":
-				c.notice = "Evidence changed. Stop GPU work and check tray status."
-			case "held":
-				c.notice = "Experimental hold active. " + u.detail + ". Independent testing is still required."
-			case "partial":
-				c.notice = "Second pattern is unconfirmed. The region is still held. Check the results before gaming."
-			case "scan":
-				c.notice = "Scanning GPU memory. Wait before starting games."
-			}
+	case "held", "partial", "weak", "scan", "wait", "unverified":
+		// Routine startup, scans and healthy probes are silent. Alert once
+		// when something changes that merits attention during a session.
+		if u.code == "unverified" && !c.flagged {
+			c.flagged = true
+			c.notice = "New errors inside the hold. Memory is still reserved. Close GPU apps for an idle check."
+		}
+		if u.code == "weak" && c.status.code != "weak" {
+			c.notice = "Evidence changed. Stop GPU work and check the dashboard."
+		}
+		if c.flagged && (u.code == "held" || u.code == "partial") {
+			u = update{"unverified", "Extra errors occurred inside this hold. Check the session report."}
 		}
 		c.status = u
 	}
@@ -188,7 +209,7 @@ func (c *controller) wake(now time.Time) {
 	previouslyFailed := c.status.code == "failed"
 	c.retried = false
 	c.queue(now, 12*time.Second, "Woke from sleep. Waiting for the GPU.")
-	c.notice = "Old result discarded. A fresh scan will start when the GPU is quiet."
+	c.notice = ""
 	if previouslyFailed {
 		c.notice = "The previous scan failed. Starting a fresh check after wake when the GPU is quiet."
 	}
@@ -287,12 +308,17 @@ func (c *controller) dispatch(event string, now time.Time) {
 	}
 	if !c.paused && !c.asleep && c.task == nil && !c.due.IsZero() && !now.Before(c.due) {
 		c.due = time.Time{}
+		c.reportSession = ""
 		j, e := c.startJob(now)
 		if e != nil {
 			c.failClosed(fmt.Sprintf("Could not start the GPU process. %v", e))
 			return
 		}
 		c.task = j
+		c.stats = liveStats{}
+		c.samples = 0
+		c.history = [45]int{}
+		c.flagged = false
 		c.status = update{"wait", "Waiting for GPU activity to settle"}
 	}
 }

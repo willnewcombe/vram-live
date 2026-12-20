@@ -4,6 +4,7 @@ package main
 
 import (
 	"testing"
+	"time"
 )
 
 func TestLogReconstruction(t *testing.T) {
@@ -39,5 +40,58 @@ func TestEvidence(t *testing.T) {
 		if tt.e.credible() != tt.want {
 			t.Fatal(tt.e)
 		}
+	}
+}
+
+type damagedResult struct {
+	*board
+	n, bins, first uint32
+}
+
+func (g *damagedResult) read(p uintptr, dst []uint32) {
+	g.board.read(p, dst)
+	if p == g.results() {
+		dst[0], dst[1], dst[2], dst[4] = g.n, 1, g.bins, g.first
+	}
+}
+func TestDamagedMetadataStops(t *testing.T) {
+	for _, tc := range []struct {
+		n, bins, first uint32
+	}{
+		{1, 3, 0},         // more bins than bad words
+		{mib/4 + 1, 1, 0}, // too many bad words in a single bin
+		{2, 3, mib / 4},   // earlier bin than the claimed minimum
+	} {
+		g := &damagedResult{openGPU(), tc.n, tc.bins, tc.first}
+		g.cfg = ""
+		s := &test{gpu: g, start: time.Now(), stats: make([]uint32, stride)}
+		d := &block{ptr: g.get(), round: 1}
+		expectStop(t, "Inconsistent mismatch metadata", func() {
+			s.native([]*block{d}, 0, 0)
+		})
+		g.free(d.ptr)
+		g.close()
+	}
+}
+
+// Model a competing allocation in the final group, after the last preflight.
+type budgetDrop struct{ *board }
+
+func (g *budgetDrop) mem() (uint64, uint64) {
+	free := uint64(22848*mib - len(g.m)*size)
+	if free == 2048*mib {
+		free--
+	}
+	return free, 24576 * mib
+}
+func TestScanReserve(t *testing.T) {
+	g := &budgetDrop{openGPU()}
+	g.cfg = ""
+	defer g.close()
+	s := &test{gpu: g, owners: map[uintptr]bool{}, start: time.Now()}
+	defer s.cleanup()
+	expectStop(t, "Inadequate free memory", func() { s.scanRound(1) })
+	if len(s.owners) != 1300 {
+		t.Fatal("expected discovery to stop at the 2 GiB reserve", len(s.owners))
 	}
 }

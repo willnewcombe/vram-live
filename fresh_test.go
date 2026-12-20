@@ -12,6 +12,7 @@ type freshDriver struct {
 	*board
 	kind             string
 	heldPtr          uintptr
+	count            int
 	allocs, launches int
 }
 
@@ -23,8 +24,8 @@ func (g *freshDriver) get() uintptr {
 	return g.board.get()
 }
 func (g *freshDriver) mem() (uint64, uint64) {
-	free := uint64(4352-16*g.allocs) * mib
-	if g.kind == "tight" || (g.kind == "lost" && g.allocs == 16) {
+	free := uint64(4096+16*(g.count-g.allocs)) * mib
+	if g.kind == "tight" || (g.kind == "lost" && g.allocs == g.count) {
 		free--
 	}
 	return free, 24576 * mib
@@ -41,14 +42,29 @@ func (g *freshDriver) dispatch(p uintptr, slot int, seed, mode, verify uint32) {
 	if g.kind == "bad" && verify == 0 && slot == 0 {
 		g.m[p][3] ^= 1
 	}
+	if g.kind == "late" && verify == 0 && g.launches == 15*g.count {
+		g.m[p][3] ^= 1
+	}
 }
 func TestFreshProbe(t *testing.T) {
+	t.Run("routine", func(t *testing.T) { checkFresh(t, 16, (*test).freshProbe) })
+	t.Run("recheck", func(t *testing.T) { checkFresh(t, 64, (*test).recheckFresh) })
+}
+func checkFresh(t *testing.T, count int, probe func(*test) (int, int64)) {
 	for _, tc := range []struct {
 		kind                  string
 		size, words, launches int
-	}{{"ok", 256, 0, 256}, {"tight", 0, 0, 0}, {"lost", 0, 0, 0}, {"partial", 0, 0, 0}, {"bad", 256, 1, 32}, {"panic", 0, 0, 1}} {
+	}{
+		{"ok", 16 * count, 0, 16 * count},
+		{"tight", 0, 0, 0},
+		{"lost", 0, 0, 0},
+		{"partial", 0, 0, 0},
+		{"bad", 16 * count, 1, 2 * count},
+		{"late", 16 * count, 1, 16 * count},
+		{"panic", 0, 0, 1},
+	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			g := &freshDriver{board: openGPU(), kind: tc.kind}
+			g := &freshDriver{board: openGPU(), kind: tc.kind, count: count}
 			g.cfg = ""
 			defer g.close()
 			g.heldPtr = g.board.get()
@@ -66,7 +82,7 @@ func TestFreshProbe(t *testing.T) {
 					t.Fatalf("%d launches", g.launches)
 				}
 			}()
-			size, words := s.freshProbe()
+			size, words := probe(&s)
 			if size != tc.size || words != int64(tc.words) {
 				t.Fatalf("size %d, bad words %d", size, words)
 			}

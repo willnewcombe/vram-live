@@ -84,7 +84,7 @@ func TestReplayDiscoveryPlans(t *testing.T) {
 				if err != nil {
 					t.Fatalf("subset %b: %v", subset, err)
 				}
-				if p.anchor != tc.anchor || p.first < 0 || p.last >= len(ds) || p.last-p.first+1 != 112 {
+				if p.anchor != tc.anchor || p.first != tc.anchor-28 || p.last != tc.anchor+99 || p.last >= len(ds) {
 					t.Fatalf("subset %b: got anchor %d, inclusive range %d..%d", subset, p.anchor, p.first, p.last)
 				}
 				for i, d := range ds {
@@ -103,5 +103,75 @@ func TestReplayDiscoveryPlans(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Only allocation order and error signatures are needed to replay the late
+// margin fault. The previous 112-block hold already included chunk 438.
+// Its probes ended at 455. The 16 added slots use their clean discovery
+// masks as synthetic probe inputs, with no claim about actual later reads.
+func splitDiscovery() []*block {
+	ds := make([]*block, 1304)
+	for i := range ds {
+		ds[i] = &block{index: i, round: 1, checks: passes}
+	}
+	for _, f := range []struct {
+		index, hits int
+		words       int64
+		bins        uint32
+	}{
+		{372, 34, 47431, 0xf000}, {373, 34, 90622, 0x00ff},
+		{375, 68, 103935, 0xf000}, {376, 68, 173495, 0x00ff},
+		{378, 68, 104093, 0xd000}, {379, 68, 173482, 0x00fe},
+		{381, 34, 51854, 0xd000}, {382, 34, 86372, 0x00fe},
+	} {
+		d := ds[f.index]
+		d.hits, d.errors, d.mask, d.bins = f.hits, f.words, 0x00ff00ff, f.bins
+	}
+	return ds
+}
+
+func replayHeld(t *testing.T) (plan, []*block, []uint32) {
+	t.Helper()
+	ds := splitDiscovery()
+	p, err := derivePlan(ds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := ds[p.first : p.last+1]
+	seen := make([]uint32, len(held))
+	for i, d := range held {
+		d.kept = true
+		seen[i] = d.bins
+	}
+	return p, held, seen
+}
+
+func TestReplayHeldMargin(t *testing.T) {
+	p, held, seen := replayHeld(t)
+	if p != (plan{first: 344, last: 471, anchor: 372}) || p.role(438) != "margin" {
+		t.Fatal(p)
+	}
+	// Both loaded and held-alone checks originally matched the main
+	// pattern exactly. Neither saw any secondary errors at this point.
+	initial := assess(p, held, seen)
+	if classify(initial, initial).mode != diagnostic || initial.secondaryBins() != 0 {
+		t.Fatal(initial)
+	}
+	seen[426-p.first], seen[427-p.first] = 0xf000, 0x0017
+	earlier := assess(p, held, seen)
+	if earlier.secondaryBins() != 8 || earlier.unexpected != 0 || !earlier.valid() {
+		t.Fatal(earlier)
+	}
+	seen[427-p.first], seen[438-p.first] = 0x00b7, 0x1000
+	last := assess(p, held, seen)
+	if last.main != (evidence{8, 8, 44, 44, 0}) || last.secondaryBins() != 10 ||
+		last.unexpected != 1 || last.outside != 0 || !last.valid() {
+		t.Fatal(last)
+	}
+	// The additional held error takes precedence even when the secondary
+	// windows overlap. These probes alone cannot establish a full pair.
+	if !last.overlaps(earlier) || classify(earlier, last).mode != unverified || classify(initial, last).mode != unverified {
+		t.Fatal("held margin fault was lost or promoted")
 	}
 }

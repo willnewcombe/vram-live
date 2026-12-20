@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package main
 
 import (
@@ -6,33 +8,38 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+	"unsafe"
 )
 
-func (c *controller) menu(login bool) trayView {
-	style := map[string][2]string{
-		"failed":  {"red", "No valid hold"},
-		"weak":    {"amber", "Rechecking changed evidence"},
-		"partial": {"amber", "Second pattern unconfirmed"},
-		"held":    {"teal", "Experimental hold"},
-		"scan":    {"blue", "Scanning. Keep games closed"},
-		"queued":  {"blue", "Waiting to rescan"},
-		"wait":    {"blue", "Waiting for a quiet GPU"},
-		"sleep":   {"gray", "Suspended"},
-		"paused":  {"gray", "Paused"},
+const title32 = "VRAM Live 3.2 beta"
+const dashboardID = 7
+
+func reportPath(name string) string {
+	if !sessionName(name) {
+		return ""
 	}
-	v := style[c.status.code]
+	path := filepath.Join(resultsBase(), name, "Report.html")
+	if f, err := os.Stat(path); err == nil && f.Mode().IsRegular() {
+		return path
+	}
+	return ""
+}
+func (c *controller) menu(login bool) trayView {
+	st := style(c.status.code)
 	action := "Pause and release memory"
 	if c.paused {
 		action = "Resume and scan"
 	}
 	notice := c.notice
 	c.notice = ""
-	return trayView{Colour: v[0], Tip: "VRAM Live 3.1 | " + v[1] + " | " + c.status.detail, Notice: notice, Items: []trayItem{
-		{Text: "VRAM Live 3.1 beta", Disabled: true},
-		{Text: v[1], Disabled: true}, {Text: c.status.detail, Disabled: true}, {},
-		{ID: 1, Text: action, Disabled: c.asleep},
-		{ID: 2, Text: "Rescan when idle", Disabled: c.asleep || c.paused || c.status.code == "scan"},
-		{ID: 6, Text: "Run 60-minute check on this hold", Disabled: c.task == nil || c.task.stopping || c.asleep || c.paused || (c.status.code != "held" && c.status.code != "partial")},
+	d := c.display(login, reportPath(c.reportSession) != "")
+	return trayView{Colour: st.colour, Tip: title32 + " | " + st.caption + " | " + c.status.detail, Notice: notice, Display: d, Items: []trayItem{
+		{ID: dashboardID, Text: "Open dashboard"},
+		{Text: st.caption, Disabled: true}, {Text: c.status.detail, Disabled: true}, {},
+		{ID: 1, Text: action, Disabled: !d.CanPause},
+		{ID: 2, Text: "Rescan when idle", Disabled: !d.CanRescan},
+		{ID: 6, Text: "Run 60-minute check on this hold", Disabled: !d.CanCheck}, {},
+		{ID: 8, Text: "Open latest report", Disabled: !d.Report},
 		{ID: 3, Text: "Open results folder"},
 		{ID: 4, Text: "Start at Windows sign-in", Checked: login},
 		{ID: 5, Text: "About and status help"}, {},
@@ -52,13 +59,26 @@ func openResults() error {
 	go proc.Wait()
 	return nil
 }
+func openReport(session string) error {
+	path := reportPath(session)
+	if path == "" {
+		return fmt.Errorf("No completed report available yet")
+	}
+	verb, target := trayString("open"), trayString(path)
+	r, _, _ := trayDLL("shell32").NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(target)), 0, 0, 1)
+	if int(r) <= 32 {
+		return fmt.Errorf("Could not open Report.html. Open it from the results folder.")
+	}
+	return nil
+}
+
 func application() {
 	enabled := startupEnabled()
-	if len(os.Args) == 2 && os.Args[1] == "--login" {
-		if !enabled {
-			return
-		}
-	} else if !confirmV3() {
+	login := len(os.Args) == 2 && os.Args[1] == "--login"
+	if login && !enabled {
+		return
+	}
+	if len(os.Args) > 1 && !login {
 		return
 	}
 	c := controller{startJob: launchWorker}
@@ -66,56 +86,59 @@ func application() {
 		if kind == "command" {
 			switch id {
 			case 1:
-				kind = "pause"
-				if c.paused {
-					kind = "resume"
+				if !c.asleep {
+					kind = "pause"
+					if c.paused {
+						kind = "resume"
+					}
 				}
 			case 2:
-				kind = "rescan"
+				if c.display(enabled, false).CanRescan {
+					kind = "rescan"
+				}
 			case 3:
 				if err := openResults(); err != nil {
 					c.notice = err.Error()
 				}
+			case 8:
+				if err := openReport(c.reportSession); err != nil {
+					c.notice = err.Error()
+				}
 			case 4:
 				if err := setStartupEnabled(!enabled); err != nil {
-					c.notice = err.Error()
+					go showV3(title32, err.Error())
 				} else {
 					enabled = startupEnabled()
-					if enabled {
-						c.notice = "Enabled at sign-in for this user. Turn this off before moving the EXE."
-					} else {
-						c.notice = "Windows sign-in launch disabled."
-					}
 				}
 			case 6:
 				job := c.task
-				if job != nil && !job.stopping && !c.paused && !c.asleep &&
-					prefDialog("VRAM Live 3.1", "Run an optional hour of repeated checks on this hold? Save work and close games and OCCT first. Stay nearby. Sleep or pause cancels the check. It will not repeat automatically.", 0x04|0x30|0x100) == 6 &&
-					job == c.task && !job.stopping && (c.status.code == "partial" || c.status.code == "held") {
+				if c.canCheck() && prefDialog(title32, "Run an optional hour of repeated checks on this hold? Save work and close games and OCCT first. Stay nearby. Sleep or pause cancels the check. It will not repeat automatically.", 0x04|0x30|0x100) == 6 &&
+					job == c.task && c.canCheck() {
 					if _, e := job.pipe.Write([]byte("extended\n")); e != nil {
 						c.failClosed("Could not contact the worker.")
 					} else {
 						c.status = update{"scan", "Preparing the extended check"}
+						c.stats.Round, c.stats.Sweep = 0, 0
 					}
 				}
 			case 5:
-				go showV3("VRAM Live 3.1 beta", "Blue    Waiting or scanning. Keep games closed.\r\nTeal    Both patterns recurred in the full pair. Still experimental.\r\nAmber    Incomplete evidence. Check details before OCCT. No gaming assurance.\r\nRed    No valid hold. Review the logs.\r\nGrey    Paused or suspended.\r\n\r\nWindows sleep is allowed. On wake the old session ends and a new one starts when the GPU is quiet. A hold cannot guarantee physical placement or data integrity.\r\n\r\nThe 60-minute check is optional and reuses this hold. Pause cancels it. Exit releases the hold. Disable sign-in before moving or deleting this program.")
+				go showV3(title32, "Blue    Waiting or scanning. Keep GPU apps closed.\r\nTeal    Both patterns appeared in a full comparison.\r\nAmber    Uncertain or changed evidence. Check the dashboard.\r\nRed    No valid hold. Stop GPU tests and check the report.\r\nGrey    Paused or suspended.\r\n\r\nThis experiment cannot lock physical pages or prevent corruption. Stop if you see glitches. The optional hour-long test never runs automatically. Sleep ends the current session. After wake, a fresh scan waits for a quiet GPU unless paused.\r\n\r\nClosing the dashboard leaves the tray active. Choose Exit to release memory. Disable sign-in before moving or deleting the EXE.")
 			}
 		}
 		c.dispatch(kind, time.Now())
 		if kind == "stop" && c.task != nil {
 			select {
 			case <-c.task.done:
-			case <-time.After(1200 * time.Millisecond):
+			case <-time.After(2200 * time.Millisecond):
 				if c.task.cmd != nil && c.task.cmd.Process != nil {
 					_ = c.task.cmd.Process.Kill()
 				}
 			}
 		}
 		return c.menu(enabled)
-	})
+	}, login)
 	if err != nil {
-		showV3("VRAM Live 3.1 beta", fmt.Sprint(err))
+		showV3(title32, fmt.Sprint(err))
 	}
 }
 func main() {

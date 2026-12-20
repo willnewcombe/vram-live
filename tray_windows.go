@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -19,6 +20,7 @@ type trayItem struct {
 	Disabled, Checked bool
 }
 type trayView struct {
+	Display             displayState
 	Colour, Tip, Notice string
 	Items               []trayItem
 }
@@ -136,6 +138,7 @@ func (t *trayShell) wakeChanged() bool {
 }
 
 type trayShell struct {
+	dash                                   dashboard
 	power                                  wakeClock
 	hwnd                                   uintptr
 	callback                               func(string, int) trayView
@@ -199,6 +202,11 @@ func (t *trayShell) finish() {
 		return
 	}
 	t.closing = true
+	if t.dash.window != 0 {
+		t.dash.visible = false
+		trayDestroy.Call(t.dash.window)
+		t.dash.window = 0
+	}
 	trayUser.NewProc("KillTimer").Call(t.hwnd, 1)
 	if t.installed {
 		t.send(2, &trayNotify{})
@@ -222,6 +230,9 @@ func (t *trayShell) event(kind string, id int) {
 	}
 	t.view = v
 	t.refresh()
+	if t.dash.visible && t.dash.state != v.Display {
+		t.dash.update(v.Display)
+	}
 }
 
 func (t *trayShell) menu() {
@@ -264,6 +275,8 @@ func (t *trayShell) menu() {
 	}
 	if id == 99 {
 		trayDestroy.Call(t.hwnd)
+	} else if id == dashboardID {
+		t.dash.show()
 	} else if id != 0 {
 		t.event("command", int(id))
 	}
@@ -307,11 +320,18 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 			}
 		}
 		return 1
+	case dashboardMessage:
+		if t.started {
+			t.dash.show()
+		}
+		return 0
 	case trayCallback:
 		code := uint16(l)
-		if t.v4 && (code == 0x7b || code == 0x400 || code == 0x401) ||
-			!t.v4 && (code == 0x202 || code == 0x205) {
+		switch {
+		case t.v4 && code == 0x7b, !t.v4 && code == 0x205:
 			t.menu()
+		case t.v4 && (code == 0x400 || code == 0x401), !t.v4 && code == 0x202, code == 0x405:
+			t.dash.show()
 		}
 		return 0
 	}
@@ -324,7 +344,8 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 	return result
 }
 
-func runTray(handle func(string, int) trayView) error {
+func runTray(handle func(string, int) trayView, login bool) error {
+	dpiMode()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	name := trayString("Local\\VRAMLiveTrayV3")
@@ -335,7 +356,23 @@ func runTray(handle func(string, int) trayView) error {
 	defer syscall.CloseHandle(syscall.Handle(mutex))
 	caption := trayString("VRAM Live")
 	if err == syscall.ERROR_ALREADY_EXISTS {
-		text := trayString("VRAM Live is already running. Look in the taskbar's hidden icons.")
+		if login {
+			return nil
+		}
+		cls := trayString(shellClass)
+		legacy := trayString("VRAMLiveTrayV3Window")
+		find := trayUser.NewProc("FindWindowW")
+		for i := 0; i < 20; i++ {
+			if existing, _, _ := find.Call(uintptr(unsafe.Pointer(cls)), 0); existing != 0 {
+				trayPost.Call(existing, dashboardMessage, 0, 0)
+				return nil
+			}
+			if old, _, _ := find.Call(uintptr(unsafe.Pointer(legacy)), 0); old != 0 {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		text := trayString("Another copy of VRAM Live is open. Exit it from the tray before starting 3.2.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
 		return nil
 	}
@@ -355,7 +392,7 @@ func runTray(handle func(string, int) trayView) error {
 		defer trayUser.NewProc("DestroyIcon").Call(icon)
 		t.icons[c] = icon
 	}
-	cls := trayClass{Instance: inst, Proc: syscall.NewCallback(t.proc), Name: trayString("VRAMLiveTrayV3Window")}
+	cls := trayClass{Instance: inst, Proc: syscall.NewCallback(t.proc), Name: trayString(shellClass)}
 	cls.Size = uint32(unsafe.Sizeof(cls))
 	atom, _, err := trayUser.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls)))
 	if atom == 0 {
@@ -372,6 +409,9 @@ func runTray(handle func(string, int) trayView) error {
 			trayDestroy.Call(hwnd)
 		}
 	}()
+	if err := t.dash.init(t, inst); err != nil {
+		return err
+	}
 	timer, _, err := trayUser.NewProc("SetTimer").Call(hwnd, 1, 1000, 0)
 	if timer == 0 {
 		return fmt.Errorf("VRAM Live timer: %w", err)
@@ -379,6 +419,9 @@ func runTray(handle func(string, int) trayView) error {
 	t.wakeChanged() // prime the generation before scanning
 	t.started = true
 	t.event("start", 0)
+	if !login {
+		t.dash.show()
+	}
 	var m trayMessage
 	get := trayUser.NewProc("GetMessageW")
 	dispatch := trayUser.NewProc("DispatchMessageW")

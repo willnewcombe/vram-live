@@ -7,10 +7,11 @@ import (
 
 // All positions count 16 MiB allocations made in *this* discovery round.
 // There is no device address or previous session index in this plan.
-const heldBlocks = 112
+const heldBlocks = 128
 const before = 28
 const active = "Both patterns repeated"
 const diagnostic = "Second region reserved, match incomplete"
+const unverified = "UNVERIFIED"
 
 type plan struct{ first, last, anchor int }
 
@@ -28,12 +29,36 @@ func (p plan) role(i int) string {
 		return "margin"
 	}
 }
+
+// A margin bin is unexpected even if it already failed during discovery.
+// The secondary window is deliberately predictive and can be quiet at first.
+func (p plan) unexpectedBins(d *block, seen uint32) uint32 {
+	if d.index < p.first || d.index > p.last || p.secondary(d.index) {
+		return 0
+	}
+	if p.primary(d.index) {
+		return seen &^ d.bins
+	}
+	return seen
+}
+
+func (d *block) validDiscovery() bool {
+	if d == nil || d.round != 1 || d.checks != passes || d.hits < 0 || d.hits > d.checks || d.bins>>16 != 0 {
+		return false
+	}
+	if d.hits == 0 {
+		return d.errors == 0 && d.mask == 0 && d.bins == 0
+	}
+	return d.mask != 0 && d.bins != 0 && d.errors >= int64(max(d.hits, bits.OnesCount32(d.bins))) &&
+		d.errors <= int64(d.hits)*(size/4)
+}
+
 func derivePlan(ds []*block) (plan, error) {
 	anchor := -1
 	strong := 0
 	for i, d := range ds {
-		if d == nil || d.index != i {
-			return plan{}, fmt.Errorf("Invalid discovery order")
+		if !d.validDiscovery() || d.index != i || d.kept {
+			return plan{}, fmt.Errorf("Invalid discovery evidence at chunk %d", i)
 		}
 		if d.hits >= 16 && d.errors >= 32 {
 			if anchor < 0 {
@@ -55,11 +80,8 @@ func derivePlan(ds []*block) (plan, error) {
 		if d.hits == 0 {
 			continue
 		}
-		if d.bins == 0 || d.mask == 0 {
-			return plan{}, fmt.Errorf("Invalid discovery evidence")
-		}
-		if !p.primary(d.index) && !p.secondary(d.index) {
-			return plan{}, fmt.Errorf("Unexpected fault outside either target at chunk %d. No hold", d.index)
+		if d.index < p.first || d.index > p.last {
+			return plan{}, fmt.Errorf("Unexpected fault outside the planned hold at chunk %d. No hold", d.index)
 		}
 	}
 	return p, nil
@@ -68,9 +90,10 @@ func derivePlan(ds []*block) (plan, error) {
 // Demand repeat evidence for the main group. Treat the second window
 // separately so a quiet intermittent fault can never look like confirmation.
 type checkResult struct {
-	main      evidence
-	secondary [4]uint32
-	outside   int
+	main       evidence
+	secondary  [4]uint32
+	unexpected int // 1 MiB bins inside the hold, including main.extra
+	outside    int // invalid evidence or an allocation outside the hold
 }
 
 func (r checkResult) secondaryBins() int {
@@ -88,14 +111,15 @@ func (r checkResult) overlaps(q checkResult) bool {
 	}
 	return false
 }
-func (r checkResult) valid() bool { return r.outside == 0 && r.main.credible() && r.main.extra == 0 }
+func (r checkResult) valid() bool { return r.outside == 0 && r.main.credible() }
 func assess(p plan, ds []*block, seen []uint32) checkResult {
-	if len(ds) != heldBlocks || len(seen) != len(ds) {
+	if len(ds) != heldBlocks || len(seen) != len(ds) || p.first < 0 || p.first != p.anchor-before ||
+		p.last != p.first+heldBlocks-1 || p.last >= maxBlocks {
 		return checkResult{outside: 1}
 	}
 	var r checkResult
 	for k, d := range ds {
-		if d.index != p.first+k || !d.kept || seen[k]>>16 != 0 {
+		if !d.validDiscovery() || d.index != p.first+k || !d.kept || seen[k]>>16 != 0 {
 			r.outside++
 			continue
 		}
@@ -103,10 +127,13 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 			r.secondary[d.index-p.anchor-53] = seen[k]
 			continue
 		}
-		if !p.primary(d.index) || d.hits == 0 {
-			if seen[k] != 0 {
-				r.outside++
-			}
+		extra := bits.OnesCount32(p.unexpectedBins(d, seen[k]))
+		r.unexpected += extra
+		if !p.primary(d.index) {
+			continue
+		}
+		r.main.extra += extra
+		if d.hits == 0 {
 			continue
 		}
 		r.main.bad++
@@ -115,7 +142,6 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 			r.main.seen++
 		}
 		r.main.matched += bits.OnesCount32(d.bins & seen[k])
-		r.main.extra += bits.OnesCount32(seen[k] &^ d.bins)
 	}
 	return r
 }
@@ -123,8 +149,14 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 type decision struct{ mode, reason string }
 
 func classify(loaded, light checkResult) decision {
+	if loaded.outside != 0 || light.outside != 0 {
+		return decision{reason: "Invalid probe metadata or an allocation outside the hold."}
+	}
 	if !loaded.valid() || !light.valid() {
-		return decision{reason: "Main pattern changed or a margin failed."}
+		return decision{reason: "The main pattern did not repeat reliably."}
+	}
+	if loaded.unexpected > 0 || light.unexpected > 0 {
+		return insideWarning()
 	}
 	if !loaded.overlaps(light) {
 		if loaded.secondaryBins()+light.secondaryBins() == 0 {

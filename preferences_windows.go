@@ -12,7 +12,7 @@ import (
 
 const (
 	prefRunKey = `Software\Microsoft\Windows\CurrentVersion\Run`
-	prefName   = "VRAMLive31"
+	prefName   = "VRAMLive32"
 )
 
 var (
@@ -21,7 +21,7 @@ var (
 	prefSet      = prefAdvapi.NewProc("RegSetValueExW")
 	prefDelete   = prefAdvapi.NewProc("RegDeleteValueW")
 	prefMessage  = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
-	prefConflict = errors.New("A different sign-in entry already uses VRAMLive31. It was left unchanged. If you moved the program, disable sign-in from the original copy first.")
+	prefConflict = errors.New("A different sign-in entry already uses VRAMLive32. It was left unchanged. If you moved the program, disable sign-in from the original copy first.")
 )
 
 func prefCommand() ([]uint16, error) {
@@ -102,13 +102,18 @@ func startupEnabled() bool {
 // Registration is separate from Windows' own startup switches. Leave V3
 // untouched. Manual startup remains available even with an old Run entry.
 func prefV3Registered(h syscall.Handle) (bool, error) {
-	name, _ := syscall.UTF16PtrFromString("VRAMLive3")
-	var size uint32
-	err := syscall.RegQueryValueEx(h, name, nil, nil, nil, &size)
-	if err == syscall.ERROR_FILE_NOT_FOUND {
-		return false, nil
+	for _, entry := range []string{"VRAMLive3", "VRAMLive31"} {
+		name, _ := syscall.UTF16PtrFromString(entry)
+		var size uint32
+		err := syscall.RegQueryValueEx(h, name, nil, nil, nil, &size)
+		if err == syscall.ERROR_FILE_NOT_FOUND {
+			continue
+		}
+		if err != nil || size > 2 {
+			return size > 2, err
+		}
 	}
-	return size > 2, err
+	return false, nil
 }
 
 // Called only in response to an explicit user toggle.
@@ -139,7 +144,7 @@ func setStartupEnabled(enable bool) error {
 			return fmt.Errorf("Cannot check V3 sign-in registration: %w", err)
 		}
 		if legacy {
-			return errors.New("V3 still has a sign-in entry. Turn off sign-in in V3 before enabling it in 3.1. No entries changed.")
+			return errors.New("Turn off sign-in in the previous version before enabling it in 3.2. No entries changed.")
 		}
 	}
 	var rc uintptr
@@ -160,21 +165,6 @@ func prefDialog(title, text string, flags uintptr) uintptr {
 	body, _ := syscall.UTF16PtrFromString(strings.ReplaceAll(text, "\x00", " "))
 	result, _, _ := prefMessage.Call(0, uintptr(unsafe.Pointer(body)), uintptr(unsafe.Pointer(caption)), flags)
 	return result
-}
-
-func confirmV3() bool {
-	message := "Save your work. Close games, OCCT and all other VRAM holders.\r\n\r\n" +
-		"Protection is experimental. Memory errors and crashes remain possible. The hold uses up to 2 GiB plus driver overhead.\r\n\r\n" +
-		"A fresh GPU scan runs after wake. Check the tray status before gaming. Exit releases the hold. Start at sign-in is optional.\r\n\r\n"
-	if h, err := prefOpen(false, false); err == nil {
-		legacy, err := prefV3Registered(h)
-		syscall.RegCloseKey(h)
-		if err == nil && legacy {
-			message += "V3 still has a sign-in entry. Only one version can run at a time. Disable sign-in in V3 before enabling it in 3.1.\r\n\r\n"
-		}
-	}
-	// MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2. Only IDYES accepts.
-	return prefDialog("VRAM Live 3.1 beta", message+"Start the scan?", 0x04|0x30|0x100) == 6
 }
 
 func showV3(title, text string) {

@@ -1,14 +1,24 @@
 package main
 
-// freshProbe samples temporary allocations. A zero size always means skipped,
+func (s *test) freshProbe() (testedMiB int, badWords int64) {
+	return s.sampleFresh(256 * mib / size)
+}
+
+// The one-off recheck covers more fresh allocations after a held anomaly.
+func (s *test) recheckFresh() (testedMiB int, badWords int64) {
+	return s.sampleFresh(1024 * mib / size)
+}
+
+// sampleFresh tests temporary allocations. A zero size always means skipped,
 // never a clean pass. Fresh allocations may reuse the same physical pages.
 // Call on the CUDA thread, serially with the other tests sharing s.stats.
-func (s *test) freshProbe() (testedMiB int, badWords int64) {
+func (s *test) sampleFresh(count int) (testedMiB int, badWords int64) {
 	const reserve = 4096 * mib
-	const count = 256 * mib / size
 	batch := make([]*block, 0, count)
-	s.check()
 	for i := 0; i < count; i++ {
+		if i%16 == 0 {
+			s.check()
+		}
 		// Budget the entire remaining batch. Other applications can allocate
 		// between queries, so recheck after getting the final buffer too.
 		free, _ := s.mem()

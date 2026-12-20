@@ -24,19 +24,19 @@ func resultsBase() string {
 		root, err = os.UserHomeDir()
 		must(err)
 	}
-	return filepath.Join(root, "VRAM-Live31", "Results")
+	return filepath.Join(root, "VRAM-Live32", "Results")
 }
 func (s *test) isIdle() (bool, string) {
 	free, total := s.mem()
-	if total < 22*1024*mib || total > 25*1024*mib {
+	if free > total || total < 22*1024*mib || total > 25*1024*mib {
 		fail("Unexpected GPU memory capacity.")
 	}
 	load := s.gpu.(interface{ load() int }).load()
-	need := uint64(22848 * mib)
+	need := uint64(22912 * mib)
 	if s.live {
 		need = 18 * 1024 * mib
 	}
-	return free >= need && load < 25, fmt.Sprintf("%.1f GiB free, GPU %d%%. Need 22.32 GiB and <25%%.", float64(free)/(1024*mib), load)
+	return free >= need && load < 25, fmt.Sprintf("%.2f GiB free, GPU %d%%. Need %.2f GiB free and GPU below 25%%.", float64(free)/(1024*mib), load, float64(need)/(1024*mib))
 }
 
 // Pending heavy scans never take a large allocation while the GPU looks busy.
@@ -64,14 +64,20 @@ func (s *test) waitForIdle() {
 	}
 }
 func (s *test) mode() (string, string) {
+	if s.unverified {
+		if s.recheckResult != "" {
+			return "unverified", s.recheckResult
+		}
+		return "unverified", "New error inside hold. Waiting for idle recheck."
+	}
 	detail := "Main matched. Second predicted only."
 	if s.decision.mode == active {
-		return "held", "1792 MiB. Both matched in last full pair."
+		return "held", "2 GiB. Both matched in last full pair."
 	}
 	if s.secondAtDiscovery > 0 || s.heavy.secondaryBins()+s.light.secondaryBins() > 0 {
 		detail = "Main matched. Second seen but unconfirmed."
 	}
-	return "partial", "1792 MiB. " + detail
+	return "partial", "2 GiB. " + detail
 }
 
 // This command uses the current allocations. It is never queued for a new session.
@@ -115,93 +121,199 @@ func (s *test) extended(details *os.File, duration time.Duration) {
 	s.extraStart = time.Time{}
 }
 
+const (
+	freshPeriod = 5 * time.Minute
+	recheckIdle = 30 * time.Second
+	maxRechecks = 3
+)
+
+// A manual check can interrupt the idle countdown, but cannot reset the
+// retry budget. A new worker after sleep starts with a different hold.
+type watchSchedule struct {
+	nextCheck, nextFresh, quietSince, retryAt time.Time
+	misses, attempts                          int
+}
+
+func (w *watchSchedule) resume(now time.Time) {
+	w.nextCheck = now.Add(30 * time.Second)
+	w.nextFresh = now.Add(freshPeriod)
+	w.quietSince = time.Time{}
+}
+
+func (w *watchSchedule) idle(now time.Time, quiet bool) {
+	if !quiet || w.misses != 0 {
+		w.quietSince = time.Time{}
+	} else if w.quietSince.IsZero() {
+		w.quietSince = now
+	}
+}
+func (w *watchSchedule) quiet(now time.Time, d time.Duration) bool {
+	return w.misses == 0 && !w.quietSince.IsZero() && now.Sub(w.quietSince) >= d
+}
+func (w *watchSchedule) due(now time.Time) bool {
+	return w.attempts < maxRechecks && !now.Before(w.retryAt) && w.quiet(now, recheckIdle)
+}
+
+func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
+	status := "deferred-busy"
+	tested, bad := 0, int64(0)
+	if idle {
+		s.stage = "Fresh sample"
+		if recheck {
+			s.stage = "Idle recheck"
+			tested, bad = s.recheckFresh()
+		} else {
+			tested, bad = s.freshProbe()
+		}
+		status = "skipped"
+		if tested > 0 {
+			status = "sampled"
+		}
+		if bad != 0 {
+			status = "mismatch"
+			s.caution = true
+		}
+	}
+	if recheck {
+		status = "recheck-" + status
+	}
+	now := time.Now()
+	core, memory := s.temperatures()
+	printTo(fresh, "%s,%s,%d,%d,%d,%s,%.3f\n", now.Format(time.RFC3339), status, tested, bad, core, memory, now.Sub(s.start).Seconds())
+	if bad != 0 {
+		fail("Fresh memory failed outside the hold. Stop GPU work.")
+	}
+	s.check()
+	return tested
+}
+
+// Allow the same brief loss of some main evidence as in live monitoring.
+// Losing the main pattern entirely or repeatedly invalidates the hold.
+func (s *test) acceptProbe(w *watchSchedule, r checkResult) bool {
+	if r.outside != 0 {
+		s.caution = true
+		fail("Invalid evidence or allocation outside the retained range.")
+	}
+	if !r.valid() {
+		w.misses++
+		w.quietSince = time.Time{}
+		if r.main.matched == 0 || w.misses >= 3 {
+			s.caution = true
+			panic(restartNeeded("Main pattern lost. Hold invalid."))
+		}
+		signalUI("weak", "Main evidence changed. Stop GPU work.")
+		w.nextCheck = time.Now().Add(15 * time.Second)
+		return false
+	}
+	w.misses = 0
+	// Never promote a prediction using a small light probe.
+	if s.decision.mode == active && !s.heavy.overlaps(r) {
+		s.decision = decision{diagnostic, "The secondary pattern was not confirmed again in monitoring."}
+	}
+	w.nextCheck = time.Now().Add(time.Minute)
+	return true
+}
+
+func (s *test) announceHold() {
+	s.stage = "Hold"
+	s.sendStats()
+	mode, detail := s.mode()
+	signalUI(mode, detail)
+}
+
+// Run at most one successful automatic recheck per hold. Neither repeated
+// internal errors nor a later clean pair can reset the warning or retry cap.
+func (s *test) revalidate(w *watchSchedule, details, fresh *os.File, now time.Time) bool {
+	if !s.telemetry.Pending || !w.due(now) {
+		return false
+	}
+	s.check()
+	if idle, _ := s.isIdle(); !idle {
+		w.idle(now, false)
+		return false
+	}
+	w.attempts++
+	w.retryAt = now.Add(freshPeriod)
+	w.quietSince = time.Time{}
+	w.nextFresh = w.retryAt
+	if s.checkFresh(fresh, true, true) == 1024 {
+		s.stage = "Rechecking held memory"
+		s.liveProbes++
+		r := s.probe(details, "Recheck", true)
+		s.check()
+		if s.acceptProbe(w, r) {
+			s.recheckResult = "1 GiB fresh sample clean. Main repeated. Hold still unverified."
+		}
+	}
+	if s.recheckResult == "" && w.attempts >= maxRechecks {
+		s.recheckResult = "Idle check incomplete after 3 attempts. Hold still unverified."
+	}
+	s.telemetry.Pending = s.recheckResult == ""
+	if w.misses == 0 {
+		s.announceHold()
+	} else {
+		s.sendStats()
+	}
+	return true
+}
+
 func (s *test) watch(details, fresh *os.File) {
-	mode, desc := s.mode()
-	signalUI(mode, desc)
+	s.announceHold()
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
-	nextCheck, nextFresh := time.Now().Add(30*time.Second), time.Now().Add(5*time.Minute)
-	quiet, misses := 0, 0
+	var w watchSchedule
+	w.resume(time.Now())
 	for {
 		select {
 		case <-s.stop:
 			return
 		case <-s.request:
+			s.check()
 			s.extended(details, time.Hour)
-			mode, desc = s.mode()
-			signalUI(mode, desc)
+			s.check()
+			if w.misses == 0 {
+				s.announceHold()
+			} else {
+				signalUI("weak", "Main evidence changed. Stop GPU work.")
+			}
 			signalUI("note", s.previousExtra)
 			s.report(s.decision.mode + ". Check the tray for current status.")
 			s.pack()
-			nextCheck, nextFresh = time.Now().Add(30*time.Second), time.Now().Add(5*time.Minute)
-			quiet, misses = 0, 0
+			w.resume(time.Now())
 			continue
 		case <-tick.C:
 		}
 		s.stage = "Hold"
 		s.check()
-		now := time.Now()
 		idle, _ := s.isIdle()
-		if idle {
-			quiet++
-		} else {
-			quiet = 0
-		}
-		if !now.Before(nextCheck) {
+		now := time.Now()
+		w.idle(now, idle)
+		changed := false
+		if !now.Before(w.nextCheck) {
+			previous, misses := s.decision.mode, w.misses
 			s.liveProbes++
 			r := s.probe(details, "Hold", false)
-			s.timing(time.Now())
-			if r.outside > 0 || r.main.extra > 0 {
-				s.caution = true
-				fail("A new region failed in the hold. Review the report.")
+			s.check()
+			if s.acceptProbe(&w, r) {
+				s.announceHold()
 			}
-			if !r.valid() {
-				misses++
-				signalUI("weak", "Main evidence changed. Stop GPU work.")
-				if r.main.matched == 0 || misses >= 3 {
-					s.caution = true
-					panic(restartNeeded("Main pattern lost. Hold invalid."))
-				}
-				nextCheck = time.Now().Add(15 * time.Second)
-			} else {
-				misses = 0
-				// A quiet secondary probe is inconclusive. Never promote a prediction
-				// using a small light probe. Require a new full verification pair.
-				if mode == "held" && !s.heavy.overlaps(r) {
-					mode = "partial"
-					desc = "1792 MiB. Second not repeated on last probe."
-					s.decision = decision{diagnostic, "The secondary pattern was not confirmed again in monitoring."}
-					s.report(s.decision.mode)
-					s.pack()
-				}
-				signalUI(mode, desc+"  "+now.Format("15:04:05"))
-				nextCheck = time.Now().Add(time.Minute)
+			changed = previous != s.decision.mode || misses != w.misses
+			if changed {
+				// Require a new idle interval after the first unexpected bin.
+				w.quietSince = time.Time{}
 			}
 		}
-		if time.Now().Before(nextFresh) {
-			continue
+		if s.revalidate(&w, details, fresh, time.Now()) {
+			changed = true
+		} else if !now.Before(w.nextFresh) {
+			s.checkFresh(fresh, w.quiet(now, 20*time.Second), false)
+			w.nextFresh = time.Now().Add(freshPeriod)
+			changed = true
 		}
-		result := "deferred-busy"
-		tested, bad := 0, int64(0)
-		if quiet >= 10 && misses == 0 {
-			s.stage = "Fresh sample"
-			tested, bad = s.freshProbe()
-			result = "skipped"
-			if tested > 0 {
-				result = "sampled"
-			}
-			if bad > 0 {
-				result = "mismatch"
-			}
+		if changed {
+			s.report(s.decision.mode + ". Experimental. See tray for current status.")
+			s.pack()
 		}
-		printTo(fresh, "%s,%s,%d,%d\n", time.Now().Format(time.RFC3339), result, tested, bad)
-		if bad != 0 {
-			s.caution = true
-			fail("Fresh VRAM sample failed. Stop gaming.")
-		}
-		nextFresh = time.Now().Add(5 * time.Minute)
-		s.report(s.decision.mode + ". Experimental. See tray for current status.")
-		s.pack()
 	}
 }
 
@@ -224,6 +336,8 @@ func runSession(stop chan os.Signal, request <-chan struct{}) {
 	s.stats = make([]uint32, maxBlocks*stride)
 	defer func() {
 		v := recover()
+		s.live = false
+		s.telemetry.Pending = false
 		status := "Hold released. Session ended."
 		if v != nil {
 			status = fmt.Sprint(v) + " No active hold."

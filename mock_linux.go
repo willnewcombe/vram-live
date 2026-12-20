@@ -72,7 +72,7 @@ func (g *board) close() {
 }
 func (g *board) change(p uintptr) {
 	switch g.cfg {
-	case "fault", "late", "loaded", "escaped", "newheld":
+	case "fault", "late", "loaded", "escaped", "newheld", "inside":
 		if p == 374 || p == 377 || p == 380 {
 			g.m[p][42] ^= 0xff00ff
 		}
@@ -121,6 +121,10 @@ func (g *board) dispatch(p uintptr, slot int, seed, mode, verify uint32) {
 	if verify == 0 {
 		g.change(p)
 		if p == 700 && g.cfg == "escaped" && g.round > 0 {
+			a[12] ^= 1
+		}
+		// Block 438 first fails when the selected buffers are probed alone.
+		if p == 439 && g.cfg == "inside" && len(g.m) == heldBlocks+1 {
 			a[12] ^= 1
 		}
 		if p == 428 && g.cfg == "newheld" && g.round > 0 {

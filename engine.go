@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math/bits"
 	"os"
 	"slices"
 	"time"
@@ -12,6 +13,7 @@ const size = 16 * mib
 const maxBlocks = 1536
 const stride = 8
 const holdLimit = 128
+const scanReserve = 2048 * mib
 const minBlocks = 1152
 const nativePasses = 64
 const passes = 4 + nativePasses
@@ -38,6 +40,7 @@ type block struct {
 }
 type observation struct{ count, mask, bins, first uint32 }
 type test struct {
+	exportBlocked bool
 	gpu
 	dir                                      string
 	history                                  [][]*block
@@ -51,6 +54,12 @@ type test struct {
 	full                                     []uint32
 	decision                                 decision
 	caution                                  bool
+	unverified                               bool
+	telemetry                                liveStats
+	lastStats                                time.Time
+	loadedWords                              int64
+	recheckResult                            string
+	reportedBins                             [heldBlocks]uint32
 	selection                                plan
 	heavy, light                             checkResult
 	pairs                                    *os.File
@@ -217,7 +226,11 @@ func (s *test) native(ds []*block, pass int, pause time.Duration) []observation 
 			}
 			continue
 		}
-		if v[1] == 0 || v[2] == 0 || v[4] >= size/4 || v[2]&(1<<(v[4]>>18)) == 0 {
+		// Each set bin needs at least one bad word. The recorded minimum
+		// address must also be in the first set bin.
+		bins := uint32(bits.OnesCount32(v[2]))
+		if v[1] == 0 || bins == 0 || v[0] < bins || v[0] > bins*(mib/4) ||
+			v[4] >= size/4 || v[4]>>18 != uint32(bits.TrailingZeros32(v[2])) {
 			fail("Inconsistent mismatch metadata")
 		}
 		out[i] = observation{v[0], v[1], v[2], v[4]}
@@ -271,18 +284,19 @@ func (s *test) record(ds []*block, obs []observation, label string, pass int) {
 }
 func (s *test) scanRound(n int) bool {
 	f, t := s.mem()
-	if f < 2*1024*mib || t > 25*1024*mib {
+	if f < scanReserve || f > t || t > 25*1024*mib {
 		fail("Unexpected memory budget")
 	}
-	want := min(int((f-2048*mib)/size), int((t*85/100)/size), maxBlocks)
+	want := min(int((f-scanReserve)/size), int((t*85/100)/size), maxBlocks)
 	var ds []*block
 	s.stage = fmt.Sprintf("Round %d allocation", n)
+	s.telemetry.Round, s.telemetry.Sweep = n, 0
 	s.check()
 	for i := 0; i < want; i++ {
 		if i%16 == 0 {
 			s.check()
 			free, _ := s.mem()
-			if free < 2048*mib+uint64(min(want-i, 16))*size {
+			if free < scanReserve+uint64(min(want-i, 16))*size {
 				break
 			}
 		}
@@ -297,7 +311,7 @@ func (s *test) scanRound(n int) bool {
 	}
 	s.history = append(s.history, ds)
 	fmt.Printf("\nRound %d | %.2f GiB | %d chunks | %d MiB already held\n", n, float64(len(ds))/64, len(ds), len(s.held)*16)
-	if len(ds) < minBlocks || len(ds)*100 < len(s.history[0])*90 {
+	if free, _ := s.mem(); free < scanReserve || len(ds) < minBlocks || len(ds)*100 < len(s.history[0])*90 {
 		fail("Inadequate free memory for comparable coverage. Close other apps.")
 	}
 	// Use the same native write/verify batch for retained and new buffers.
@@ -310,7 +324,9 @@ func (s *test) scanRound(n int) bool {
 	s.full = make([]uint32, len(s.held))
 
 	var total int64
+	s.loadedWords = 0
 	for pass := 0; pass < passes; pass++ {
+		s.telemetry.Round, s.telemetry.Sweep = n, pass+1
 		var out []observation
 		label := "GPU"
 		p := pass - 4
@@ -333,6 +349,7 @@ func (s *test) scanRound(n int) bool {
 			out = combined[:len(ds)]
 			for i, o := range combined[len(ds):] {
 				s.full[i] |= o.bins
+				s.loadedWords += int64(o.count)
 				if o.count > 0 {
 					d := s.held[i]
 					printTo(s.anchors, "%d,%d,%d,%d,%d,%04x\n", n, d.round, d.index, p+1, o.count, o.bins)
@@ -391,6 +408,7 @@ func (s *test) scanRound(n int) bool {
 	if len(s.held) != heldBlocks || len(s.owners) != heldBlocks {
 		fail("Unexpected retained buffer count.")
 	}
+	s.discoveryStats()
 	return false
 }
 
