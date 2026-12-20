@@ -1,0 +1,39 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Linux simulation and Windows x64 build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CGO_ENABLED: '0'
+      GOFLAGS: '-buildvcs=false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.23.6'
+          cache: false
+      - name: Check embedded CUDA and icon resources
+        run: |
+          grep -E '  (gpu/mem\.cubin|icon_windows_amd64\.syso)$' SHA256SUMS | sha256sum -c -
+      - name: Vet Windows and simulation targets
+        run: |
+          GOOS=windows GOARCH=amd64 go vet ./...
+          go vet -tags simulation ./...
+      - name: Run tests without a GPU
+        run: VRAM_INTEGRATION=1 go test -count=1 -tags simulation ./...
+      - name: Build Windows executable
+        run: |
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live32.exe .
+          sha256sum VRAM-Live32.exe
+      - name: Verify tagged release binary
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: grep '  VRAM-Live32\.exe$' SHA256SUMS | sha256sum -c -
