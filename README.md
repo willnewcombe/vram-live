@@ -1,78 +1,74 @@
 # VRAM Live
 
-**3.1 beta · Windows 11 x64 · GeForce RTX 3090 Ti 24 GB**
+**A Windows 11 tray app for investigating VRAM errors on the NVIDIA GeForce RTX 3090 Ti.**
 
-VRAM Live is a Windows tray app that tests an idea. If a GPU repeatedly returns bad data in the same group of memory allocations, can keeping those allocations in use reduce errors in newly allocated memory?
+[**Download 3.2 beta for Windows x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.2.0-beta.1/VRAM-Live32-windows-amd64.zip) · [Release notes](https://github.com/willnewcombe/vram-live/releases/tag/v3.2.0-beta.1) · [Troubleshooting](docs/troubleshooting.md) · [Report a problem](https://github.com/willnewcombe/vram-live/issues/new/choose)
 
-The app writes test patterns to its own CUDA buffers, keeps 1.75 GiB of candidate buffers allocated and checks the remaining testable memory. It repeats discovery after sleep. You can pause it or exit to release the memory.
+![Illustrative VRAM Live dashboard. Two patterns matched in 128 held buffers totalling 2 GiB.](docs/overview.svg)
+
+## Can I stop games from using faulty VRAM?
+
+I built VRAM Live after games started crashing and OCCT found memory errors on a 3090 Ti. I wanted to know whether keeping the suspect memory busy would leave fewer errors in the memory other apps could use.
+
+VRAM Live writes test patterns, reads them back and looks for a repeatable group of errors. If it finds a match, it keeps **2 GiB** of buffers allocated, called a **hold**, then tests fresh allocations for errors. You can watch the results in the dashboard and open a local report.
 
 > [!WARNING]
-> This is an experiment based on one faulty card. Windows and the driver can move allocations. VRAM Live cannot disable defective chips or permanently reserve physical addresses. Crashes and silent data corruption are still possible. Back up important data and avoid critical work on an unstable GPU.
+> **Windows and the driver can move GPU memory.** A hold cannot disable a bad chip, repair VRAM or guarantee that a game avoids a fault. Even a clean test can be followed by crashes or silent data corruption. Back up important files, avoid critical work on a faulty card and stop the game or test if you see glitches, a driver reset or a red warning.
 
-## Try the Windows build
+## Will it work on my PC?
 
-[Download VRAM Live 3.1 beta for Windows x64](https://github.com/willnewcombe/vram-live/releases/download/v3.1.0-beta.1/VRAM-Live31-windows-amd64.zip) · [SHA-256 checksums](SHA256SUMS)
-
-The executable is unsigned. The full Go and CUDA source is included in this repository. The app expects exactly one CUDA-visible GPU, an RTX 3090 Ti, and an NVIDIA driver providing CUDA and NVML. The packaged build needs no toolkit, network connection or administrator access.
-
-1. Save your work. Close games, GPU benchmarks, other VRAM tools and previous versions. Leave cooling unobstructed.
-2. Extract the ZIP into a permanent folder. Start `VRAM-Live31.exe` and confirm the scan.
-3. Right-click the tray icon beside the Windows clock to see progress. Keep GPU applications closed until the blue phase ends. The first scan can temporarily use over 20 GiB. Only the candidate buffers and driver overhead remain between checks.
-4. Read the status before starting an independent test. Leave the app running if you want the hold to continue.
-
-| Tray status | What the app observed |
+| You need | Why |
 | --- | --- |
-| Blue | Waiting for the GPU to become idle or scanning. |
-| Amber | The main pattern matched but the second pattern is unconfirmed, or a change is being rechecked. Read the menu for details. |
-| Teal | Both held patterns recurred in the last full comparison. The fresh test set passed at the time of the check. |
-| Red | No valid hold. Stop external tests and inspect the latest report. |
-| Grey | Paused or suspended. |
+| Windows 11 x64 | The app runs in the Windows system tray. |
+| One NVIDIA GeForce RTX 3090 Ti, 24 GB | The scanner expects exactly one CUDA-visible GPU. Its matching rules come from one card. Even another 3090 Ti may fail differently. |
+| NVIDIA driver with CUDA and NVML | The app uses the driver to test memory and monitor the GPU. No CUDA Toolkit, administrator access or account is needed. |
 
-**Sleep and sign-in.** After a detected wake, the app discards the previous assessment and waits for an idle GPU before rescanning. A deliberate pause persists through sleep. Start at Windows sign-in is optional and disabled by default. Disable it before moving or removing the executable.
+**Using a different GPU?** Skip this build. It checks for the 3090 Ti before scanning. [Tell us which model you have](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md) without sharing serial numbers or logs.
 
-## How to interpret a result
+## First run
 
-One trial on the original card completed a ten-minute OCCT VRAM test at 30% with zero errors while the tray showed amber. Earlier runs at this setting had failed. Memory placement can differ between runs, so this observation cannot establish how much the hold helped or predict another card's behaviour.
+1. **Save your work and close GPU apps**, including games, OCCT and benchmarks. Leave cooling clear and stay nearby. [Upgrading from 3.1?](docs/troubleshooting.md#how-do-i-upgrade-from-31)
+2. Download **[VRAM-Live32-windows-amd64.zip](https://github.com/willnewcombe/vram-live/releases/download/v3.2.0-beta.1/VRAM-Live32-windows-amd64.zip)**. Right-click it and choose **Extract All**. The automatic GitHub source archives are for developers.
+3. Open **VRAM-Live32.exe**. This beta is unsigned. Windows may warn you. [Check the download](#check-the-download) before running it if unsure.
+4. **The normal scan starts automatically** when the GPU is idle. It can use over 20 GiB temporarily. Wait for both rounds of 68 sweeps to finish. The separate 60-minute check is optional.
+5. Read **Overview**. Click **X** to leave the app in the tray. Left-click its icon to reopen it or right-click for shortcuts.
 
-For an independent comparison, keep the app open and run the same external VRAM test under the same settings after discovery. Record the tray state, allocation percentage, duration and error count. Stop at the first error, visual corruption, driver reset, temperature warning or red status. Check again after a sleep and wake cycle before drawing conclusions.
+## What does the colour mean?
 
-The optional **Run 60-minute check on this hold** command repeats comparisons without releasing the current candidates. Run it while present, with games and other tests closed. Pause or sleep cancels it. It never runs automatically.
+| Status | What to do |
+| --- | --- |
+| **Blue** · Waiting or scanning | Keep GPU apps closed. [Stuck waiting?](docs/troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
+| **Teal** · Both patterns matched | The fresh sample passed that comparison. Game stability is still unknown. |
+| **Amber** · Uncertain or changed | Read the exact message. Stop GPU work if new errors appeared or the main pattern changed. [What happens next?](docs/troubleshooting.md#what-does-an-amber-hold-mean) |
+| **Red** · No valid hold | Stop GPU work. Choose **View report** to find out why. |
+| **Grey** · Paused or suspended | A detected wake triggers a fresh scan when idle. If you paused manually, choose **Resume scan**. |
 
-## How the experiment works
+**Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. Choosing **Rescan when idle** releases the current hold straight away. To uninstall, turn off **Start at Windows sign-in** if enabled, exit and delete the extracted folder. [Local reports](docs/troubleshooting.md#where-are-my-logs-and-what-should-i-share) stay on your PC until you remove them.
 
-- **Discovery.** Four host passes and 64 GPU sweeps exercise 16 MiB allocations, targeting up to 85% of reported VRAM with 2 GiB of headroom. Discovery looks for at least three strongly failing buffers within a 13-buffer window.
-- **Selection.** The app retains 112 buffers from 28 before the first strong match to 83 after it. A weaker pattern sometimes appeared 53 to 56 buffers after that match on the original card. These are positions in the current allocation order. They have no guaranteed mapping to a chip or physical address.
-- **Verification.** It tests a fresh set alongside the retained buffers, releases the fresh set and probes the retained buffers alone. Teal requires matching main evidence and at least one common failing 1 MiB region in the second window across both probes. A mismatch in the fresh set invalidates the hold.
-- **Monitoring.** The app periodically probes the hold and attempts a 256 MiB fresh sample every five minutes when idle. Monitoring can affect performance. The app stops its own test at 80 °C GPU core or 96 °C memory when the memory sensor is available. It cannot stop other apps.
+## Check the download
 
-The selection rules in [gate.go](gate.go) are specific to the original hardware observations. Even another 3090 Ti can fail differently. Refusing to hold when no matching pattern appears is expected.
+<details>
+<summary>Compare the ZIP's SHA-256 in PowerShell</summary>
 
-## Local reports and removal
-
-Choose **Open results folder** to find per-session reports under `%LOCALAPPDATA%\VRAM-Live31\Results`. Start with `Report.html`. The CSV files record observations and comparison results. A report is a snapshot. Check the tray for live status. External test results are separate. Nothing is uploaded automatically.
-
-To uninstall, untick **Start at Windows sign-in**, choose **Exit and release memory** and remove the extracted folder. Delete the local results separately if desired.
-
-## Build and test
-
-The release was built with Go 1.23.6 and no external Go modules. On Windows x64, run this from the repository root with the Go toolchain installed.
+Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live31.exe .
-Get-FileHash -Algorithm SHA256 .\VRAM-Live31.exe
+Get-FileHash -Algorithm SHA256 .\VRAM-Live32-windows-amd64.zip
 ```
 
-To cross-compile and run the simulation suite on Linux, including worker process tests, use the following commands. These tests need no GPU and cannot verify hardware behaviour or real Windows wake events.
+For 3.2 beta, the result should match the first line in [SHA256SUMS](SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks the file contents. The build has no publisher signature.
 
-```sh
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live31.exe .
-GOOS=windows GOARCH=amd64 go vet ./...
-go vet -tags simulation ./...
-VRAM_INTEGRATION=1 go test -count=1 -tags simulation ./...
-```
+</details>
 
-The build embeds [gpu/mem.cubin](gpu/mem.cubin). To regenerate it from [gpu/mem.cu](gpu/mem.cu), run `python gpu/build.py` with Python 3 and the CUDA 12.8 NVRTC library available. The script also accepts the full NVRTC library path as its first argument. The kernel targets `sm_86`. Different toolchain versions can produce different checksums.
+## Help make this useful
 
-## Related work
+A clear bug report, a confusing sentence or a different result on your card can all help. [Open an issue](https://github.com/willnewcombe/vram-live/issues/new/choose) with the status text and what you were doing. **Keep results ZIPs, logs and personal details private.** No need to reproduce a crash.
 
-[VRAM Guard](https://github.com/Holozing1/vram-guard) and [GPU VRAM Quarantine](https://github.com/JoshBolding/gpu-vram-quarantine) explore related approaches. The Windows binary includes the Go runtime. Its notice is in [GO-LICENSE.txt](GO-LICENSE.txt).
+- [Troubleshooting](docs/troubleshooting.md) covers OCCT errors, DirectX glitches, sleep and upgrades.
+- [How it works](docs/how-it-works.md) explains the memory map, matching rules and limits.
+- [Contributing](CONTRIBUTING.md) includes build commands, tests and privacy guidance.
+- [Changes](CHANGELOG.md) · [Plain-text project index](llms.txt) · [Machine-readable release details](vram-live.json)
+
+## Licence
+
+VRAM Live is [MIT licensed](LICENSE). Keep the copyright and licence notice with copies of the software. The included Go runtime has its [own notice](GO-LICENSE.txt).

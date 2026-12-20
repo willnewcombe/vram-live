@@ -1,0 +1,19 @@
+# VRAM Live
+
+> MIT-licensed experimental Windows 11 x64 tray app for testing video memory on a single NVIDIA GeForce RTX 3090 Ti 24 GB. It checks its own CUDA allocations for a specific recurring error pattern, holds 2 GiB of suspect buffers and retests fresh memory.
+
+Windows and the GPU driver can move physical memory. This project cannot disable faulty VRAM, repair a GPU, diagnose every crash or guarantee safe use. Even another RTX 3090 Ti may show a different pattern. Stop external GPU work on visual corruption, driver resets or red warnings. Avoid critical work on a GPU with known errors.
+
+## Start here
+
+- [Project and first run](https://github.com/willnewcombe/vram-live#readme): Requirements, Windows download, tray colours and removal.
+- [Windows releases](https://github.com/willnewcombe/vram-live/releases): Look for the Windows amd64 ZIP under Assets. The app is unsigned. Launch starts a memory scan automatically once the GPU is idle.
+- [Release metadata](https://raw.githubusercontent.com/willnewcombe/vram-live/main/vram-live.json): Version, download, checksums, compatibility and limits.
+
+## Documentation
+
+- [Troubleshooting](https://raw.githubusercontent.com/willnewcombe/vram-live/main/docs/troubleshooting.md): OCCT errors, DirectX glitches, amber and red states, upgrade, sleep and logs.
+- [How it works](https://raw.githubusercontent.com/willnewcombe/vram-live/main/docs/how-it-works.md): Discovery, selection, verification, monitoring and source links.
+- [Change history](https://raw.githubusercontent.com/willnewcombe/vram-live/main/CHANGELOG.md): Behaviour changes between releases.
+- [Contributing](https://raw.githubusercontent.com/willnewcombe/vram-live/main/CONTRIBUTING.md): Privacy, simulation tests and Windows builds.
+- [Issue tracker](https://github.com/willnewcombe/vram-live/issues): Share a short, anonymised description. Keep diagnostics and result archives private.
