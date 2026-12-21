@@ -1,13 +1,13 @@
 # VRAM Live 3.6 beta
 
-> Free MIT-licensed Windows 11 x64 app to test NVIDIA GeForce RTX 30 and 40 series video memory. For GPU artifacts, crashing games or OCCT VRAM errors, it checks whether CUDA buffers return the values written to them and saves a local report.
+> VRAM Live is a free Windows 11 app that tries to keep games from using faulty video memory on the RTX 3090 Ti (24 GB). If a specific pattern of errors repeats, it holds 2 GiB of VRAM including the suspect allocations and checks fresh memory for errors. Windows can move physical pages, so the hold cannot guarantee isolation. Other supported desktop GeForce RTX 30 and 40 series cards get a VRAM test and local report only.
 
 ## Supported hardware and results
 
 One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, compute capability 8.6 or 8.9. The driver must supply CUDA and NVML. Laptop GPUs are outside the beta. Simulation tests cannot verify every hardware configuration.
 
-- **Scan only** on eligible GPUs except the 24 GB RTX 3090 Ti. Manual launch starts one 68-sweep test when idle, using up to 85% of reported VRAM and budgeting at least 2 GiB free. The test releases memory and ends with a local report. No ongoing hold, sign-in registration or automatic wake scan. No errors observed applies only to the sample. Errors detected means values differed. Scan stopped means the test did not finish.
 - **Experimental hold** only on the 24 GB RTX 3090 Ti. If the first round reproduces a specific pattern from one card, retain 2 GiB in CUDA buffers and test fresh allocations. Only teal means a verified main match. A partial match reserves the second region without confirming it. A shifted hold stays amber and unverified. Amber or red means stop external GPU work. Sleep ends the hold. A detected wake starts fresh checks when idle unless paused.
+- **Scan only** on eligible GPUs except the 24 GB RTX 3090 Ti. Manual launch starts one 68-sweep test when idle, using up to 85% of reported VRAM and budgeting at least 2 GiB free. The test releases memory and ends with a local report. No ongoing hold, sign-in registration or automatic wake scan. No errors observed applies only to the sample. Errors detected means values differed. Scan stopped means the test did not finish.
 
 Windows and the driver can move physical memory. VRAM Live cannot identify a damaged chip, disable faulty VRAM, diagnose every crash or guarantee stability. Mismatch counts can include repeated errors. Stop on visual corruption or driver resets. Avoid critical work on faulty hardware.
 

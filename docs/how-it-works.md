@@ -1,8 +1,10 @@
-# How VRAM Live tests GPU memory
+# How VRAM Live tries to keep games away from faulty VRAM
 
 [First run](../README.md#first-run) · [Status guide](status-guide.md) · [Troubleshooting](troubleshooting.md) · [Build and test](../CONTRIBUTING.md)
 
-VRAM Live allocates video memory through CUDA, writes known patterns and reads them back. A mismatch means the test read a different value from the one it expected. It can reveal corruption during a test without explaining a particular game crash.
+On the 24 GB RTX 3090 Ti, VRAM Live tries to keep games away from memory that repeatedly returns incorrect data. It does this by keeping the suspect allocations in use while you play. This is the **experimental hold**. The app checks for errors again in fresh allocations to see whether the problem still shows up elsewhere.
+
+Every supported card starts with the same test. VRAM Live allocates video memory through CUDA, writes known patterns and reads them back. A mismatch means the test read a different value from the one it expected. It can reveal corruption during a test without explaining a particular game crash.
 
 ## How the app chooses a test
 

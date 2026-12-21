@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live | Free NVIDIA RTX 30 &amp; 40 Series VRAM test for Windows 11</title>
-<meta name="description" content="Check desktop NVIDIA RTX 30 and 40 Series graphics cards for video memory errors. Download the free Windows 11 VRAM tester and learn what your results mean.">
+<title>VRAM Live | Help games avoid faulty VRAM on the RTX 3090 Ti</title>
+<meta name="description" content="Games crashing or showing GPU artifacts? VRAM Live tries to keep games away from faulty VRAM on the RTX 3090 Ti. Free VRAM test for supported RTX 30 and 40 cards.">
 <meta name="theme-color" content="#09111c">
 <link rel="canonical" href="https://willnewcombe.github.io/vram-live/">
-<meta property="og:title" content="Games crashing? Check your VRAM with VRAM Live.">
-<meta property="og:description" content="Free, open-source GPU memory test for supported desktop GeForce RTX 30 and 40 Series cards on Windows 11. Reports stay on your PC.">
+<meta property="og:title" content="VRAM Live · Help your games avoid faulty VRAM">
+<meta property="og:description" content="An experimental workaround for the RTX 3090 Ti. VRAM Live holds suspect memory while you play. Other supported RTX 30 and 40 cards get a free VRAM test.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://willnewcombe.github.io/vram-live/">
 <meta property="og:image" content="https://willnewcombe.github.io/vram-live/preview.png">
@@ -29,7 +29,7 @@
   "isAccessibleForFree": true,
   "license": "https://github.com/willnewcombe/vram-live/blob/main/LICENSE",
   "downloadUrl": "https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip",
-  "description": "Free Windows 11 GPU memory tester for supported desktop NVIDIA GeForce RTX 30 and 40 Series cards. Only the RTX 3090 Ti 24 GB can try the experimental memory hold.",
+  "description": "VRAM Live tries to keep games away from faulty video memory on the RTX 3090 Ti by keeping 2 GiB allocated around a repeatable error pattern. Other supported desktop RTX 30 and 40 series GPUs receive a VRAM test and local report only.",
   "image": "https://willnewcombe.github.io/vram-live/preview.png",
   "offers": {
     "@type": "Offer",
@@ -58,11 +58,13 @@ nav a:hover,footer a:hover{text-decoration:underline}
 .brand span span,h1 span{color:var(--aqua)}
 .skip{position:absolute;top:-10em;padding:10px;background:var(--bg)}
 .skip:focus{top:0}
-.hero{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:4%;padding:75px 0 58px}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:4%;padding:54px 0 48px}
 .kicker{font:650 13px/1.5 var(--mono);color:var(--aqua);letter-spacing:.09em;text-transform:uppercase}
-h1{font-size:clamp(40px,4.35vw,58px);line-height:1.04;letter-spacing:-.058em;margin:20px 0 22px}
+h1{font-size:clamp(39px,4.1vw,54px);line-height:1.04;letter-spacing:-.058em;margin:20px 0 22px}
 .hero p{font-size:clamp(17px,1.4vw,20px);max-width:49ch}
-.row{gap:20px;flex-wrap:wrap;margin:30px 0 13px;font-weight:600}
+.hero p+p{margin-top:14px}
+.hero p.scope{font-size:16px;color:var(--muted);max-width:55ch}
+.row{gap:20px;flex-wrap:wrap;margin:24px 0 13px;font-weight:600}
 .cta{display:inline-flex;justify-content:center;align-items:center;gap:12px;padding:15px 21px;background:var(--aqua);text-decoration:none;color:#081d20;border-radius:10px;font-weight:720;letter-spacing:-.025em}
 .cta:hover{background:#a3ffe7;color:#071a1b}
 small{font-size:14px;color:var(--muted)}
@@ -88,9 +90,9 @@ kbd{border:1px solid #496178;border-bottom-width:3px;border-radius:5px;padding:1
 section>p{max-width:83ch}
 .modes{margin:27px 0 23px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .mode{background:linear-gradient(125deg,#152943,#0e1c2c);border:1px solid #2b465e;border-radius:16px;padding:clamp(19px,2.25vw,33px)}
-.mode:last-child{background:linear-gradient(125deg,#102e33,#10202a);border-color:#284a4e}
+.mode:first-child{background:linear-gradient(125deg,#102e33,#10202a);border-color:#284a4e}
 .mode .kicker{font-size:12px;letter-spacing:.05em;margin-bottom:13px}
-.mode:first-child .kicker{color:var(--blue)}
+.mode:last-child .kicker{color:var(--blue)}
 .mode p{font-size:16px}
 .mode p+p{margin-top:10px}
 .mode h3{font-size:26px}
@@ -146,7 +148,7 @@ summary{font-size:17px}
 @media(max-width:490px){
 .row{flex-direction:column}
 .cta{width:100%;font-size:16px;padding-inline:10px}
-h1{font-size:clamp(31px,9.5vw,45px)}
+h1{font-size:clamp(28px,9vw,43px)}
 h1 br{display:inline}
 small{display:block;text-align:center}
 nav{gap:10px;flex-wrap:wrap;font-size:13px}
@@ -172,9 +174,11 @@ nav{gap:10px;flex-wrap:wrap;font-size:13px}
 <main>
 <div class="hero" id="download">
 <div>
-<div class="kicker">Desktop GeForce RTX 30 &amp; 40 Series</div>
-<h1>Games crashing?<br> <span>Check your VRAM.</span></h1>
-<p>Flickering textures, coloured squares or a DirectX crash? VRAM Live writes patterns to your graphics card’s memory and checks what comes back. See any errors in a report that stays on your PC.</p>
+<div class="kicker">Experimental workaround · RTX 3090 Ti</div>
+<h1>Help your games<br> <span>avoid faulty VRAM.</span></h1>
+<p>Crashes, flickering textures or coloured squares can be signs of faulty video memory.</p>
+<p>VRAM Live tries to <b>reserve that memory before your game can use it.</b> If it recognises a fault pattern on your RTX 3090 Ti, it sets aside <b>2 GiB of VRAM</b> while you play, including the suspect areas.</p>
+<p class="scope">Other supported RTX 30 and 40 series cards get a <b>VRAM test only</b>.</p>
 <div class="row">
 <a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip">
 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
@@ -183,25 +187,25 @@ Download for Windows 11</a>
 </div>
 <small>Free · 3.6 beta · x64 ZIP · Unsigned · <a href="https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/release/SHA256SUMS">Checksums</a></small>
 </div>
-<div class="visual"><div class="demo"><img src="overview.svg" width="1200" height="532" alt="Sample RTX 3090 Ti dashboard showing both patterns matched, with a map of the 128 reserved buffers."></div><small>Experimental hold shown on the RTX 3090 Ti only</small></div>
+<div class="visual"><div class="demo"><img src="overview.svg" width="1200" height="532" alt="Sample RTX 3090 Ti dashboard showing both patterns matched, with a map of the 128 reserved buffers."></div><small>Windows can move the memory, so a game can still hit a fault.</small></div>
 </div>
-<aside><b>Before you test</b> · Save your work and close games. A scan can trigger a crash on an unstable system. The app cannot repair VRAM or prevent data corruption. Back up important files and avoid critical work on a faulty card.</aside>
+<aside><b>Before you test</b> · Save your work and close games. A scan can trigger a crash on an unstable system. The app cannot repair VRAM or guarantee a game will avoid a fault. Back up important files and avoid critical work on a faulty card.</aside>
 <section id="compatibility">
 <div class="kicker">Supported graphics cards</div>
 <h2>One download, two modes.</h2>
 <p>VRAM Live chooses the mode for you. This beta has been tested in simulation. It accepts eligible <b>desktop NVIDIA GeForce RTX 30 and 40 Series</b> cards with <b>8 to 24 GB</b> of video memory. Laptop GPUs are excluded.</p>
 <div class="modes">
 <div class="mode">
+<div class="kicker">RTX 3090 Ti 24 GB only</div>
+<h3>Experimental hold</h3>
+<p>The app runs 68 checks. If the errors match a pattern first seen on one 3090 Ti, it reserves 2 GiB including the suspect areas. Even another 3090 Ti can fail differently.</p>
+<p>With those areas occupied, the app tests fresh memory for errors. If the dashboard turns teal, leave the app running while you try a game cautiously. Stop if you see glitches.</p>
+</div>
+<div class="mode">
 <div class="kicker">All supported cards except the 3090 Ti</div>
 <h3>Scan only</h3>
 <p>Open the app to run one round of 68 checks. It releases the memory and leaves you a local report, including any mismatches it found.</p>
 <p>No memory stays reserved. There’s no automatic startup or recovery.</p>
-</div>
-<div class="mode">
-<div class="kicker">RTX 3090 Ti 24 GB only</div>
-<h3>Experimental hold</h3>
-<p>If round one finds a specific error pattern, the app keeps 2 GiB allocated. It runs another 68 checks to see if errors appear in newly allocated memory.</p>
-<p>This experiment comes from one card. Windows can move the memory, so a game can still hit a fault.</p>
 </div>
 </div>
 <p class="note"><b>Also required</b> · Windows 11 x64, a single GPU visible to CUDA, compute capability 8.6 or 8.9, and an NVIDIA driver with CUDA and NVML. <a href="#faq">How do I check my GPU?</a></p>
@@ -259,6 +263,8 @@ Download for Windows 11</a>
 <p>Yes. Incorrect data in graphics memory can cause corrupted textures or crashes. Other problems can produce similar symptoms. This test checks the data it writes and reads back. It cannot diagnose the cause of every DirectX error or identify a specific damaged chip.</p></details>
 <details><summary>Does a DirectX crash or OCCT error mean my VRAM is faulty?</summary>
 <p>DirectX errors such as <code>0x887A0005</code> and <code>0x887A0006</code> alone cannot identify a bad memory chip. A mismatch in a VRAM test gives you a specific result to investigate. Two tools may test different memory regions or patterns, so a clean run in one cannot erase a failure in another. Run tests separately. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#what-do-the-error-counts-mean">How to read error counts</a></p></details>
+<details><summary>Why give up 2 GiB of VRAM?</summary>
+<p>Imagine a game crashes only when a texture lands in a faulty part of video memory. VRAM Live tries to occupy that memory first, leaving the game to use other areas. The 2 GiB hold includes the suspect allocations and a margin around them. It does not mean 2 GiB is damaged. The hold ends when you release it, exit the app or put the PC to sleep.</p></details>
 <details><summary>Does this fix bad VRAM or disable faulty memory?</summary>
 <p>No. Only the 24 GB RTX 3090 Ti gets the experimental hold. Keeping suspect buffers allocated does not permanently block physical memory. Stop if a game glitches, even if the app still shows teal.</p></details>
 <details><summary>Do I need to leave it running while I play?</summary>
