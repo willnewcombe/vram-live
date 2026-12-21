@@ -108,8 +108,12 @@ func (s *test) writeDiagnostic(h *bytes.Buffer, status string, rounds []roundSum
 // the in-memory peaks even if a trip prevented the final sample being logged.
 func (s *test) writeScanTemperatures(h *bytes.Buffer) {
 	h.WriteString(`<section><h2>Temperature history</h2><div class="scroller" tabindex="0" role="region" aria-label="Temperature limits"><table><thead><tr><th>Sensor</th><th>Peak</th><th>Warning</th><th>Stop</th></tr></thead><tbody>`)
-	printTo(h, `<tr><td>GPU core</td><td>%s</td><td>%d °C</td><td>%d °C</td></tr><tr><td>Memory</td><td>%s</td><td>%d °C</td><td>%d °C</td></tr></tbody></table></div>`,
-		showTemp(s.timeline.peakCore), CoreWarningC, CoreLimitC, showTemp(s.timeline.peakMemory), MemoryWarningC, MemoryLimitC)
+	coreStop := showTemp(CoreLimitC)
+	if s.telemetry.Learning {
+		coreStop += " during scans · " + showTemp(HoldLimitC) + " during a hold"
+	}
+	printTo(h, `<tr><td>GPU core</td><td>%s</td><td>%d °C</td><td>%s</td></tr><tr><td>Memory</td><td>%s</td><td>%d °C</td><td>%d °C</td></tr></tbody></table></div>`,
+		showTemp(s.timeline.peakCore), CoreWarningC, coreStop, showTemp(s.timeline.peakMemory), MemoryWarningC, MemoryLimitC)
 	h.WriteString(`<p>These are the app’s limits. Memory temperature checks depend on the card providing that sensor reading.</p>`)
 	var readings bytes.Buffer
 	for _, a := range recentRows(s.dir, "samples.csv", 48) {

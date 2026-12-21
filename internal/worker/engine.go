@@ -48,6 +48,7 @@ type test struct {
 	selectionFailed        bool
 	timeline               reportTimeline
 	autoScan, testingFresh bool
+	monitoring             bool
 	exportBlocked          bool
 	gpu
 	dir                                      string
@@ -199,6 +200,13 @@ func (s *test) native(ds []*block, pass int, pause time.Duration) []observation 
 	if n > maxBlocks || n == 0 {
 		fail("Invalid batch")
 	}
+	// Live batches contain at most 128 buffers. Once we begin verification
+	// consume the complete result before a heat pause can unwind it. This
+	// keeps real mismatches, including fresh-memory errors, authoritative.
+	liveBatch := s.monitoring && s.extraStart.IsZero()
+	if liveBatch {
+		s.check()
+	}
 	a := s.stats[:stride*n]
 	clear(a)
 	for i := range ds {
@@ -213,7 +221,16 @@ func (s *test) native(ds []*block, pass int, pause time.Duration) []observation 
 			s.dispatch(d.ptr, j, seed, mode, uint32(op))
 			if i%32 == 31 || i == n-1 {
 				s.sync()
-				s.check()
+				if op == 0 || !liveBatch {
+					s.check()
+				} else {
+					s.timing(time.Now())
+					select {
+					case <-s.stop:
+						fail("User requested stop")
+					default:
+					}
+				}
 			}
 		}
 		if op == 0 && pause > 0 {

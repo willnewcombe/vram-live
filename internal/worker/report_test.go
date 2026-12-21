@@ -93,7 +93,7 @@ func TestReportLongSessionThermalStop(t *testing.T) {
 	s.timeline.reading(start, 61, 0)
 	s.timeline.probe(start, 61, 0)
 	renderSession(t, s, diagnostic+". Check the tray for current status.",
-		"3.8 beta", "Active · partial match", "Second pattern unconfirmed", "Game stability remains uncertain.", "Memory Unavailable")
+		"3.9 beta", "Active · partial match", "Second pattern unconfirmed", "Game stability remains uncertain.", "Memory Unavailable")
 
 	// First and peak extra faults are beyond the 48-probe chart. Tied
 	// counts keep the original peak time. A later clean probe cannot erase it.
@@ -124,16 +124,72 @@ func TestReportLongSessionThermalStop(t *testing.T) {
 		"Last extra", "02 Jun 00:54:00", "5 regions", "70 to 78 °C · 4 probes", "61 to 63 °C · 67 probes",
 		"cannot establish a thermal cause", "0 of 21 tested fresh memory. 21 skipped while busy.",
 		"No fresh memory was tested by these additional checks.")
-	s.live, s.caution, s.telemetry.CoreC = false, true, 81
-	s.timeline.reading(start.Add(71*time.Minute), 81, 0)
-	page := renderSession(t, s, thermalTrip{core: 81}.Error()+" No active hold.",
-		"Temperature limit reached", "GPU core reached 81 C (80 C limit)", "Stopped · no valid hold",
+	s.live, s.caution, s.telemetry.CoreC = false, true, 85
+	s.timeline.reading(start.Add(71*time.Minute), 85, 0)
+	page := renderSession(t, s, thermalTrip{core: 85, holding: true}.Error()+" No active hold.",
+		"Temperature limit reached", "GPU core reached 85 C (85 C limit)", "Stopped · no valid hold",
 		"Stopped at 02 Jun 2030, 00:56:00 Z", "Released memory</dt><dd>2 GiB", "Historical snapshot.",
-		"Check the tray for cooldown or a new scan", "Core 81 °C", "76 °C core", "Stop GPU work")
+		"Check the tray for cooldown or a new scan", "Core 85 °C", "76 °C core", "Stop GPU work")
 	for _, stale := range []string{"Selected memory", "automatic recheck is pending", "stays reserved", "Active · partial match"} {
 		if strings.Contains(page, stale) {
 			t.Errorf("stale status %q", stale)
 		}
+	}
+}
+
+func TestReportHeatPause(t *testing.T) {
+	for _, mode := range []string{"original", "learning"} {
+		t.Run(mode, func(t *testing.T) {
+			var s *test
+			if mode == "learning" {
+				s = learningReportFixture(t)
+			} else {
+				ds := reportDiscovery(200, 203, 206)
+				p, err := derivePlan(ds)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s = &test{dir: t.TempDir(), live: true, selection: p, history: [][]*block{ds},
+					held: ds[p.first : p.last+1], decision: decision{mode: active}, verifications: 1}
+			}
+			s.stage = "Heat pause"
+			s.telemetry.CoreC, s.telemetry.HeatPaused, s.telemetry.HeatPauses = 80, true, 1
+			page := renderSession(t, s, s.decision.mode, `class="mast warn"`, "<h1>Heat pause</h1>",
+				"Stop GPU work", "still reserved and unverified", "temperature monitoring continues",
+				"30 continuous seconds", "at or below 75 °C", "below 92 °C", "85 °C core or 96 °C memory",
+				"Heat pauses</strong> &nbsp; 1", "Completed checks after cooling</strong> &nbsp; 0")
+			if mode == "learning" && !strings.Contains(page, "80 °C during scans · 85 °C during a hold") {
+				t.Fatal("misleading learned hold temperature limit")
+			}
+			s.stage, s.telemetry.CoreC = "Heat recheck", 72
+			check := renderSession(t, s, s.decision.mode, `class="mast warn"`, "<h1>Heat recheck</h1>", "unverified")
+			for _, stale := range []string{`class="mast good"`, "try gaming", s.decision.mode} {
+				if strings.Contains(page, stale) || strings.Contains(check, stale) {
+					t.Errorf("stale approval during heat pause or recheck %q", stale)
+				}
+			}
+
+			s.stage, s.telemetry.HeatPaused, s.telemetry.HeatRechecks = "Hold", false, 1
+			renderSession(t, s, s.decision.mode, `class="mast good"`, "Completed checks after cooling</strong> &nbsp; 1")
+			if mode == "original" {
+				s.unverified = true
+				s.telemetry.HeatPaused, s.telemetry.HeatPauses = true, 2
+				renderSession(t, s, "Hold", "<h1>Heat pause</h1>", "Earlier unexpected errors")
+				s.telemetry.HeatPaused, s.telemetry.HeatRechecks = false, 2
+				renderSession(t, s, "Hold", `class="mast warn"`, "remains unverified")
+			}
+
+			// A user can release the hold before the next recheck.
+			s.live, s.telemetry.HeatPaused = false, true
+			s.telemetry.HeatPauses++
+			clear(s.owners)
+			page = renderSession(t, s, "Hold released. Session ended.", "Historical snapshot.",
+				fmt.Sprintf("Heat pauses</strong> &nbsp; %d", s.telemetry.HeatPauses),
+				fmt.Sprintf("Completed checks after cooling</strong> &nbsp; %d", s.telemetry.HeatRechecks))
+			if strings.Contains(page, "still reserved") || strings.Contains(page, "<h1>Heat pause") {
+				t.Fatal("historical pause mistaken for current reservation")
+			}
+		})
 	}
 }
 
@@ -304,7 +360,7 @@ func TestReportScanOnlyComplete(t *testing.T) {
 		"2030-01-01T10:00:01Z,59,Round 1 GPU 2,1024,67\n" +
 		"2030-01-01T10:00:02Z,<script>,Round 1 GPU 3,1024,68\n"
 	must(os.WriteFile(filepath.Join(s.dir, "samples.csv"), []byte(log), 0644))
-	renderDiagnostic(t, s, "Hold released. Session ended.", "3.8 beta", "RTX 4070 Ti SUPER", "Scan only · Complete",
+	renderDiagnostic(t, s, "Hold released. Session ended.", "3.9 beta", "RTX 4070 Ti SUPER", "Scan only · Complete",
 		"No errors observed", "Intermittent errors can still occur", "6144 MiB", "37.5% of the GPU’s reported 16384 MiB", "384 finished all 68 sweeps", "68 / 68",
 		"Temperature history", "Recent readings", "59 °C", "67 °C", "80 °C", "96 °C", "10:00:01", "Unavailable",
 		`viewBox="0 0 128 3"`, "cannot test every physical location")

@@ -10,6 +10,8 @@ import (
 // Small, process-local status snapshots. No paths, addresses, device identifiers
 // or log contents cross the worker pipe. Each snapshot replaces the previous one.
 type Stats struct {
+	HeatPaused                                                  bool
+	HeatPauses, HeatRechecks                                    int
 	Learning                                                    bool
 	Clusters                                                    int
 	Model                                                       string
@@ -68,6 +70,10 @@ func ReadStats(detail string) (Stats, bool) {
 	var a Stats
 	if len(detail) > 2048 || json.Unmarshal([]byte(detail), &a) != nil ||
 		a.Session != "" && !ValidSessionName(a.Session) ||
+		a.HeatPauses < 0 || a.HeatRechecks < 0 || a.HeatRechecks > a.HeatPauses ||
+		a.HeatPaused != (a.Stage == "Heat pause" || a.Stage == "Heat recheck") ||
+		a.HeatPaused && (a.HeldMiB == 0 || a.ScanOnly || a.Pairs < 1 || !ValidSessionName(a.Session) ||
+			a.CoreC < 1 || a.CoreC >= HoldLimitC || a.MemoryC < 0 || a.MemoryC >= MemoryLimitC) ||
 		a.Learning && !a.validLearningStats() ||
 		!a.Learning && (a.Clusters != 0 || a.Tiles != "" && (len(a.Tiles) != HeldBlocks || strings.Trim(a.Tiles, ".msx") != "")) ||
 		a.Model != "" && (architecture(a.Model) == 0 || a.ScanOnly != (!a.Learning && a.Model != holdModel) || a.TotalMiB < 7680 || a.TotalMiB > 24576) ||
@@ -122,7 +128,7 @@ func (a Stats) validLearningStats() bool {
 
 // LearnedResult rechecks the worker's completed evidence at the tray boundary.
 func (a Stats) LearnedResult() bool {
-	if !a.validLearningStats() || !ValidSessionName(a.Session) ||
+	if a.HeatPaused || !a.validLearningStats() || !ValidSessionName(a.Session) ||
 		a.Round != 2 || a.Sweep != Passes || a.Primary != a.Total || a.Pairs != 1 ||
 		a.CoreC < 1 || a.CoreC >= CoreLimitC || a.MemoryC < 0 || a.MemoryC >= MemoryLimitC ||
 		(a.Stage != "Hold" && a.Stage != "Checking learned hold" && a.Stage != "Fresh sample") {

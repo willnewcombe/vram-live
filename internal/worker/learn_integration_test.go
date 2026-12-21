@@ -48,11 +48,14 @@ func testLearningProcess(t *testing.T, sim string) {
 	}
 	root := t.TempDir()
 	trip := filepath.Join(root, "simulated-trip")
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	pause := filepath.Join(root, "simulated-pause")
+	paused, cooled := false, false
+	var session string
+	ctx, cancel := context.WithTimeout(context.Background(), 105*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLearningProcess$")
 	cmd.Env = append(os.Environ(), "SIM="+sim, "LOCALAPPDATA="+root,
-		"VRAM_SIM_LEARN_CHILD=1", "VRAM_SIMULATED_TRIP="+trip)
+		"VRAM_SIM_LEARN_CHILD=1", "VRAM_SIMULATED_TRIP="+trip, "VRAM_SIMULATED_PAUSE="+pause)
 	in, err := cmd.StdinPipe()
 	must(err)
 	out, err := cmd.StdoutPipe()
@@ -89,7 +92,24 @@ func testLearningProcess(t *testing.T, sim string) {
 			if !wantHold && last.LearnedResult() {
 				t.Fatal("premature positive on a failed test", last)
 			}
+			if last.HeatPaused && (last.LearnedResult() || last.HeldMiB != retained*16 || last.Session != session || !paused) {
+				t.Fatal("invalid paused allocation set", last)
+			}
+		case "heat-pause":
+			if sim != "learn-small" || verdict != "learned" || paused {
+				t.Fatal("unexpected heat pause", code, detail)
+			}
+			paused = true
+			must(os.Remove(pause))
 		case "learned", "failed":
+			if sim == "learn-small" && code == "learned" && paused && !cooled {
+				if last.Session != session || !last.LearnedResult() || last.HeatPauses != 1 || last.HeatRechecks != 1 || last.Probes != 1 || last.HeldMiB != retained*16 {
+					t.Fatal("lost learned selection across cooling", last)
+				}
+				cooled = true
+				must(in.Close())
+				continue
+			}
 			if verdict != "" || (code == "learned") != wantHold || detail == "" {
 				t.Fatal("unexpected worker outcome", verdict, code, detail)
 			}
@@ -112,11 +132,14 @@ func testLearningProcess(t *testing.T, sim string) {
 				// Trigger a synthetic heat trip only after validation. A
 				// learned 3090 Ti must not request legacy cooldown recovery.
 				must(os.WriteFile(trip, nil, 0600))
+			} else if sim == "learn-small" {
+				session = last.Session
+				must(os.WriteFile(pause, nil, 0600))
 			} else {
 				must(in.Close())
 			}
 		case "heat-stop":
-			if sim != "fault" || verdict != "learned" || detail != "80 70" {
+			if sim != "fault" || verdict != "learned" || detail != "85 70" {
 				t.Fatal("unexpected heat stop", verdict, code, detail)
 			}
 			verdict = code
@@ -129,6 +152,9 @@ func testLearningProcess(t *testing.T, sim string) {
 	must(stream.Err())
 	if err := cmd.Wait(); err != nil || verdict == "" || !ValidSessionName(last.Session) {
 		t.Fatal("missing result or worker did not exit", last, err)
+	}
+	if sim == "learn-small" && !cooled {
+		t.Fatal("missing learned recheck")
 	}
 	if sim == "fault" && verdict != "heat-stop" {
 		t.Fatal("missing heat stop")

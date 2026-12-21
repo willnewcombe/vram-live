@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.8 | Session report</title><style>`
+<title>VRAM Live 3.9 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,7 +29,7 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.8 beta</small></div>`
+</svg>VRAM Live <small>3.9 beta</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
@@ -156,11 +156,31 @@ func showTemp(t int) string {
 	return fmt.Sprintf("%d °C", t)
 }
 
+// The last successful result is historical while a hold is cooling or
+// being rechecked. Never carry the pause message into a released session.
+func (s *test) heatSnapshot() (title, advice string) {
+	if !s.live || !s.telemetry.HeatPaused {
+		return "", ""
+	}
+	if s.stage == "Heat recheck" {
+		return "Heat recheck", "Stop GPU work. The buffers are still reserved and unverified. VRAM Live is checking them again. Wait for the result in the tray."
+	}
+	return "Heat pause", fmt.Sprintf("Stop GPU work. The buffers are still reserved and unverified. Testing is paused while temperature monitoring continues. VRAM Live rechecks the buffers automatically after %d continuous seconds with the core at or below %d °C and memory below %d °C if available.", HoldCoolInterval/time.Second, HoldResumeC, MemoryWarningC)
+}
+
+func (s *test) writeHeatSummary(h *bytes.Buffer) {
+	if s.telemetry.HeatPauses > 0 {
+		printTo(h, `<p class="meta"><strong>Heat pauses</strong> &nbsp; %d &nbsp; · &nbsp; <strong>Completed checks after cooling</strong> &nbsp; %d</p>`, s.telemetry.HeatPauses, s.telemetry.HeatRechecks)
+		printTo(h, `<p class="meta">During monitoring, a core reading of %d °C pauses tests. At %d °C core or %d °C memory, VRAM Live releases the buffers. Memory readings depend on sensor availability.</p>`, CoreLimitC, HoldLimitC, MemoryLimitC)
+	}
+}
+
 func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak bool) {
 	ended := !s.live && len(s.owners) == 0
 	// Status retains the worker's exact reason, including invalid sensor
 	// readings which could otherwise look like a temperature cutoff.
 	thermal := ended && (strings.HasPrefix(status, "GPU core reached ") || strings.HasPrefix(status, "VRAM reached "))
+	heatTitle, heatAdvice := s.heatSnapshot()
 	hot := NearLimit(s.telemetry.CoreC, s.telemetry.MemoryC)
 	degraded := s.unverified || s.decision.mode == unverified || s.telemetry.Unexpected > 0 || s.telemetry.Pending
 	colour, state, headline := "scan", "Verifying", "Verification in progress"
@@ -175,6 +195,9 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		colour, state, headline = "fail", "Stopped · no valid hold", "Validation failed"
 	case ended:
 		colour, state, headline = "end", "No active hold", "Session ended"
+	case heatTitle != "":
+		colour, state, headline = "warn", "Unverified · stop GPU work", heatTitle
+		status = ""
 	case weak:
 		colour, state, headline = "warn", "Degraded · stop GPU work", "Main pattern changed"
 	case degraded:
@@ -218,6 +241,11 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		h.WriteString(`<p class="flag">Stop external GPU tests. Discard this validation.</p>`)
 	case ended:
 		// Keep past warnings out of the current action summary.
+	case heatTitle != "":
+		printTo(h, `<p class="flag">%s</p>`, heatAdvice)
+		if degraded {
+			h.WriteString(`<p>Earlier unexpected errors keep this session unverified even after a clean recheck.</p>`)
+		}
 	case weak:
 		h.WriteString(`<p class="flag">Stop GPU work. The latest main pattern no longer matches reliably.</p>`)
 	case degraded && s.live && s.telemetry.Pending:
@@ -256,6 +284,7 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		printTo(h, `<div><dt>%s</dt><dd class="%s">%s</dd></div>`, v.label, v.class, showTemp(v.value))
 	}
 	printTo(h, `<div><dt>Periodic probes</dt><dd>%d</dd></div></dl>`, s.liveProbes)
+	s.writeHeatSummary(h)
 	if ended {
 		h.WriteString(`<p class="meta"><strong>Historical snapshot.</strong> This session ended and released all its allocations. The readings and maps below describe that session only.</p>`)
 	} else {
@@ -311,7 +340,9 @@ func (s *test) writeHeldMap(h *bytes.Buffer) {
 func (s *test) writeAssessment(h *bytes.Buffer) {
 	h.WriteString(`<section><h2>Verification pairs</h2>`)
 	printTo(h, `<p>%d completed &nbsp; · &nbsp; %d with a repeated secondary pattern</p>`, s.verifications, s.repeats)
-	if !s.live && len(s.owners) == 0 && s.decision.mode != "" {
+	if s.live && s.telemetry.HeatPaused {
+		h.WriteString(`<p class="summary">Checks before the heat pause cannot verify the current hold.</p>`)
+	} else if !s.live && len(s.owners) == 0 && s.decision.mode != "" {
 		printTo(h, `<p class="summary">Assessment before release &nbsp; <strong>%s</strong></p>`, html.EscapeString(s.decision.mode))
 	} else if s.decision.mode != "" {
 		printTo(h, `<p class="summary">Last assessment &nbsp; <strong>%s</strong><br>%s</p>`, html.EscapeString(s.decision.mode), html.EscapeString(s.decision.reason))
