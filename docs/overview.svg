@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="532" viewBox="0 0 1200 532" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif" fill="#f0f5fc">
-  <title id="title">VRAM Live 3.2 beta for Windows 11 x64</title>
-  <desc id="desc">Illustrative dashboard for a GeForce RTX 3090 Ti. Both error patterns repeated in this example. Of 128 held buffers, six show the main pattern, three show the second and 119 are reserved. Physical memory can still move.</desc>
+  <title id="title">VRAM Live 3.5 beta for Windows 11 x64</title>
+  <desc id="desc">Experimental GPU memory testing for the GeForce RTX 3090 Ti 24 GB only. In this example, both error patterns repeated. Of the 128 buffers held, six show the main pattern, three show the second and 119 are reserved. Physical memory can still move.</desc>
   <defs>
-    <radialGradient id="sky" cx="11%" cy="14%" r="83%">
-      <stop stop-color="#193957"/>
-      <stop offset=".55" stop-color="#101e33"/>
+    <radialGradient id="sky" cx="10%" cy="20%" r="85%">
+      <stop stop-color="#184f63"/>
+      <stop offset=".44" stop-color="#11283f"/>
       <stop offset="1" stop-color="#09101d"/>
     </radialGradient>
+    <linearGradient id="traces">
+      <stop stop-color="#5bf3d6"/>
+      <stop offset=".86" stop-color="#72b8ff"/>
+    </linearGradient>
     <linearGradient id="tile" x2=".5" y2="1">
       <stop stop-color="#254e79"/>
       <stop offset=".5" stop-color="#0e2245"/>
@@ -24,12 +28,17 @@
     <path id="pins" d="M10 4.8V8m4-3.2V8m4-3.2V8m4-3.2V8"/>
   </defs>
   <rect width="1200" height="532" rx="24" fill="url(#sky)"/>
-  <g fill="none" stroke="#72b8ff" stroke-width="1.6" opacity=".32">
-    <path d="M88 105V65L54 31V0M104 105V0M120 105V58l25-25V0M136 105V81l30-30h91l26-26h65M0 110h66M0 126h66M0 185l27-27h39M162 110h57l28-28h96l46-46h87M162 126h128l22-22h39M162 142h161l17 17h54M162 158h112l31 31h152"/>
-    <circle cx="354" cy="25" r="5"/><circle cx="357" cy="104" r="5"/>
-    <circle cx="400" cy="159" r="5"/><circle cx="463" cy="189" r="5"/>
+  <g fill="none" stroke="url(#traces)" stroke-width="2" opacity=".33">
+    <path d="M88 85V52L57 21V0M104 85V0M120 85V40l25-25V0M136 85V63l30-30h91l17-17h65M0 92h66M0 108h66M0 167l27-27h39M162 92h42l29-29h73M162 108h122l24-24h31l39-39h98M162 124h158l14 14h73M162 140h103l26 26h142"/>
+    <circle cx="312" cy="63" r="5"/><circle cx="345" cy="16" r="5"/>
+    <circle cx="413" cy="138" r="5"/><circle cx="439" cy="166" r="5"/>
   </g>
-  <g transform="translate(48 70) scale(4)">
+  <path d="M173 108h111l24-24h31l39-39" stroke="url(#traces)" stroke-width="2.2" fill="none"/>
+  <g fill="#72b8ff">
+    <circle cx="378" cy="45" r="5"/>
+    <circle cx="378" cy="45" r="13" opacity=".14"/>
+  </g>
+  <g transform="translate(48 52) scale(4)">
     <rect x="1" y="1" width="30" height="30" rx="6.7" fill="url(#tile)" stroke="#527eab" stroke-width=".3"/>
     <g stroke="#6bf9e7" stroke-width="2.15" stroke-linecap="round">
       <use xlink:href="#pins"/>
@@ -40,27 +49,33 @@
     <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#die)" stroke="#96fff0" stroke-width=".22"/>
     <path fill="url(#tile)" d="M9.8 11h3.9l3.8 10.35h-3.25Zm6.8 5.2 2-5.2h3.7l-4 9.6Z"/>
   </g>
-  <text x="50" y="281" font-size="76" font-weight="700" letter-spacing="-3">VRAM <tspan fill="#54e5c2">Live</tspan></text>
-  <g font-size="28" fill="#cbd7e7">
-    <text x="54" y="338">Memory testing for the</text>
-    <text x="54" y="375">GeForce RTX 3090 Ti</text>
+  <text x="50" y="263" font-size="76" font-weight="700" letter-spacing="-3">VRAM <tspan fill="#54e5c2">Live</tspan></text>
+  <g font-size="30" fill="#d8e4f2">
+    <text x="54" y="322">Test GPU memory.</text>
+    <text x="54" y="362">See which errors repeat.</text>
   </g>
-  <text x="55" y="439" font-size="17" font-weight="700" fill="#87c5ff" letter-spacing="1.7">3.2 BETA<tspan x="162" fill="#7489a4">/</tspan><tspan x="188" fill="#afc1d7">WINDOWS 11 x64</tspan></text>
+  <path d="M54 396H428" stroke="#334d63" stroke-width="2"/>
+  <text x="54" y="439" font-size="25" font-weight="600">RTX 3090 Ti 24 GB only</text>
+  <g font-size="20" font-weight="600">
+    <text x="54" y="478" fill="#b3c7dd">Windows 11 x64</text>
+    <text x="266" y="478" fill="#72b8ff" letter-spacing="1.3">3.5 BETA</text>
+  </g>
   <rect x="476" y="30" width="688" height="472" rx="22" fill="#0c1220" stroke="#324559" stroke-width="2"/>
   <g font-size="19" font-weight="600">
     <text x="510" y="69">Overview</text>
-    <text x="640" y="69" fill="#9eafc6">Controls</text>
-    <text x="1136" y="69" text-anchor="end" fill="#ffc66b" font-size="16" letter-spacing="1.5">ILLUSTRATIVE SAMPLE</text>
+    <text x="639" y="69" fill="#afc1d7">Controls</text>
+    <text x="762" y="69" fill="#afc1d7">Status guide</text>
+    <text x="1136" y="69" text-anchor="end" fill="#ffc66b" font-size="16" letter-spacing="1.5">EXAMPLE DATA</text>
   </g>
   <path d="M500 86h640" stroke="#253449" stroke-width="2"/>
   <path d="M503 86h100" stroke="#54e5c2" stroke-width="4"/>
   <rect x="500" y="104" width="640" height="148" rx="18" fill="#112d31"/>
   <circle cx="533" cy="132" r="5" fill="#54e5c2"/>
-  <text x="549" y="138" font-size="16" font-weight="700" letter-spacing="1.2" fill="#54e5c2">EXPERIMENTAL HOLD</text>
+  <text x="549" y="138" font-size="16" font-weight="700" letter-spacing="1.2" fill="#54e5c2">HOLD ACTIVE</text>
   <text x="526" y="176" font-size="30" font-weight="700">Both patterns matched</text>
   <g font-size="19" fill="#cbd7e7">
     <text x="527" y="206">Both patterns repeated in a full check.</text>
-    <text x="527" y="230">Physical memory can still move.</text>
+    <text x="527" y="230">Windows can still move GPU memory.</text>
   </g>
   <g text-anchor="middle">
     <circle cx="1050" cy="178" r="58" stroke="#54e5c2" stroke-width="9" stroke-dasharray="3.1 2.2594" fill="none"/>
