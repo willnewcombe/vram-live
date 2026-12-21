@@ -68,7 +68,11 @@ The app saves your update choice and pending release information under `HKEY_CUR
 
 In **Learn & hold**, the map shows **Suspect** and **Reserve** buffers in selection order. A gap can separate two groups. Hover numbers count the items in the selection. The report shows their original discovery numbers. **Controls** shows matching 1 MiB regions, suspect buffers and fault groups.
 
-During a default 3090 Ti scan, **Overview** shows elapsed time and overall progress. The two bars track discovery and verification. The overall count covers 136 sweeps. The counter in the ring starts again for the verification round. Individual sweeps take different amounts of time. Right-click the tray icon and choose **Notify when ready** for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
+**Overall progress** follows the whole scan. Both hold modes include discovery, verification with fresh memory and a final check of the held buffers. **Scan only** ends after one round. Slow CPU passes count for more of the bar than individual GPU sweeps. The [time estimate](troubleshooting.md#how-long-until-i-can-play) adjusts to the speed of the scan. Hover over the tray icon to check progress with the dashboard hidden.
+
+During either hold scan, choose **Notify when ready** on **Overview** or in the tray for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
+
+**Show dashboard after wake** starts On. VRAM Live saves this preference for the current Windows user in `HKEY_CURRENT_USER\Software\VRAMLive` as `ShowOnWake`. During an automatic rescan it waits for two clear checks of the input desktop and foreground activity before showing **Overview** once without taking focus. Dismissing it keeps it closed for that rescan. This setting controls only the window.
 
 In the default 3090 Ti mode the map shows 128 selected buffers in allocation order. Hover to see a buffer number and its role. Each tile represents 16 MiB. **Main**, **Second** and **Extra** mark observed errors. **Reserve** marks the other selected buffers. A tile can contain more than one faulty 1 MiB region. A buffer number is meaningful only within its session. The map keeps earlier observations, even when a later probe is quiet.
 
@@ -87,7 +91,7 @@ These steps describe the default hold on a 24 GB RTX 3090 Ti. For the optional m
 - **Monitoring** starts a held probe after about 30 seconds, then normally every minute. A weak result gets another check sooner. The worker tries an extra 256 MiB fresh sample every five minutes when idle. Held probes can affect performance during a game.
 - **New errors inside the hold** trigger an amber warning. After 30 seconds below 25% GPU load with at least 18 GiB free and no detected fullscreen activity, the worker samples 1 GiB of fresh memory with eight sweeps, then runs 64 sweeps on the retained buffers. It keeps the warning even if the recheck passes. Up to three attempts are allowed, at least five minutes apart, with one completed automatic recheck per session.
 - **Errors outside the hold** in a fresh allocation end the session. Invalid evidence, lost monitoring and a hard temperature stop also invalidate it. A lost main pattern or monitoring gap can trigger one automatic retry when idle. A hard failure needs a deliberate rescan or a new wake cycle.
-- **Sleep** invalidates the previous assessment. After a detected wake the app waits briefly, then repeats the normal scan when idle. Check the dashboard after wake.
+- **Sleep** invalidates the previous assessment. After a detected wake the app waits 12 seconds, then repeats the normal scan when idle unless you paused it manually. [Dashboard behaviour after wake](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 
 **Rescan when idle** releases the current hold immediately and waits to create a new one. **Pause & release** cancels any test. **Run 60-minute check** asks once before repeating full comparisons on the same hold. Close games and other tests first and stay nearby. It may finish after the hour as the last comparison completes. Pause or sleep cancels it.
 
@@ -139,11 +143,12 @@ For an independent comparison, wait until scanning has finished and review the s
 | What changes at Windows sign-in? | [Upgrade and sign-in rules](../internal/startup/startup.go), [Windows settings](../internal/startup/preferences_windows.go), [tray actions](../cmd/vram-live/main_windows.go) |
 | How does the app verify a new version? | [Release checks](../internal/updater/feed.go), [executable replacement](../internal/updater/install.go) |
 | Which device is opened? | [Windows CUDA and NVML calls](../internal/worker/device_windows.go) |
+| How does the time estimate work? | [Progress and timing estimates](../cmd/vram-live/progress.go), [worker measurements](../internal/worker/telemetry.go) |
 | What gets written and checked? | [Scan engine](../internal/worker/engine.go), [CUDA kernel](../internal/worker/gpu/mem.cu) |
 | How does learning choose buffers? | [Selection and evidence checks](../internal/worker/learn.go), [live verification](../internal/worker/learning_session.go) |
 | How does the default 3090 Ti hold choose buffers? | [Selection and evidence checks](../internal/worker/gate.go) |
 | What if errors reappear? | [Fresh samples](../internal/worker/fresh.go), [worker](../internal/worker/worker.go), [replay tests](../internal/worker/replay_test.go) |
-| What happens on sleep or restart? | [Supervisor](../cmd/vram-live/supervisor.go), [session management](../internal/worker/session.go) |
+| What happens on sleep or restart? | [Supervisor](../cmd/vram-live/supervisor.go), [session management](../internal/worker/session.go), [dashboard after wake](../cmd/vram-live/wake.go) |
 | How does heat recovery work? | [Temperature limits and cooldown](../internal/worker/temperature.go), [tray recovery](../cmd/vram-live/temperature.go), [Windows activity checks](../internal/desktop/activity_windows.go) |
 
 ## Build resources and related projects

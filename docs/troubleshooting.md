@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.10 beta
+# Troubleshooting VRAM Live 3.11 beta
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -94,7 +94,7 @@ A red **No valid hold** means the app has no usable hold. Check the reason on **
 
 ## Can I get a notification when the scan finishes?
 
-During Learn & hold or a default 3090 Ti hold scan, right-click the tray icon and choose **Notify when ready**. This requests one silent notification when the hold turns teal. Windows may hide the notification. Left-click the tray icon to check the latest status. Amber or red means stop GPU work.
+During Learn & hold or a default 3090 Ti hold scan, choose **Notify when ready** on **Overview** or in the tray. This requests one silent notification if the hold turns teal. Choose **Cancel notification** to turn it off. Windows may hide the notification. Left-click the tray icon to check the latest status. Amber or red means stop GPU work.
 
 ## How can I try the notification?
 
@@ -127,7 +127,15 @@ Windows must also report at least **60 seconds since the last user input** befor
 
 Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or presentations and return to the desktop. In **Scan only** and **Learn & hold**, check the free-memory requirement shown for your card. A default 3090 Ti hold scan needs **four consecutive readings** with at least **22,912 MiB** free (shown as **22.38 GiB**), GPU load **below 25%** and no detected fullscreen activity. One busy reading restarts the count.
 
-Fullscreen detection is a best effort. A windowed or background game can go unnoticed. Keep games closed once scanning begins. In either hold mode, discovery and verification each have 68 sweeps, so the counter starts again at 1 for verification. Check overall progress and elapsed time on **Overview**.
+**Overview → GPU activity** shows how many quiet readings the app has seen. The four marks count readings before the scan. A windowed or background game can go unnoticed. Keep games closed once scanning begins.
+
+## How long until I can play?
+
+**Overview → Overall progress** covers the whole scan. **Scan only** runs one round of 68 sweeps. A hold scan has three steps on one bar. It looks for errors, tests fresh memory alongside any suspect buffers, then checks those buffers on their own. The separate 60-minute check on the 3090 Ti is optional.
+
+**Estimating time** is normal until the first long check finishes. VRAM Live uses this scan’s progress and can reuse timings from a completed scan with the same GPU model, memory size and mode. Different steps take different amounts of time, so the estimate can change. Exiting the tray app clears the timing history.
+
+For either hold mode, **wait for teal**. Choose **Notify when ready** on **Overview** and check the [result](status-guide.md) before playing, even if the estimate has run out.
 
 ## Why did a fresh memory error turn the icon red?
 
@@ -161,7 +169,7 @@ Restarting stops any test and releases the current hold. Windows keeps running. 
 **On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live310-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 
@@ -203,6 +211,10 @@ If you’re in **Learn & hold**, choose **Controls → Return to default** first
 ## Does the hold survive sleep or closing the window?
 
 Sleep ends the session. In **Scan only**, start another test manually if you need one. After a detected wake, the default 3090 Ti hold starts over when the GPU is idle. An active learned hold starts learning from scratch when idle. A manually paused, failed or interrupted learning attempt needs a manual restart. A manual pause survives sleep. Choose **Resume scan** to restart. Sleep or pause cancels the optional 60-minute check.
+
+**Waking up** gives the GPU 12 seconds to settle before the app checks for an idle GPU. For an automatic rescan, **Overview** can open once without taking focus. The app waits while the desktop is locked or it detects a game or fullscreen app. If you dismiss the dashboard, it stays hidden for that rescan. Click the tray icon to check manually.
+
+**Prefer a quiet desktop?** Turn off **Controls → Show dashboard after wake**. This setting starts On. Turning it off keeps the dashboard hidden while automatic rescans continue. It leaves your sign-in and update choices alone. If the app cannot read or save this preference, the dashboard stays closed on wake for that session.
 
 Closing the dashboard keeps the tray app running. To release an active hold, choose **Pause & release** on **Overview** or **Exit & release memory** under **Controls**.
 
