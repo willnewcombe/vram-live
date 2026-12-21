@@ -314,7 +314,7 @@ func TestCurrentFeed(t *testing.T) {
 // Neither check runs the downloaded executable or updates any file.
 func smokeRelease(t *testing.T, client *http.Client, want Release) {
 	t.Helper()
-	const previous = "v3.7.0-beta.1"
+	const previous = "v3.8.0-beta.1"
 	got, err := checkFeed(context.Background(), client, previous)
 	if err != nil || got != want {
 		t.Fatal("release not available or differs from checkout", got.Tag, err)
@@ -323,7 +323,7 @@ func smokeRelease(t *testing.T, client *http.Client, want Release) {
 	if err != nil || !verifyExecutable(got, data, previous) || VerifyExecutable(got, data) {
 		t.Fatal("download verification or replay check failed", err)
 	}
-	t.Log("Verified", got.Tag, len(data), "bytes", hashOf(data))
+	t.Log("Verified", previous, "to", got.Tag, len(data), "bytes", hashOf(data))
 }
 
 func TestPackagedRelease(t *testing.T) {
