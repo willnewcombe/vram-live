@@ -4,13 +4,13 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.8.0-beta.1",
+    "tag": "v3.9.0-beta.1",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip",
-    "zip_sha256": "fe55ea6747951b1336fa844ffb3c77af7068d8624622083af044182908369715",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip",
+    "zip_sha256": "f317895858df5d5b7cf1642825264408755276612b5ba572367aa99361d63430",
     "executable": "VRAM-Live.exe",
-    "exe_sha256": "83a48e29061e72726d4dacb0b272e1427537be407289bcce3b48b0148afbcdfa",
+    "exe_sha256": "60191c60bf21aa84271b7e2549392730c0cf9a3eb3d876baadfb30c01da32eff",
     "code_signed": false,
     "published": true
   },
@@ -31,7 +31,7 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
@@ -40,8 +40,36 @@
       "memory_if_available": 92
     },
     "stop_celsius": {
+      "applies_to": [
+        "scan_only",
+        "discovery",
+        "initial_verification",
+        "extended_check"
+      ],
       "core": 80,
       "memory_if_available": 96
+    },
+    "hold_heat_pause": {
+      "applies_to": [
+        "experimental_hold",
+        "learn_and_hold"
+      ],
+      "during": "live monitoring",
+      "pause_at_core_celsius": 80,
+      "retains_allocations": true,
+      "monitors_temperatures": true,
+      "status": "Amber and unverified",
+      "recheck_after": {
+        "continuous_seconds": 30,
+        "max_core_celsius": 75,
+        "memory_celsius_below_if_available": 92,
+        "idle_required": false
+      },
+      "recheck": "Check all held buffers again. Keep prior fault warnings. Fresh samples still require idle conditions.",
+      "release_celsius": {
+        "core": 85,
+        "memory_if_available": 96
+      }
     },
     "alert_mode": "silent Windows notification, no focus change",
     "test_round": {
@@ -68,6 +96,7 @@
       "minimum_free_mib_to_start": 22912,
       "held_mib_excluding_overhead": 2048,
       "thermal_recovery": {
+        "after": "Eligible heat stop with allocations released",
         "attempts": 1,
         "idle_seconds": 60,
         "max_core_celsius": 65,
