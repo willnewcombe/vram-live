@@ -1,9 +1,9 @@
-VRAM Live 3.9 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.10 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
-Already on 3.8? Open Updates > Check now > Download for next launch,
-or turn on Automatic updates. When Ready for next launch appears,
-finish your game, exit VRAM Live from the tray and reopen the same
-VRAM-Live.exe. Check Updates for the installed version.
+On 3.8 or 3.9? Choose Updates > Check now > Download for next launch.
+When ready, close your game, exit VRAM Live from the tray and reopen
+the same VRAM-Live.exe once. Your next update will have an Update and
+restart button. See step 5.
 
 1. Check your GPU
 
@@ -27,7 +27,7 @@ VRAM-Live.exe. Check Updates for the installed version.
    Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
    3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live39-windows-amd64.zip and choose Extract All.
+   Right-click VRAM-Live310-windows-amd64.zip and choose Extract All.
    Choose a permanent local folder you can write to. Open VRAM-Live.exe
    there. Keep that filename for sign-in and updates. This beta is
    unsigned. Windows may warn you. No installer is required.
@@ -108,10 +108,15 @@ VRAM-Live.exe. Check Updates for the installed version.
    while the app is open. For a one-time update choose Check now,
    then Download for next launch.
 
-   Ready for next launch? Finish your game first. Exit VRAM Live
-   from the tray to install. X only hides the dashboard. Open the
-   same VRAM-Live.exe next time. To cancel before exiting, turn off
-   Automatic updates or choose Cancel update for a manual download.
+   Ready for next launch? Close games and GPU tests first. Choose
+   Update and restart to install now. Only VRAM Live restarts.
+   It stops testing, releases any hold and reopens in the same
+   folder. A fresh default scan starts when the GPU is idle.
+
+   Still playing? Leave the update queued. Automatic downloads never
+   force a restart. Exit from the tray to install later. X only hides
+   the dashboard. To cancel before exiting, turn off Automatic updates
+   or choose Cancel update for a manual download.
 
    The updater checks the ZIP and executable against this project's
    GitHub checksums. Betas are unsigned. Reports stay on your PC.
@@ -143,7 +148,7 @@ VRAM-Live.exe. Check Updates for the installed version.
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/release/SHA256SUMS
