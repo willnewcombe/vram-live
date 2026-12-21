@@ -2,15 +2,15 @@
   "name": "VRAM Live",
   "license": "MIT",
   "repository": "https://github.com/willnewcombe/vram-live",
-  "description": "Windows 11 app that tries to keep games away from faulty VRAM on the RTX 3090 Ti by reserving 2 GiB around the suspect areas when a specific error pattern matches. Other supported desktop RTX 30 and 40 series cards get a VRAM test only.",
+  "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.6.0-beta.1",
+    "tag": "v3.7.0-beta.1",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.6.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip",
-    "zip_sha256": "7ca5ee3e6c70cf039a146eac185af293b127a296b1294561331ef2a8cba14a63",
-    "executable": "VRAM-Live36.exe",
-    "exe_sha256": "5f8871a4001c31cc700f58df73599114cc97478800b6d182fb21a3ef30c1f466",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.7.0-beta.1",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip",
+    "zip_sha256": "8e43ced94cece8694809b1a1510e5d30388f2413452997c7209e8eb7926e40f6",
+    "executable": "VRAM-Live37.exe",
+    "exe_sha256": "53046e894b4b2c7f85c795a9a59c11be83f7f1f1370c402badcbbcad9503cb11",
     "code_signed": false,
     "published": true
   },
@@ -31,7 +31,7 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
@@ -51,7 +51,7 @@
       "free_headroom_mib": 2048
     },
     "scan_only": {
-      "gpu": "All eligible cards except the RTX 3090 Ti 24 GB",
+      "gpu": "Default on eligible cards other than the 24 GB RTX 3090 Ti",
       "rounds": 1,
       "local_report": true,
       "held_mib_excluding_overhead": 0,
@@ -83,11 +83,35 @@
         "reuses_one_recognised_entry": true
       },
       "notify_when_ready": "optional, one scan only"
+    },
+    "learn_and_hold": {
+      "gpu": "All eligible desktop cards, including the RTX 3090 Ti",
+      "manual_opt_in": true,
+      "availability": "After Scan only errors or a default RTX 3090 Ti hold or selection failure with observed errors",
+      "session_only": true,
+      "uses_previous_addresses": false,
+      "changes_sign_in": false,
+      "scan_on_detected_wake": "Rediscover only after an active learned hold",
+      "discovery_rounds": 1,
+      "region_mib": 1,
+      "buffer_mib": 16,
+      "gpu_sweeps": 64,
+      "minimum_failures_per_region": 16,
+      "minimum_failures_per_half": 4,
+      "maximum_groups": 4,
+      "maximum_faulty_buffers": 16,
+      "maximum_regions": 128,
+      "margin_buffers_per_side": 4,
+      "hold_budget": "10% of discovery buffers rounded down, up to 128 buffers (2 GiB)",
+      "minimum_fresh_sample_percent_of_discovery": 90,
+      "verification": "Every failing region must repeat under load and alone. Fresh allocations must have no errors.",
+      "monitoring": "Repeat full held checks, sample fresh memory when idle and release on changed evidence or fresh errors",
+      "validated_on_physical_gpu": false
     }
   },
   "limitations": [
     "A clean sample cannot certify a healthy GPU or identify a faulty chip.",
-    "Pattern derived from one card. A match is not guaranteed on other units.",
+    "The original 3090 Ti pattern comes from one card. Learning requires repeated evidence and may refuse a hold.",
     "Cannot retire physical pages or repair defective VRAM.",
     "GPU memory can move. Crashes, visual glitches and silent corruption remain possible.",
     "Simulated tests do not verify real hardware or native Windows behaviour."
