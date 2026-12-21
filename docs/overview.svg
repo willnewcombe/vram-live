@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="532" viewBox="0 0 1200 532" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif" fill="#f0f5fc">
-  <title id="title">VRAM Live 3.6 beta for Windows 11 x64</title>
-  <desc id="desc">VRAM Live tries to keep games away from faulty video memory on an RTX 3090 Ti. Other supported desktop RTX 30 and 40 series cards get a memory test only. This example shows an experimental hold on an RTX 3090 Ti only. Both error patterns repeated. Of the 128 buffers held, six show the main pattern, three show the second and 119 are reserved. Physical memory can still move.</desc>
+  <title id="title">VRAM Live 3.7 beta for Windows 11 x64</title>
+  <desc id="desc">VRAM Live tries to keep games away from faulty video memory on supported desktop RTX 30 and 40 series cards. This example of Learn &amp; hold shows six buffers that repeatedly returned bad data. The app reserves them and another 122 buffers as a margin. Windows can still move the memory.</desc>
   <defs>
     <radialGradient id="sky" cx="10%" cy="20%" r="85%">
       <stop stop-color="#184f63"/>
@@ -55,26 +55,26 @@
     <text x="54" y="362">avoid faulty VRAM.</text>
   </g>
   <path d="M54 396H428" stroke="#334d63" stroke-width="2"/>
-  <text x="54" y="439" font-size="25" font-weight="600">RTX 3090 Ti · 2 GiB hold</text>
+  <text x="54" y="439" font-size="25" font-weight="600">Desktop RTX 30 &amp; 40 series</text>
   <g font-size="20" font-weight="600">
     <text x="54" y="478" fill="#b3c7dd">Windows 11 x64</text>
-    <text x="266" y="478" fill="#72b8ff" letter-spacing="1.3">3.6 BETA</text>
+    <text x="266" y="478" fill="#72b8ff" letter-spacing="1.3">3.7 BETA</text>
   </g>
   <rect x="476" y="30" width="688" height="472" rx="22" fill="#0c1220" stroke="#324559" stroke-width="2"/>
   <g font-size="19" font-weight="600">
     <text x="510" y="69">Overview</text>
     <text x="639" y="69" fill="#afc1d7">Controls</text>
     <text x="762" y="69" fill="#afc1d7">Status guide</text>
-    <text x="1136" y="69" text-anchor="end" fill="#ffc66b" font-size="16" letter-spacing="1.5">3090 Ti EXAMPLE</text>
+    <text x="1136" y="69" text-anchor="end" fill="#ffc66b" font-size="16" letter-spacing="1.5">EXAMPLE</text>
   </g>
   <path d="M500 86h640" stroke="#253449" stroke-width="2"/>
   <path d="M503 86h100" stroke="#54e5c2" stroke-width="4"/>
   <rect x="500" y="104" width="640" height="148" rx="18" fill="#112d31"/>
   <circle cx="533" cy="132" r="5" fill="#54e5c2"/>
-  <text x="549" y="138" font-size="16" font-weight="700" letter-spacing="1.2" fill="#54e5c2">HOLD ACTIVE</text>
-  <text x="526" y="176" font-size="30" font-weight="700">Both patterns matched</text>
+  <text x="549" y="138" font-size="16" font-weight="700" letter-spacing="1.2" fill="#54e5c2">LEARN &amp; HOLD</text>
+  <text x="526" y="176" font-size="30" font-weight="700">Learned hold active</text>
   <g font-size="19" fill="#cbd7e7">
-    <text x="527" y="206">Both patterns repeated in a full check.</text>
+    <text x="527" y="206">Errors repeated in two groups.</text>
     <text x="527" y="230">Windows can still move GPU memory.</text>
   </g>
   <g text-anchor="middle">
@@ -83,22 +83,18 @@
     <text x="1050" y="205" font-size="16" fill="#bdd0df">GiB held</text>
   </g>
   <rect x="500" y="270" width="640" height="208" rx="18" fill="#141f30"/>
-  <text x="532" y="310" font-size="23" font-weight="600">Held buffers</text>
+  <text x="532" y="310" font-size="23" font-weight="600">Selected buffers</text>
   <text x="1106" y="310" font-size="18" fill="#afc1d7" text-anchor="end">128 buffers × 16 MiB</text>
   <g transform="translate(534 332)">
     <rect width="576" height="88" fill="url(#buffers)"/>
-    <g fill="#54e5c2">
-      <use xlink:href="#buffer" x="504"/><use xlink:href="#buffer" x="522"/><use xlink:href="#buffer" x="558"/>
-      <use xlink:href="#buffer" y="22"/><use xlink:href="#buffer" x="36" y="22"/><use xlink:href="#buffer" x="108" y="22"/>
-    </g>
     <g fill="#72b8ff">
-      <use xlink:href="#buffer" x="306" y="44"/><use xlink:href="#buffer" x="342" y="44"/><use xlink:href="#buffer" x="360" y="44"/>
+      <use xlink:href="#buffer" x="540"/><use xlink:href="#buffer" x="558"/><use xlink:href="#buffer" y="22"/>
+      <use xlink:href="#buffer" x="540" y="44"/><use xlink:href="#buffer" x="558" y="44"/><use xlink:href="#buffer" y="66"/>
     </g>
   </g>
   <g font-size="18" fill="#cbd7e7">
-    <rect x="534" y="440" width="13" height="13" rx="3" fill="#54e5c2"/><text x="557" y="453">Main 6</text>
-    <rect x="675" y="440" width="13" height="13" rx="3" fill="#72b8ff"/><text x="698" y="453">Second 3</text>
-    <rect x="838" y="440" width="13" height="13" rx="3" fill="#ffc66b"/><text x="861" y="453">Extra 0</text>
-    <rect x="974" y="440" width="13" height="13" rx="3" fill="#526880"/><text x="997" y="453">Reserve 119</text>
+    <rect x="534" y="440" width="13" height="13" rx="3" fill="#72b8ff"/><text x="557" y="453">Suspect 6</text>
+    <rect x="753" y="440" width="13" height="13" rx="3" fill="#526880"/><text x="776" y="453">Reserve 122</text>
+    <text x="1106" y="453" text-anchor="end" fill="#afc1d7">2 groups</text>
   </g>
 </svg>
