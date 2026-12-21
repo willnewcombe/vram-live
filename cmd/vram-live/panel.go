@@ -1,0 +1,493 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/willnewcombe/vram-live/internal/worker"
+)
+
+// Layout uses 96-DPI device-independent pixels. A small display list keeps
+// the renderer, keyboard targets and pointer hit tests on the same geometry.
+const (
+	panelWidth  = 524
+	panelHeight = 610
+	tabOverview = 101
+	tabControls = 102
+	tabGuide    = 103
+	guideBack   = 104
+	tileHover   = 1000
+
+	ink    = 0xf0f5fc
+	muted  = 0x9eafc6
+	dim    = 0x7489a4
+	mint   = 0x54e5c2
+	blue   = 0x72b8ff
+	amber  = 0xffc66b
+	coral  = 0xff8386
+	canvas = 0x0c1220
+	card   = 0x141f30
+	stroke = 0x253449
+	soft   = 0x1f2e43
+	left   = 0
+	centre = 1
+	right  = 2
+	wrap   = 4
+)
+
+type rect struct{ X, Y, W, H int }
+
+func (r rect) contains(x, y int) bool { return x >= r.X && y >= r.Y && x < r.X+r.W && y < r.Y+r.H }
+
+type shape struct {
+	rect
+	Radius, Colour int
+}
+type label struct {
+	rect
+	Size, Weight, Colour, Align int
+	Text                        string
+}
+type action struct {
+	rect
+	ID int
+}
+type panel struct {
+	Shapes       []shape
+	Labels       []label
+	Actions      []action
+	focus, hover int
+	hasMap       bool
+}
+
+func (p *panel) box(x, y, w, h, r, c int) { p.Shapes = append(p.Shapes, shape{rect{x, y, w, h}, r, c}) }
+func (p *panel) text(x, y, w, h, sz, weight, c, align int, t string) {
+	p.Labels = append(p.Labels, label{rect{x, y, w, h}, sz, weight, c, align, t})
+}
+func (p *panel) dot(x, y, diam, c int) { p.box(x, y, diam, diam, diam/2, c) }
+func (p *panel) hit(x, y int) int {
+	if p.hasMap && x >= 38 && x < 38+14*32 && y >= 368 && y < 368+16*4 {
+		return tileHover + ((y-368)/16)*32 + (x-38)/14
+	}
+	for _, a := range p.Actions {
+		if a.contains(x, y) {
+			return a.ID
+		}
+	}
+	return 0
+}
+func (p *panel) next(id int, backwards bool) int {
+	n := len(p.Actions)
+	if n == 0 {
+		return 0
+	}
+	for i, a := range p.Actions {
+		if a.ID == id {
+			if backwards {
+				return p.Actions[(i+n-1)%n].ID
+			}
+			return p.Actions[(i+1)%n].ID
+		}
+	}
+	if backwards {
+		return p.Actions[n-1].ID
+	}
+	return p.Actions[0].ID
+}
+func (p *panel) target(id, x, y, w, h int) {
+	p.Actions = append(p.Actions, action{rect{x, y, w, h}, id})
+	if id == p.focus {
+		p.box(x-3, y-3, w+6, h+6, 12, ink)
+		p.box(x-1, y-1, w+2, h+2, 10, canvas)
+	}
+}
+func (p *panel) button(id, x, y, w int, name string, on, primary bool) {
+	fg, bg := ink, soft
+	if !on {
+		fg, bg = dim, 0x152031
+	} else {
+		p.target(id, x, y, w, 41)
+		if primary {
+			fg, bg = 0x08231f, mint
+			if id == p.hover {
+				bg = 0x80f6da
+			}
+		} else if id == p.hover {
+			bg = 0x304864
+		}
+	}
+	p.box(x, y, w, 41, 9, bg)
+	p.text(x+3, y, w-6, 41, 14, 600, fg, centre, name)
+}
+
+func (p *panel) ring(x, y, accent int, number, unit string, progress int) {
+	// Dashed perimeter communicates sweep count, never a health score.
+	for j := 0; j < 68; j++ {
+		theta := 2 * math.Pi * float64(j) / 68
+		c := accent
+		if j >= progress {
+			c = 0x324559
+		}
+		for radius := 44; radius <= 48; radius += 2 {
+			xx := x + int(math.Round(float64(radius)*math.Sin(theta)))
+			yy := y - int(math.Round(float64(radius)*math.Cos(theta)))
+			p.dot(xx-1, yy-1, 3, c)
+		}
+	}
+	if number == "" {
+		p.text(x-42, y-20, 84, 40, 30, 600, accent, centre, "· · ·")
+	} else {
+		p.text(x-40, y-32, 80, 39, 29, 600, ink, centre, number)
+		p.text(x-40, y+5, 80, 20, 12, 500, muted, centre, unit)
+	}
+}
+func targetTab(id int) int {
+	switch id {
+	case tabGuide, 5:
+		return tabGuide
+	case tabControls:
+		return tabControls
+	default:
+		return tabOverview
+	}
+}
+
+func adjacentTab(tab int, backwards bool) int {
+	if backwards {
+		if tab == tabOverview {
+			return tabGuide
+		}
+		return tab - 1
+	}
+	if tab == tabGuide {
+		return tabOverview
+	}
+	return tab + 1
+}
+
+func makePanel(d displayState, tab, focus, hover int) panel {
+	p := panel{focus: focus, hover: hover}
+	p.box(0, 0, panelWidth, panelHeight, 0, canvas)
+	p.box(20, 52, 484, 1, 0, stroke)
+	highlight := mint
+	if d.scanOnly() {
+		highlight = blue
+	}
+	x := 20
+	for i, title := range []string{"Overview", "Controls", "Status guide"} {
+		id, width := tabOverview+i, 92
+		if id == tabGuide {
+			width = 112
+		}
+		p.target(id, x, 9, width, 38)
+		fc := muted
+		if id == p.hover {
+			p.box(x, 9, width, 38, 10, soft)
+		}
+		if id == tab {
+			p.box(x+4, 50, width-8, 3, 1, highlight)
+			fc = ink
+		}
+		p.text(x, 9, width, 38, 15, 600, fc, centre, title)
+		x += width + 8
+	}
+	if d.Hot && d.Status.code != "cooling" {
+		p.text(x, 10, 504-x, 35, 13, 600, amber, right, "Hot  ·  Stop GPU work")
+	} else {
+		model := d.Stats.Model
+		if model == "" {
+			model = "GPU not identified"
+		}
+		p.text(x, 10, 504-x, 35, 13, 500, muted, right, model)
+	}
+	switch tab {
+	case tabControls:
+		p.controls(d)
+	case tabGuide:
+		p.guide(d)
+	default:
+		p.overview(d)
+	}
+	return p
+}
+
+func statePalette(colour string) (accent, tint int) {
+	switch colour {
+	case "teal":
+		return mint, 0x112d31
+	case "red":
+		return coral, 0x321e28
+	case "amber":
+		return amber, 0x2a2526
+	case "blue":
+		return blue, 0x132941
+	default:
+		return muted, card
+	}
+}
+
+func (p *panel) overview(d displayState) {
+	a := d.Stats
+	st, body, number, unit := d.hero()
+	accent, tint := statePalette(st.colour)
+	p.box(20, 70, 484, 141, 16, tint)
+	p.dot(41, 91, 8, accent)
+	p.text(56, 84, 299, 22, 12, 700, accent, left, st.eyebrow)
+	p.text(40, 107, 327, 36, 24, 600, ink, left, st.heading)
+	p.text(41, 145, 328, 59, 14, 400, 0xcbd7e7, wrap, body)
+	progress := 68
+	if d.Status.code == "scan" {
+		progress = a.Sweep
+	}
+	p.ring(434, 140, accent, number, unit, progress)
+	if d.scanOnly() {
+		p.diagnosticOverview(d)
+		return
+	}
+	p.readings(d)
+	p.box(20, 321, 484, 161, 14, card)
+	p.text(39, 333, 205, 24, 16, 600, ink, left, "Held buffers")
+	hasMap := a.HeldMiB > 0 && len(a.Tiles) == worker.HeldBlocks && d.Status.code != "cooling"
+	caption := "No active map"
+	if hasMap {
+		caption = "128 buffers  ×  16 MiB"
+		p.hasMap = true
+		if i := p.hover - tileHover; i >= 0 && i < worker.HeldBlocks {
+			role := map[byte]string{'m': "Main pattern", 's': "Second pattern", 'x': "Extra error", '.': "Reserved"}
+			caption = fmt.Sprintf("Buffer %d  ·  %s", a.First+i, role[a.Tiles[i]])
+		}
+	}
+	p.text(255, 333, 229, 24, 13, 400, muted, right, caption)
+	for i := 0; i < worker.HeldBlocks; i++ {
+		c := 0x1e2b3f
+		if hasMap {
+			switch a.Tiles[i] {
+			case 'm':
+				c = mint
+			case 's':
+				c = blue
+			case 'x':
+				c = amber
+			default:
+				c = 0x3b506a
+			}
+		}
+		x, y := 39+14*(i%32), 369+16*(i/32)
+		if hasMap && p.hover == tileHover+i {
+			p.box(x-1, y-1, 13, 15, 3, ink)
+			p.box(x+1, y+1, 9, 11, 2, c)
+		} else {
+			p.box(x, y, 11, 13, 3, c)
+		}
+	}
+	if hasMap {
+		for i, group := range []struct {
+			name   string
+			colour int
+		}{{"Main", mint}, {"Second", blue}, {"Extra", amber}, {"Reserve", 0x526880}} {
+			x := 40 + i*115
+			p.box(x, 449, 9, 9, 2, group.colour)
+			p.text(x+15, 441, 95, 24, 13, 400, muted, left, fmt.Sprintf("%s  %d", group.name, strings.Count(a.Tiles, []string{"m", "s", "x", "."}[i])))
+		}
+	} else {
+		message := "The scan will fill in the map."
+		switch d.Status.code {
+		case "cooling":
+			message = "Stop GPU work. Recovery waits for a cool, idle GPU."
+		case "failed", "paused", "sleep":
+			message = "No buffers are being monitored."
+		}
+		p.text(40, 440, 440, 24, 13, 400, muted, left, message)
+	}
+	status := "No reading yet"
+	if a.LastProbe != "" {
+		status = "Last probe   " + a.LastProbe
+	}
+	if d.Status.code == "failed" {
+		status = "Check the results folder"
+		if d.Report {
+			status = "Review the session report"
+		}
+	}
+	if d.normalScan() {
+		p.scanProgress(a)
+	} else if d.Status.code == "wait" || d.Status.code == "queued" || d.Status.code == "paused" {
+		p.text(22, 491, 480, 27, 13, 500, muted, left, "Normal scan    ·    2 rounds of 68 sweeps")
+	} else if d.Status.code == "cooling" && d.LastStop != "" {
+		p.text(22, 491, 480, 27, 13, 600, coral, left, d.LastStop)
+	} else {
+		p.text(22, 491, 246, 27, 13, 500, muted, left, status)
+		p.text(269, 491, 233, 27, 13, 500, muted, right, worker.CountLabel(a.Pairs, "full check")+"    /    "+worker.CountLabel(a.Probes, "probe"))
+	}
+	pause := "Pause & release"
+	if a.HeldMiB == 0 {
+		pause = "Pause"
+	}
+	if d.paused() {
+		pause = "Resume scan"
+	}
+	p.button(1, 20, 530, 154, pause, d.CanPause, d.paused())
+	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, d.Status.code == "failed")
+	p.button(8, 350, 530, 154, "View report", d.Report, !d.paused() && d.Status.code != "failed")
+	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
+}
+
+func (p *panel) scanProgress(a worker.Stats) {
+	done := a.CompletedSweeps()
+	progress := fmt.Sprintf("Overall    %d of %d sweeps complete", done, 2*worker.Passes)
+	if done == 2*worker.Passes {
+		progress = fmt.Sprintf("%d sweeps complete    ·    Final checks", done)
+	}
+	p.text(22, 487, 318, 21, 13, 500, ink, left, progress)
+	seconds := a.ElapsedSeconds
+	p.text(342, 487, 160, 21, 13, 500, muted, right, fmt.Sprintf("%02d:%02d elapsed", seconds/60, seconds%60))
+	for round := 0; round < 2; round++ {
+		x := 22 + 244*round
+		p.box(x, 512, 236, 5, 2, stroke)
+		filled := min(worker.Passes, done-round*worker.Passes)
+		if filled > 0 {
+			p.box(x, 512, 236*filled/worker.Passes, 5, 2, blue)
+		}
+	}
+}
+
+func readingColour(t, warning, limit, normal int) int {
+	switch {
+	case t >= limit:
+		return coral
+	case t >= warning:
+		return amber
+	case t <= 0:
+		return dim
+	default:
+		return normal
+	}
+}
+
+func (p *panel) readings(d displayState) {
+	a := d.Stats
+	temp := func(t int) string {
+		if t <= 0 {
+			return "N/A"
+		}
+		return fmt.Sprintf("%d °C", t)
+	}
+	free, freeColour := "N/A", dim
+	if a.FreeMiB > 0 {
+		free, freeColour = fmt.Sprintf("%.1f GiB", float64(a.FreeMiB)/1024), ink
+	}
+	memoryNote := fmt.Sprintf("Limit %d °C", worker.MemoryLimitC)
+	if a.MemoryC <= 0 {
+		memoryNote = "No sensor reading"
+	}
+	for i, item := range []struct {
+		name, value, note string
+		colour            int
+	}{
+		{"GPU core", temp(a.CoreC), "", readingColour(a.CoreC, worker.CoreWarningC, worker.CoreLimitC, ink)},
+		{"Memory temp", temp(a.MemoryC), memoryNote, readingColour(a.MemoryC, worker.MemoryWarningC, worker.MemoryLimitC, ink)},
+		{"Free VRAM", free, "CUDA estimate", freeColour},
+	} {
+		x := 20 + i*165
+		p.box(x, 223, 154, 85, 12, card)
+		nameWidth := 130
+		if i == 0 {
+			nameWidth = 62 // Leave room for the peak reading.
+		}
+		p.text(x+12, 229, nameWidth, 19, 13, 500, muted, left, item.name)
+		p.text(x+12, 248, 132, 34, 22, 600, item.colour, left, item.value)
+		if item.note != "" {
+			p.text(x+12, 282, 132, 20, 12, 400, muted, left, item.note)
+		}
+	}
+
+	// Consecutive readings may be sampled at different rates during scans
+	// and live holds. The peak refers only to the bars currently visible.
+	n := max(0, min(d.Samples, len(d.History)))
+	if n == 0 {
+		p.text(32, 282, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", worker.CoreLimitC))
+		return
+	}
+	normal := mint
+	if d.scanOnly() {
+		normal = blue
+	}
+	peak := 0
+	for j, t := range d.History[:n] {
+		peak = max(peak, t)
+		h := max(2, min(18, (t-30)*18/(worker.CoreLimitC-30)))
+		p.box(30+3*(len(d.History)-n+j), 300-h, 2, h, 0, readingColour(t, worker.CoreWarningC, worker.CoreLimitC, normal))
+	}
+	p.text(94, 229, 68, 19, 12, 500, readingColour(peak, worker.CoreWarningC, worker.CoreLimitC, muted), right, fmt.Sprintf("Peak %d°", peak))
+}
+
+func (p *panel) controls(d displayState) {
+	if d.scanOnly() {
+		p.diagnosticControls(d)
+		return
+	}
+	if d.Stats.Model == "" {
+		// Never advertise a startup toggle or optional tests before we
+		// have identified a supported GPU, including after preflight fails.
+		p.text(21, 66, 480, 32, 19, 600, ink, left, "GPU not identified")
+		p.box(20, 105, 484, 100, 12, card)
+		p.text(38, 122, 448, 66, 14, 400, ink, wrap, "Available controls depend on your GPU. Check Overview for progress or the reason the app stopped.")
+		p.button(3, 20, 228, 236, "Open results folder", true, false)
+		p.button(99, 268, 228, 236, "Exit VRAM Live", true, false)
+		return
+	}
+	a := d.Stats
+	p.text(21, 66, 105, 32, 19, 600, ink, left, "Session")
+	p.text(128, 66, 375, 32, 13, 400, muted, right, "Closing this window keeps VRAM Live in the tray.")
+	p.box(20, 105, 484, 77, 12, card)
+	values := []string{"N/A", "N/A", "N/A"}
+	if a.Total > 0 {
+		values = []string{fmt.Sprintf("%d / %d", a.Primary, a.Total), fmt.Sprint(a.Secondary), fmt.Sprint(a.Unexpected)}
+	}
+	for i, t := range []string{"Main matched", "Second seen", "Extra peak"} {
+		x := 38 + i*160
+		p.text(x, 114, 141, 22, 13, 500, muted, left, t)
+		p.text(x, 134, 141, 36, 21, 600, ink, left, values[i])
+	}
+	p.text(22, 185, 484, 28, 13, 400, muted, left, "Counts use 1 MiB regions. Extra shows the peak inside this hold.")
+	p.text(22, 225, 414, 29, 19, 600, ink, left, "Automation")
+	p.box(20, 266, 484, 114, 12, card)
+	p.text(38, 273, 355, 25, 15, 600, ink, left, "Start at Windows sign-in")
+	hint := d.StartupHint
+	if hint == "" {
+		hint = "Your choice carries over to new versions."
+	}
+	p.text(38, 298, 367, 19, 13, 400, muted, left, hint)
+	p.target(4, 414, 277, 73, 37)
+	bg, fg, s := soft, muted, "Off"
+	if d.SignIn {
+		bg, fg, s = mint, 0x0d2733, "On"
+	}
+	if p.hover == 4 && !d.SignIn {
+		bg = 0x304864
+	}
+	p.box(414, 277, 73, 37, 10, bg)
+	p.text(414, 277, 73, 37, 14, 600, fg, centre, s)
+	p.box(38, 322, 448, 1, 0, stroke)
+	p.text(38, 328, 354, 23, 15, 600, ink, left, "Rescan after wake")
+	p.text(38, 350, 405, 21, 13, 400, muted, left, "Waits for an idle GPU. A manual pause persists.")
+	wake := "Auto"
+	if d.paused() {
+		wake = "Paused"
+	}
+	p.text(395, 327, 87, 23, 14, 600, muted, right, wake)
+
+	p.text(21, 395, 455, 29, 19, 600, ink, left, "Tools")
+	p.text(22, 425, 475, 24, 13, 400, muted, left, "The optional test reuses this hold. Close games and OCCT first.")
+	p.button(6, 20, 461, 236, "Run 60-minute check", d.CanCheck, false)
+	p.button(3, 268, 461, 236, "Open results folder", true, false)
+	p.button(5, 20, 514, 236, "Status guide", true, false)
+	p.button(99, 268, 514, 236, "Exit & release memory", true, false)
+	if d.LastStop != "" {
+		p.box(20, 566, 484, 32, 8, 0x321e28)
+		p.text(28, 566, 468, 32, 13, 600, coral, centre, "Last stop    "+d.LastStop)
+	} else {
+		p.text(18, 566, 488, 32, 13, 400, muted, centre, fmt.Sprintf("Release limits    ·    GPU core %d °C    /    Memory %d °C", worker.CoreLimitC, worker.MemoryLimitC))
+	}
+}

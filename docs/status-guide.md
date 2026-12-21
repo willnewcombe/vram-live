@@ -1,12 +1,33 @@
-# VRAM Live 3.5 status guide
+# VRAM Live 3.6 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
+Click the tray icon beside the Windows clock to see **Overview**. Press **F1** for the in-app guide. Press **Esc** there to return. Start with the heading. The ring tracks progress during a scan and the amount reserved during a hold. The report is a snapshot.
+
+- **[Scan only](#scan-only)** on supported desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. One test ends with a report.
+- **[Experimental hold](#experimental-hold)** on the 24 GB RTX 3090 Ti. A matching pattern can lead to a second round and continued monitoring.
+
+## Scan only
+
+| Heading | What to do |
+| --- | --- |
+| **Waiting for an idle GPU** | Close games, benchmarks and fullscreen apps. Keep cooling clear. [Still waiting?](troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
+| **Scanning memory** | Wait for one round of 68 sweeps. Keep other GPU apps closed. **Pause** cancels the scan. |
+| **No errors observed** · Blue | This test finished. Open **View report** to see how much memory it checked. A clean sample cannot rule out intermittent faults or explain a game crash. |
+| **Errors detected** · Red | The app read a different value from what it wrote. Stop GPU work. Check **View report** for the test result. [What do the counts mean?](troubleshooting.md#what-do-the-error-counts-mean) |
+| **Scan stopped** · Red | The scan couldn't complete. Read the reason on **Overview** and check the report if available. A stopped scan gives no all-clear. |
+| **Near temperature limit** · Amber | Stop GPU work and let the card cool. The app stops testing at 80 °C core or 96 °C memory when available. |
+| **Scan paused** or **Waiting for wake** | After waking, start a fresh scan manually if you need one. |
+
+**There is no teal result in Scan only.** When the test ends it frees its memory. You can exit via **Controls → Exit VRAM Live**. The app does not reserve suspect memory, keep testing during a game, set up startup or automatically retest after wake in this mode.
+
+## Experimental hold
+
+The rest of this guide applies only to the **RTX 3090 Ti 24 GB**.
+
 **Can I play?** Only consider it when **Overview** shows a teal **Partial match** or **Both patterns matched**. Keep VRAM Live running. Stop if you see a glitch, a driver reset or an amber or red warning. Even teal cannot guarantee a stable game.
 
-Click the tray icon beside the Windows clock to see the current heading. Press **F1** in the dashboard to open **Status guide**. Press **Esc** there to return to **Overview**. **Read the heading first.** The ring tells you how much memory the app is holding, and the last report is a snapshot. Neither tells you on its own whether you can try a game.
-
-## Blue · Wait with games closed
+### Blue · Wait with games closed
 
 | Heading | What's happening | Next step |
 | --- | --- | --- |
@@ -18,7 +39,7 @@ Click the tray icon beside the Windows clock to see the current heading. Press *
 
 Want to leave the dashboard closed? Right-click the tray icon and select **Notify when ready** during a normal scan. It requests one silent notification if that scan reaches teal. Windows may hide notifications. Reopen **Overview** to check.
 
-## Teal · Try cautiously
+### Teal · Try cautiously
 
 | Heading | What's confirmed | What remains uncertain |
 | --- | --- | --- |
@@ -27,7 +48,7 @@ Want to leave the dashboard closed? Right-click the tray icon and select **Notif
 
 Both states keep 2 GiB allocated, plus overhead. You can close the dashboard with **X**. Leave the tray app running. **Rescan when idle** immediately gives up this hold. In 3.2 the partial result was amber and called **Second pattern uncertain**. Use the guide for your version.
 
-## Amber · Stop games and other GPU work
+### Amber · Stop games and other GPU work
 
 | Heading | What it means | Next step |
 | --- | --- | --- |
@@ -38,7 +59,7 @@ Both states keep 2 GiB allocated, plus overhead. You can close the dashboard wit
 
 **Extra errors keep the session unverified.** Even if a later check finds no errors in fresh memory, a shifted or otherwise unverified hold stays amber while active. A second group that was merely *unconfirmed* is different from an *unexpected* error. That is why a partial match can be teal.
 
-## Red · No active hold
+### Red · No active hold
 
 | Heading | Next step |
 | --- | --- |
@@ -54,7 +75,7 @@ Common reasons for **No valid hold** include the following.
 
 Avoid repeatedly rescanning just to get teal. Keep important data backed up and avoid critical work on a faulty card.
 
-## Grey · Monitoring is off
+### Grey · Monitoring is off
 
 - **Paused** means the memory is released. Choose **Resume scan** when ready. A manual pause survives sleep.
 - **Waiting for wake** means the session was suspended. A detected wake starts fresh checks when idle unless you paused manually. Check **Overview** again before playing.

@@ -1,32 +1,39 @@
-# VRAM Live
+# VRAM Live 3.6 beta
 
-> MIT-licensed experimental Windows 11 x64 tray app for testing video memory on one CUDA-visible NVIDIA GeForce RTX 3090 Ti 24 GB. It checks CUDA allocations for a specific recurring error pattern, holds 2 GiB of buffers and retests fresh memory.
+> Free MIT-licensed Windows 11 x64 app to test NVIDIA GeForce RTX 30 and 40 series video memory. For GPU artifacts, crashing games or OCCT VRAM errors, it checks whether CUDA buffers return the values written to them and saves a local report.
 
-Windows and the GPU driver can move physical memory. VRAM Live cannot disable faulty VRAM, repair a GPU, diagnose every crash or guarantee stable gaming. Even another RTX 3090 Ti may show a different pattern. Stop external GPU work on visual corruption or driver resets. Avoid critical work on a GPU with known errors.
+## Supported hardware and results
 
-## 3.5 beta
+One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, compute capability 8.6 or 8.9. The driver must supply CUDA and NVML. Laptop GPUs are outside the beta. Simulation tests cannot verify every hardware configuration.
 
-The instructions here apply to v3.5.0-beta.1. Earlier versions may use different colours. Either teal state means an active hold. Users can try gaming cautiously. A partial match means the second region is reserved but unconfirmed. Amber means stop GPU work due to heat, changed or extra errors. A shifted hold covers extra discovery faults within the same 2 GiB budget. It remains unverified for the session. Errors in fresh allocations end the hold. Red means no active hold. Heat warnings request silent Windows notifications and leave the foreground window alone. After an eligible heat stop, one fresh scan can start after a cool, idle minute. Sleep ends the hold. A detected wake starts fresh checks when idle unless paused.
+- **Scan only** on eligible GPUs except the 24 GB RTX 3090 Ti. Manual launch starts one 68-sweep test when idle, using up to 85% of reported VRAM and budgeting at least 2 GiB free. The test releases memory and ends with a local report. No ongoing hold, sign-in registration or automatic wake scan. No errors observed applies only to the sample. Errors detected means values differed. Scan stopped means the test did not finish.
+- **Experimental hold** only on the 24 GB RTX 3090 Ti. If the first round reproduces a specific pattern from one card, retain 2 GiB in CUDA buffers and test fresh allocations. Only teal means a verified main match. A partial match reserves the second region without confirming it. A shifted hold stays amber and unverified. Amber or red means stop external GPU work. Sleep ends the hold. A detected wake starts fresh checks when idle unless paused.
 
-## Upgrade or set up Windows startup
+Windows and the driver can move physical memory. VRAM Live cannot identify a damaged chip, disable faulty VRAM, diagnose every crash or guarantee stability. Mismatch counts can include repeated errors. Stop on visual corruption or driver resets. Avoid critical work on faulty hardware.
 
-Exit the old tray app without changing its sign-in switch. Extract `VRAM-Live35-windows-amd64.zip` to a permanent local folder and open `VRAM-Live35.exe` with other GPU apps closed. On the first manual launch, startup defaults to On after the GPU and sensor checks. A single recognised older startup entry can be updated in place. Windows can separately disable startup. Controls remembers Off from 3.4 onwards. The optional tray action Notify when ready requests one silent notification if the scan reaches teal. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Older reports remain where they were.
+## Windows download and setup
+
+Use the Windows ZIP under Assets for v3.6.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live36-windows-amd64.zip` to a permanent local folder. Open `VRAM-Live36.exe`. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
+
+On the 3090 Ti, automatic startup defaults to On after the first GPU and sensor checks. Leave its switch alone when upgrading on that GPU. The app can update one recognised startup entry and remembers Off from 3.4 onwards. Windows can also disable startup separately. Turn it off before changing GPUs. Scan only requires manual launch.
 
 ## Start here
 
 - [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
-- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.5.0-beta.1/VRAM-Live35-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/release/SHA256SUMS)
 - [Setup](https://github.com/willnewcombe/vram-live/blob/main/README.md#first-run)
 - [Status guide](https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
-- [Quick start](https://github.com/willnewcombe/vram-live/blob/main/START-HERE.txt)
+- [Quick start](https://github.com/willnewcombe/vram-live/blob/main/release/START-HERE.txt)
 - [Upgrade instructions](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade)
-- [Build metadata and compatibility](https://github.com/willnewcombe/vram-live/blob/main/vram-live.json)
+- [Build metadata and compatibility](https://github.com/willnewcombe/vram-live/blob/main/release/vram-live.json)
 - [Published Windows builds](https://github.com/willnewcombe/vram-live/releases) include the Windows amd64 ZIP under Assets. The app is unsigned. Launch starts a memory scan automatically once the GPU is idle.
 
 ## Documentation
 
+- [Testing VRAM for artifacts or crashing games](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-test-vram-for-gpu-artifacts-or-crashing-games)
 - [Troubleshooting](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md) covers OCCT errors, DirectX glitches, warnings, heat recovery, upgrades, sleep and logs.
 - [How it works](https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md) explains discovery, selection, verification and monitoring.
 - [Change history](https://github.com/willnewcombe/vram-live/blob/main/CHANGELOG.md) records changes between versions.
-- [Contributing](https://github.com/willnewcombe/vram-live/blob/main/CONTRIBUTING.md) covers privacy, simulation tests and Windows builds.
+- [Contributing](https://github.com/willnewcombe/vram-live/blob/main/CONTRIBUTING.md) includes a [repository map](https://github.com/willnewcombe/vram-live/blob/main/CONTRIBUTING.md#repository-map), privacy guidance, simulation tests and Windows builds. Use `./cmd/vram-live` as the build target on the current branch. To reproduce a published binary, use the build instructions at its exact tag.
 - [Issue tracker](https://github.com/willnewcombe/vram-live/issues) accepts short, anonymised descriptions. Keep diagnostics and result archives private.

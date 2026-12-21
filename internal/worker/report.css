@@ -1,0 +1,172 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c1220;
+  --surface: #141f30;
+  --border: #253449;
+  --txt: #eef7ff;
+  --sub: #a6bcd4;
+  --core: #6ddfff;
+  --teal: #54e5c2;
+  --second: #72b8ff;
+  --amber: #ffc66b;
+  --red: #ff8386;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 12% 0, #102544 0, transparent 42rem), var(--bg);
+  color: var(--txt);
+  font: 15px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { width: min(1250px, 94%); margin: auto; padding: 24px 0 38px }
+header, .title, .legend, .brand { display: flex; align-items: center; gap: 10px }
+header, .title { justify-content: space-between; flex-wrap: wrap }
+header { margin: 0 0 22px }
+.brand { font-weight: 700; letter-spacing: -.04em; font-size: 21px }
+.brand svg { width: 42px }
+.brand small, .tag, .label { font-size: 11px; font-weight: 650; letter-spacing: .11em; text-transform: uppercase }
+.brand small, .tag { padding: 4px 9px; border: 1px solid #334d6a; border-radius: 7px; color: #c3d8ed }
+.stamp { text-align: right }
+.stamp b { display: block; color: var(--txt); font-weight: 600 }
+.stamp, .meta, .legend, footer, p, dt, small { color: var(--sub); font-size: 13px }
+h1, h2, p, dl { margin: 0 }
+h1, h2 { letter-spacing: -.03em; font-weight: 650; line-height: 1.2; text-wrap: balance }
+h1 { font-size: clamp(28px, 3.25vw, 42px); margin: 6px 0 8px }
+h2 { font-size: 20px }
+p { margin-top: 8px; overflow-wrap: anywhere }
+p strong, footer b, summary { color: var(--txt) }
+section, footer {
+  padding: 21px 23px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  min-width: 0;
+}
+.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 16px }
+.mast {
+  --state: var(--core);
+  padding: 24px 26px 23px;
+  background: linear-gradient(114deg, var(--tint, #132941), #101f34 78%);
+  position: relative;
+}
+.mast.good { --state: var(--teal); --tint: #112d31 }
+.mast.warn { --state: var(--amber); --tint: #2a2526 }
+.mast.fail { --state: var(--red); --tint: #321e28 }
+.mast.end { --state: var(--sub) }
+strong.unexpected { color: var(--amber) }
+.mast .label { color: var(--state); display: flex; gap: 9px; align-items: center }
+.label::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 14px currentColor;
+}
+.mast p { font-size: 15px; color: #cbdbed; max-width: 900px }
+.mast .meta, .mast .guide p { font-size: 13px; color: var(--sub) }
+.mast .meta { margin-top: 12px }
+.mast .flag { font-weight: 600; color: var(--state) }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #2b425d; margin-top: 19px; padding-top: 18px }
+.metrics div { padding-left: 22px; border-left: 1px solid #2b425d }
+.metrics div:first-child { padding: 0; border: 0 }
+.metrics dt { font-weight: 500 }
+.metrics dd { margin: 0; font-weight: 650; font-size: clamp(19px, 2vw, 28px); letter-spacing: -.03em }
+.metrics .missing { color: var(--sub); font-size: 19px; line-height: 2.1 }
+.history, .discovery { margin-top: 16px }
+.indices {
+  background: #101b2c; border-radius: 9px; padding: 8px 12px;
+  max-height: 8em; overflow: auto;
+}
+.indices code { font-size: 13px }
+.events, .milestones { display: grid; gap: 10px }
+.events { margin-top: 14px; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center }
+.events p:first-child { margin-top: 0 }
+.milestones { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.milestones div { padding: 10px 13px; background: #101b2c; border-radius: 10px }
+.milestones dd { margin: 2px 0 0 }
+.milestones span { display: block; font-size: 13px }
+.milestones span:last-child { color: var(--sub) }
+.core { color: var(--core) }
+.mem { color: var(--teal) }
+.secondary { color: var(--second) }
+.unexpected { color: var(--amber) }
+.mismatch { color: var(--red) }
+.legend { flex-wrap: wrap; gap: 6px 16px; margin-top: 13px }
+.legend span { display: flex; align-items: center; gap: 6px; color: #c4d5e6; font-size: 12px }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: currentColor; flex-shrink: 0 }
+.legend .quiet { color: #415b79 }
+.legend .tested { color: var(--core) }
+.legend .core, .legend .mem { height: 3px }
+.legend .mem { background: none; width: 12px; border-top: 3px dashed var(--teal); border-radius: 0 }
+.legend .extra { color: var(--amber) }
+.legend .main { color: var(--teal) }
+.cells {
+  display: grid; grid-template-columns: repeat(16, minmax(0,1fr)); gap: 4px;
+  margin: 19px 0 12px;
+}
+.cells span {
+  background: #1d334d; color: #b6cce2; border-radius: 5px; text-align: center;
+  display: grid; place-items: center;
+  height: clamp(25px,2.45vw,32px); font: 500 clamp(10px,.88vw,12px) Consolas, monospace;
+}
+.cells .main { color: #99fce5; background: #155256 }
+.cells .secondary { color: #d6eaff; background: #284b76 }
+.cells .hit { background: var(--teal); color: #09253a; font-weight: 700 }
+.cells .hit.secondary { background: var(--second); color: #09253a }
+.cells .extra { background: var(--amber); color: #331d06; text-decoration: underline; text-underline-offset: 2px }
+.cells span:hover { outline: 2px solid #fff }
+details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px }
+summary { cursor: pointer; font-weight: 600; width: fit-content; font-size: 14px }
+summary::marker { color: var(--core) }
+summary:hover { color: var(--core) }
+:focus-visible { outline: 2px solid var(--core); outline-offset: 4px }
+.plot, .round { width: 100%; display: block; margin-top: 12px }
+.plot text { font: 13px "Segoe UI", system-ui, sans-serif; fill: #b3cce0 }
+.plot .guide { stroke: #2c435f; stroke-width: 1 }
+.plot .line { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round }
+.plot .mem.line { stroke-dasharray: 5 5 }
+.plot .target:hover { fill: #fff; fill-opacity: .085 }
+.scroller { overflow: auto; max-height: 360px; margin: 12px 0 4px }
+.scroller:focus-visible { outline-offset: -1px }
+table { width: 100%; white-space: nowrap; border-collapse: collapse; text-align: right; font-size: 13px }
+td, th { padding: 8px 9px; border-bottom: 1px solid var(--border) }
+th { color: var(--sub); font-weight: 500 }
+th:first-child, td:first-child { text-align: left; padding-left: 1px }
+th:last-child, td:last-child { padding-right: 1px }
+thead th { position: sticky; top: 0; background: var(--surface) }
+tbody tr:hover { background: #1a304a }
+.summary { margin-top: 12px; font-size: 14px }
+.round { margin: 16px 0 }
+.round rect:hover { stroke: white; stroke-width: .4 }
+.empty { padding: 30px 10px; text-align: center }
+footer { margin-top: 16px; background: transparent }
+footer p:first-child { margin-top: 0 }
+code { color: #bfdaef; font-family: Consolas, monospace; font-size: .95em }
+@media (max-width: 1060px) {
+  .grid, .events { grid-template-columns: minmax(0,1fr) }
+  .events { gap: 12px }
+  .cells span { height: 31px; font-size: 13px }
+  .plot { max-width: 680px; margin-inline: auto }
+}
+@media (max-width: 670px) {
+  main { width: calc(100% - 24px); padding-top: 14px }
+  section, .mast, footer { padding: 16px }
+  .stamp { text-align: left }
+  header { margin-bottom: 12px }
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 13px }
+  .metrics div { padding-left: 12px }
+  .metrics div:nth-child(odd) { padding-left: 0; border-left: 0 }
+  .metrics .missing { font-size: 16px; line-height: 1.8 }
+  .cells { grid-template-columns: repeat(8,minmax(0,1fr)) }
+  .cells span { height: 25px; font-size: 12px }
+  .plot text { font-size: 17px }
+  .legend { gap: 6px 12px }
+}
+@media (max-width: 520px) {
+  .milestones { grid-template-columns: minmax(0, 1fr); gap: 6px }
+  .milestones dd { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline }
+}
+@media print {
+  html { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  main { width: 100%; padding-top: 0 }
+  section, footer { break-inside: avoid }
+  .scroller, .indices { max-height: none }
+}

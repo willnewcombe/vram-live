@@ -1,5 +1,13 @@
 # VRAM Live changes
 
+## [3.6 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.6.0-beta.1)
+
+- **One Windows download, two modes.** Eligible desktop GeForce RTX 30 and 40 series cards with 8 to 24 GB of VRAM can run the CUDA memory test. The app requires one CUDA-visible card with compute capability 8.6 or 8.9. Laptop GPUs are outside this beta.
+- **[Scan only](docs/status-guide.md#scan-only)** runs once after you open the app and the GPU is idle. It checks 68 sweeps, releases its buffers and leaves a local report. There is no sign-in registration, automatic wake scan or hold in this mode.
+- **[Experimental hold](docs/status-guide.md#experimental-hold)** stays exclusive to the 24 GB RTX 3090 Ti. It still requires a specific repeatable pattern. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Keep the old sign-in switch as it is.
+- The [troubleshooting guide](docs/troubleshooting.md#how-do-i-test-vram-for-gpu-artifacts-or-crashing-games) explains what errors can tell you about graphical glitches and crashes. A clean test cannot guarantee stability.
+- Beta coverage includes simulations. The hardware checks do not establish that every qualifying card has been tested in person.
+
 ## [3.5 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.5.0-beta.1)
 
 - Open the **Status guide** from the dashboard with **F1** to see what to do next. The [online guide](docs/status-guide.md) covers each message in detail.

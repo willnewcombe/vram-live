@@ -2,11 +2,21 @@
 
 [First run](../README.md#first-run) · [Status guide](status-guide.md) · [Troubleshooting](troubleshooting.md) · [Build and test](../CONTRIBUTING.md)
 
-VRAM Live tests buffers that it allocates through CUDA. It compares the values read back against what it wrote. When the pattern matches, it keeps a group of buffers allocated for this session, then checks what happens in newly allocated memory. The experiment came from observations on one RTX 3090 Ti.
+VRAM Live allocates video memory through CUDA, writes known patterns and reads them back. A mismatch means the test read a different value from the one it expected. It can reveal corruption during a test without explaining a particular game crash.
+
+## How the app chooses a test
+
+The Windows 11 x64 build needs one CUDA-visible desktop NVIDIA GeForce RTX 30 or 40 series GPU with 8 to 24 GB of VRAM and compute capability 8.6 or 8.9. Laptop models are outside this beta. The NVIDIA driver must supply CUDA and NVML. Passing the device checks means the app can attempt a test. Simulations check software behaviour without validating every eligible GPU on Windows.
+
+**One round** combines four CPU passes and 64 GPU sweeps. VRAM Live uses its own 16 MiB buffers, aiming to test up to 85% of the reported VRAM while leaving at least 2 GiB free. Other apps and the driver can reduce the amount available. Each sweep checks one pattern across the sample. More sweeps test more patterns, with no guarantee of touching every physical memory location.
+
+**Scan only** runs that round on eligible cards other than the 24 GB RTX 3090 Ti. The test needs enough free space for at least half the reported VRAM plus the 2 GiB reserve. Open the app manually with games and other GPU tests closed. It waits for the GPU to be idle, tests once, releases the buffers and leaves a local report. There is no sign-in registration, automatic wake scan, hold or background monitoring in this mode. [Interpret the results](status-guide.md#scan-only).
+
+**Experimental hold** is specific to the 24 GB RTX 3090 Ti. On one card, a group of errors kept returning within a predictable span of allocations. Keeping those buffers allocated might leave fewer errors in the remaining memory. The app tests that idea by checking freshly allocated memory while the suspect buffers are still in use. Matching rules from one card may fail on another. Even an error-free fresh sample cannot show what memory a game will receive.
 
 **A buffer index is an allocation number.** It cannot tell you a chip number or physical page address. The Windows GPU memory manager and driver can change the physical backing of an allocation. Even when the app finds the same error twice, it cannot fence off that address for a game. A failed match or a clean sample cannot rule out faulty hardware.
 
-## Sign-in and upgrades
+## Sign-in and upgrades on the RTX 3090 Ti
 
 Open the extracted executable manually from a permanent local folder. The app checks GPU compatibility and sensor readings before setting up automatic startup. At sign-in, VRAM Live starts in the tray and waits for a quiet GPU. It still needs to find and verify a fresh hold.
 
@@ -14,9 +24,9 @@ VRAM Live records the sign-in choice under `HKEY_CURRENT_USER\Software\VRAMLive`
 
 An Off choice made in 3.4 or later persists across upgrades. Earlier versions left no record of turning startup off, so the new default can apply once. The app runs from the extracted folder. It does not install another copy or fetch an update.
 
-## Reading the dashboard
+## Reading the hold dashboard
 
-During a normal scan, **Overview** shows elapsed time and overall progress. The two bars track discovery and verification. The overall count covers 136 sweeps. The counter in the ring starts again for the verification round. Individual sweeps take different amounts of time. Right-click the tray icon and choose **Notify when ready** for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
+During a 3090 Ti scan, **Overview** shows elapsed time and overall progress. The two bars track discovery and verification. The overall count covers 136 sweeps. The counter in the ring starts again for the verification round. Individual sweeps take different amounts of time. Right-click the tray icon and choose **Notify when ready** for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
 
 The map shows the 128 selected buffers in allocation order. Hover to see a buffer number and its role. Each tile represents 16 MiB. **Main**, **Second** and **Extra** mark observed errors. **Reserve** marks the other selected buffers. A tile can contain more than one faulty 1 MiB region. A buffer number is meaningful only within its session. The map keeps earlier observations, even when a later probe is quiet.
 
@@ -26,7 +36,9 @@ The map shows the 128 selected buffers in allocation order. Hover to see a buffe
 
 ## What runs automatically
 
-- **Discovery** combines four CPU passes and 64 GPU sweeps. It uses up to 85% of reported VRAM and budgets at least 2 GiB of spare space during allocation. The main pattern needs at least three strongly failing buffers within a 13-buffer window.
+These steps apply only to the 24 GB RTX 3090 Ti.
+
+- **Discovery** uses the first 68 sweeps to look for a repeatable group of errors. The main pattern needs at least three strongly failing buffers within a 13-buffer window.
 - **Selection** normally keeps 128 consecutive 16 MiB buffers, from 28 before the first strong match through 99 after it. The secondary prediction covers positions 53 to 56 after that match. The selected buffers total 2 GiB, plus driver and application overhead.
 - **Shifted hold** is a diagnostic fallback for errors beyond that usual range. Each outlying buffer must show a strong failure or sit immediately next to one that does. A strong failure requires at least 16 sweeps with errors and 32 incorrect words in total. The new range must cover every observed discovery error and both predicted windows, with at least four spare buffers on either side. If the evidence is too spread out or an isolated error fails these rules, selection stops. The app never increases its hold beyond 128 buffers. A shifted hold remains amber even if the extra errors disappear during verification.
 - **Verification** checks a large fresh set alongside the selected buffers, then probes the selection on its own. The main pattern must recur in every original main buffer and match at least 75% of its failing 1 MiB regions. Confirming the second pattern requires a shared failing region in both full probes.
@@ -46,7 +58,7 @@ The map shows the 128 selected buffers in allocation order. Hover to see a buffe
 
 VRAM Live requests silent Windows tray notifications for heat warnings and releases. Windows may suppress them. Automatic alerts leave the foreground window alone. VRAM Live cannot stop other apps or guarantee a warning before temperatures reach a cutoff. **Controls** keeps the last heat stop visible until the app exits.
 
-During normal monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. The replacement waits for 60 seconds of cool readings with at least 22,912 MiB free, less than 25% GPU load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
+During normal 3090 Ti monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. The replacement waits for 60 seconds of cool readings with at least 22,912 MiB free, less than 25% GPU load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
 
 Pause cancels recovery. A second heat stop cannot keep the app in a retry loop. Heat during discovery, verification or an extended test, fresh allocation errors and sensor failures do not trigger this recovery. A memory sensor that was never available leaves a gap in monitoring. Losing a previously available reading stops the check.
 
@@ -56,7 +68,9 @@ The Windows worker checks the shell's activity state and the foreground window's
 
 ## Check a session
 
-Choose **View report** for a local HTML snapshot. Refresh an already open report to see new snapshots. Use **Discovery summary** to compare the failing buffers with the usual selection. A chunk index reflects the order of allocations in one scan. A mismatch count can include repeated failures at the same location. For a completed pair, **Repeated margin errors** compares the extra 1 MiB regions seen at discovery with those that failed again under load and with the held buffers alone.
+Choose **View report** for a local HTML snapshot. Refresh an already open report to see new snapshots. In **Scan only**, look for the amount tested, sweeps and mismatches.
+
+For a **3090 Ti hold**, use **Discovery summary** to compare the failing buffers with the usual selection. A chunk index reflects the order of allocations in one scan. A mismatch count can include repeated failures at the same location. For a completed pair, **Repeated margin errors** compares the extra 1 MiB regions seen at discovery with those that failed again under load and with the held buffers alone.
 
 **Session history** shows peak temperature readings and, when present, the first, highest and last counts of unexpected regions inside the hold. **Temperature & faults** aligns temperatures with secondary and unexpected fault counts by probe. Probe durations and sweep counts vary. A correlation cannot prove that heat caused an error.
 
@@ -64,22 +78,22 @@ Choose **View report** for a local HTML snapshot. Refresh an already open report
 
 CSV files record scan chunks, error masks, held probes, temperature samples and verification results. External OCCT and game results are separate. The app does not upload logs. Reports can contain timestamps and diagnostic messages. Review them before sharing. Keep personal results out of version control.
 
-For an independent comparison, wait until scanning has finished and review the status first. Record external test settings, duration, error count and tray status. If the hold is unverified or the main pattern has changed, stop external tests and inspect the report. A clean sample cannot cover every physical memory location.
+For an independent comparison on the 3090 Ti, wait until scanning has finished and review the status first. Record external test settings, duration, error count and tray status. If the hold is unverified or the main pattern has changed, stop external tests and inspect the report. A clean sample cannot cover every physical memory location.
 
 ## Where to inspect the code
 
 | Question | Source |
 | --- | --- |
-| What changes at Windows sign-in? | [Upgrade and sign-in rules](../startup.go), [Windows settings](../preferences_windows.go), [tray actions](../application_windows.go) |
-| Which device is opened? | [Windows CUDA and NVML calls](../device_windows.go) |
-| What gets written and checked? | [Scan engine](../engine.go), [CUDA kernel](../gpu/mem.cu) |
-| Which buffers stay allocated? | [Selection and evidence checks](../gate.go) |
-| What if errors reappear? | [Fresh samples](../fresh.go), [worker](../worker.go), [replay tests](../replay_test.go) |
-| What happens on sleep or restart? | [Supervisor](../supervisor.go), [session management](../session.go) |
-| How does heat recovery work? | [Temperature limits and cooldown](../temperature.go), [Windows activity checks](../activity_windows.go) |
+| What changes at Windows sign-in? | [Upgrade and sign-in rules](../internal/startup/startup.go), [Windows settings](../internal/startup/preferences_windows.go), [tray actions](../cmd/vram-live/main_windows.go) |
+| Which device is opened? | [Windows CUDA and NVML calls](../internal/worker/device_windows.go) |
+| What gets written and checked? | [Scan engine](../internal/worker/engine.go), [CUDA kernel](../internal/worker/gpu/mem.cu) |
+| Which buffers stay allocated? | [Selection and evidence checks](../internal/worker/gate.go) |
+| What if errors reappear? | [Fresh samples](../internal/worker/fresh.go), [worker](../internal/worker/worker.go), [replay tests](../internal/worker/replay_test.go) |
+| What happens on sleep or restart? | [Supervisor](../cmd/vram-live/supervisor.go), [session management](../internal/worker/session.go) |
+| How does heat recovery work? | [Temperature limits and cooldown](../internal/worker/temperature.go), [tray recovery](../cmd/vram-live/temperature.go), [Windows activity checks](../internal/desktop/activity_windows.go) |
 
 ## Build resources and related projects
 
-The source includes `gpu/mem.cubin`. To regenerate it from `gpu/mem.cu`, run `python gpu/build.py` with CUDA 12.8 NVRTC available. The script also accepts a path to NVRTC. The kernel targets `sm_86`. To regenerate `icon_windows_amd64.syso`, run `python branding/build.py` with Python 3 and Pillow 13.0.0. Different toolchains may change the checksums.
+The source includes `internal/worker/gpu/mem.cubin`. To regenerate it from `internal/worker/gpu/mem.cu`, run `python internal/worker/gpu/build.py` with CUDA 12.8 NVRTC available. The script also accepts a path to NVRTC. The kernel targets `sm_86`. To regenerate `cmd/vram-live/icon_windows_amd64.syso`, run `python scripts/branding/build.py` with Python 3 and Pillow 13.0.0. Different toolchains may change the checksums.
 
-[VRAM Guard](https://github.com/Holozing1/vram-guard) and [GPU VRAM Quarantine](https://github.com/JoshBolding/gpu-vram-quarantine) explore related approaches. The Windows build includes the Go runtime. Its notice is in [GO-LICENSE.txt](../GO-LICENSE.txt).
+[VRAM Guard](https://github.com/Holozing1/vram-guard) and [GPU VRAM Quarantine](https://github.com/JoshBolding/gpu-vram-quarantine) explore related approaches. The Windows build includes the Go runtime. Its notice is in [GO-LICENSE.txt](../release/GO-LICENSE.txt).
