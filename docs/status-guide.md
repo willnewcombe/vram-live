@@ -1,4 +1,4 @@
-# VRAM Live 3.9 status guide
+# VRAM Live 3.10 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -119,14 +119,15 @@ Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cann
 
 ## Updates
 
-Open **Updates** in the dashboard or from the tray menu. [Upgrading from 3.8?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
+Open **Updates** in the dashboard or from the tray menu. [Upgrading from 3.8 or 3.9?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
 
 | Heading | What to do |
 | --- | --- |
 | **Update status** | Check the installed version in the top corner. Read the message or choose **Check now**. |
 | **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
 | **New version available** | Read **Release notes**. To get the new beta manually, choose **Download for next launch**. |
-| **Ready for next launch** | Finish your game first. Exit VRAM Live from the tray when ready and open the same `VRAM-Live.exe` next time. **X** only hides the window. |
+| **Ready for next launch** | Close games and choose **Update and restart** to install now. Still playing? Leave it queued for installation on exit. **X** only hides the dashboard. |
+| **Restarting VRAM Live** | Leave games closed while the app stops testing and releases any hold. Check **Updates → Installed** when it reopens. |
 | **Update problem** | Check the reason shown. Your VRAM status is still on **Overview**. [Troubleshoot the update](troubleshooting.md#why-didnt-my-update-install) |
 
-The updater never ends a hold to apply a download. Exiting the app releases memory as usual. [Cancel an update](troubleshooting.md#how-do-i-cancel-an-update)
+Only VRAM Live restarts. A fresh default scan starts when idle. Automatic downloads never force a restart. [Cancel an update](troubleshooting.md#how-do-i-cancel-an-update)

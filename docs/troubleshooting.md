@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.9 beta
+# Troubleshooting VRAM Live 3.10 beta
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -102,7 +102,7 @@ Right-click the tray icon and choose **Test silent notification in 10 seconds**.
 
 ## What is a heat pause?
 
-**Stop GPU work and leave VRAM Live open.** In 3.9, if the GPU core reaches 80 °C during an active hold, the app pauses memory tests. Both the default 3090 Ti hold and Learn & hold keep the suspect buffers reserved. The app continues reading temperatures. The amber status means the hold is unverified.
+**Stop GPU work and leave VRAM Live open.** If the GPU core reaches 80 °C during an active hold, the app pauses memory tests. Both the default 3090 Ti hold and Learn & hold keep the suspect buffers reserved. The app continues reading temperatures. The amber status means the hold is unverified.
 
 **Why is it still paused?** The core must stay at or below **75 °C** and memory below **92 °C** if available for **30 continuous seconds**. A warmer reading restarts the countdown. You can use the desktop while waiting.
 
@@ -149,16 +149,19 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
-**Updating from 3.8?** You can use the existing app.
+**On 3.8 or later?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
 
-1. Open **Updates**. Select **Check now → Download for next launch**, or turn on **Automatic updates** to check and download in the background.
-2. Once you see **Ready for next launch**, finish your game. Right-click the tray icon and exit to install. **X** only hides the dashboard.
-3. With games and other GPU tests closed, reopen the same `VRAM-Live.exe`. Look for **Installed** in **Updates** and check the version. A fresh scan starts when the GPU is idle.
+| Installed version | What to do when ready |
+| --- | --- |
+| **3.8 or 3.9** | Right-click the tray icon and exit to install. Reopen the same `VRAM-Live.exe` once. **X** only hides the dashboard. |
+| **3.10 or later** | Choose **Update and restart** to install now and reopen VRAM Live in place. To install later, leave the update queued until you exit. |
+
+Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for the new version. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
 
 **On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live39-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live310-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 
@@ -166,11 +169,14 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I cancel an update?
 
-Open **Updates** before exiting the app. Turn **Automatic updates** off to cancel an automatic download or queued update. For a manual download that shows **Ready for next launch**, choose **Cancel update**. Your scan or hold can continue.
+Open **Updates** before exiting or choosing **Update and restart**. Turn **Automatic updates** off to cancel an automatic download or queued update. For a manual download that shows **Ready for next launch**, choose **Cancel update**. Your scan or hold can continue.
 
 ## Why didn't my update install?
 
-- **Still on the previous version?** Right-click the tray icon next to the Windows clock and exit after your game. Open the same `VRAM-Live.exe` again and check **Installed** in **Updates**. After an interrupted shutdown, the app may need an internet connection to verify and download the update again.
+- **No restart button?** It appears from 3.10 once a download is ready. In 3.8 or 3.9, [exit and reopen once](#how-do-i-upgrade).
+- **Restart unavailable?** Close games and exit fullscreen before trying again. VRAM Live checks the foreground app and can miss a running game.
+- **Restart cancelled or install failed?** Check **Overview**. If the app is paused, try the update again or choose **Resume scan**. The previous hold has ended.
+- **Still on the previous version?** Check **Updates → Installed** in the same folder. If Windows blocks the new version from opening, the updater tries to restore the old copy. After an interrupted shutdown, the app may need an internet connection to verify and download the update again.
 - **Check or download failed?** A new release can take time to appear everywhere on GitHub. Try **Check now** later. If the published checksums disagree, leave that download alone. [How the app verifies updates](how-it-works.md#how-updates-work).
 - **Updates unavailable?** Use the original `VRAM-Live.exe` name in a short, writable folder on a fixed local NTFS drive. Avoid temporary, shared, synced or linked folders. Open the app as a regular user. Leave Windows security settings in place.
 - **Need to recover?** Look beside the app for a backup such as `VRAM-Live.previous-v3.8.0-beta.1.bak`. The version in the name is the one it replaced. The simplest way to go back is to [download the earlier release](https://github.com/willnewcombe/vram-live/releases), verify its ZIP against that release's checksums and extract it into a separate folder. Turn off automatic updates before switching back if you can.
