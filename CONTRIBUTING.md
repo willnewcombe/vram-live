@@ -69,6 +69,8 @@ Test **Update and restart** with both manual and automatic downloads. Verify tha
 
 For [heat pauses](docs/how-it-works.md#heat-warnings-and-recovery), simulate both hold modes. Check that a pause preserves the allocations, shows amber and suspends probes while sensor checks continue. Exercise the cooldown boundary, a second rise, a failed recheck, a previous fault warning and a hard stop. Verify that scans, initial verification and extended checks retain their own limits.
 
+For [scan progress](docs/troubleshooting.md#how-long-until-i-can-play), cover waiting, both rounds, the final held check and early stops. Keep timing estimates local to the current app session, card and mode. Only a completed scan can reach 100%. Test [wake behaviour](docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window) after dismissal, opt-out, a manual pause, duplicate wake events, a locked desktop and fullscreen activity. The dashboard may open once per automatic wake rescan without taking focus.
+
 For changes to recovery or notifications, cover the partial match, degraded evidence, heat warning, release, cooldown and second stop. Verify that pause cancels the pending scan and that automatic alerts never open or activate a window. Keep desktop checks local and avoid recording window titles, keystrokes or process names.
 
 ## Open a pull request
@@ -77,7 +79,7 @@ Keep the change focused. For a bug fix, a small test with synthetic inputs helps
 
 ## Prepare a Windows release
 
-1. Set `CurrentTag` in [feed.go](internal/updater/feed.go) and the tag in `release/vram-live.json` to the same newer beta version. Use the format `v3.10.0-beta.1`. Keep the ZIP name versioned and the executable name fixed at `VRAM-Live.exe`. Review the app, guides and changelog together.
+1. Set `CurrentTag` in [feed.go](internal/updater/feed.go) and the tag in `release/vram-live.json` to the same newer beta version. Use the format `v3.11.0-beta.1`. Keep the ZIP name versioned and the executable name fixed at `VRAM-Live.exe`. Review the app, guides and changelog together.
 2. Build the Windows executable in the project root. Run `python scripts/package_release.py` with Python 3. The script writes a ZIP and `SHA256SUMS.txt` to `dist` and checks the contents without launching the app. The ZIP contains only the executable, quick start, both licence notices and internal checksums. ZIP compression can vary across toolchains.
 3. Review the ZIP and executable hashes in `dist/SHA256SUMS.txt`. Copy both hashes to `release/SHA256SUMS` and `release/vram-live.json`. Keep the embedded resource hashes in `release/SHA256SUMS`. Use the same package for publication.
 4. Run `python scripts/check_release.py` to check the Windows links, guide and checksums. Pass the proposed tag as an argument to compare the build with the recorded executable hash. Keep `docs/index.html`, its structured download data and the absolute URLs in `docs/llms.txt` in sync with the README. Export the social preview with `inkscape docs/overview.svg --export-width=1200 --export-filename=docs/preview.png`.

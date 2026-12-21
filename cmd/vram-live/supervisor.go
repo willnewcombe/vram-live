@@ -12,6 +12,8 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
+const wakeDelay = 12 * time.Second
+
 type update struct{ code, detail string }
 type job struct {
 	cmd                *exec.Cmd
@@ -133,6 +135,7 @@ func (w *wakeClock) sample(stamp uint64, ok bool) bool {
 }
 
 type controller struct {
+	timings                                          [3]scanTiming
 	learnCard                                        worker.Stats
 	learnOption                                      bool
 	startLearning                                    func(time.Time) (*job, error)
@@ -182,6 +185,9 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	}
 	c.task.heartbeat = now
+	if c.status.code == "scan" && (u.code == "held" || u.code == "partial" || u.code == "learned" || u.code == "clear" || u.code == "faults") {
+		defer c.saveTiming()
+	}
 	if c.heatEvent(u) || c.learningEvent(u) {
 		return
 	}
@@ -329,7 +335,7 @@ func (c *controller) wake(now time.Time) {
 	previouslyFailed := c.status.code == "failed"
 	c.retried = false
 	c.thermalUsed = c.cooling
-	c.queue(now, 12*time.Second, "Woke from sleep. Waiting for the GPU.")
+	c.queue(now, wakeDelay, "Woke from sleep. Waiting for the GPU.")
 	c.notice = ""
 	if previouslyFailed {
 		c.notice = "The previous scan failed. Starting a fresh check after wake when the GPU is quiet."

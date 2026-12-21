@@ -68,7 +68,7 @@ func startupLocation() (string, error) {
 // changes to Windows StartupApproved, policies, services or scheduled tasks.
 func prefOpen(field string, write, create bool) (syscall.Handle, error) {
 	key := prefRunKey
-	if field == choiceField || field == updatesField {
+	if preferenceField(field) {
 		key = prefSettingsKey
 	} else if !knownSlot(field) {
 		return 0, errSignConflict
@@ -121,7 +121,7 @@ func (windowsLoginStore) read(field string) (string, error) {
 }
 
 func (windowsLoginStore) replace(field, expected, next string) error {
-	if field != choiceField && field != updatesField && next != "" && !recognised(field, next) {
+	if !preferenceField(field) && next != "" && !recognised(field, next) {
 		return errSignConflict
 	}
 	h, e := prefOpen(field, true, expected == "" && next != "")
@@ -161,4 +161,17 @@ func ReadUpdates() (string, error) {
 
 func SaveUpdates(expected, next string) error {
 	return (windowsLoginStore{}).replace(updatesField, expected, next)
+}
+
+// ReadWake and SaveWake use a separate preference. Neither touches the
+// sign-in command, update receipt or power settings.
+func ReadWake() (string, error) {
+	return (windowsLoginStore{}).read(wakeField)
+}
+
+func SaveWake(expected, next string) error {
+	if next != "on" && next != "off" {
+		return errSettings
+	}
+	return (windowsLoginStore{}).replace(wakeField, expected, next)
 }

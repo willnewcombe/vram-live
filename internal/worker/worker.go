@@ -79,8 +79,13 @@ func (s *test) waitForIdle() {
 			good = 0
 		}
 		if good == 4 {
+			// Send the reset with the first scan update, so the dashboard
+			// never briefly shows a busy GPU after a successful check.
+			s.telemetry.IdleChecks = 0
 			return
 		}
+		s.telemetry.IdleChecks = good
+		s.sendStats()
 		signalUI("wait", detail)
 		select {
 		case <-s.stop:
@@ -89,6 +94,7 @@ func (s *test) waitForIdle() {
 		}
 	}
 }
+
 func (s *test) mode() (string, string) {
 	if s.unverified {
 		if s.recheckResult != "" {

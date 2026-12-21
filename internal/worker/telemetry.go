@@ -19,9 +19,16 @@ type Stats struct {
 	TotalMiB, TestedMiB, Faulty                                 int
 	Session, Stage, Tiles, LastProbe                            string
 	Round, Sweep, CoreC, MemoryC, FreeMiB, HeldMiB              int
-	ElapsedSeconds                                              int
+	ElapsedSeconds, ExtendedSeconds                             int
+	IdleChecks, PartPermille                                    int
 	First, Primary, Total, Secondary, Unexpected, Pairs, Probes int
 	Pending, Shifted                                            bool
+
+	// Durations of completed sweeps in the original scan, indexed by
+	// round - 1. Fixed arrays keep snapshots comparable and bounded.
+	HostMS     [2][4]int
+	DeviceMS   [2]int
+	DeviceDone [2]int
 }
 
 func (s *test) snapshot(now time.Time) Stats {
@@ -33,11 +40,36 @@ func (s *test) snapshot(now time.Time) Stats {
 	}
 	// Count the current scan only, never time spent waiting for an idle GPU,
 	// cooling after a trip, monitoring an active hold or running optional checks.
-	if !s.start.IsZero() && !s.live && now.After(s.start) {
-		a.ElapsedSeconds = int(now.Sub(s.start) / time.Second)
+	end := now
+	if s.live {
+		end = s.holdStart
+	}
+	if !s.start.IsZero() && end.After(s.start) {
+		a.ElapsedSeconds = int(end.Sub(s.start) / time.Second)
+	}
+	if !s.extraStart.IsZero() && now.After(s.extraStart) {
+		a.ExtendedSeconds = int(now.Sub(s.extraStart) / time.Second)
 	}
 	a.Stage, a.HeldMiB, a.Pairs, a.Probes = s.stage, len(s.held)*16, s.verifications, s.liveProbes
 	return a
+}
+
+// Carry forward the first two rounds' timing samples during later checks.
+// A failed or interrupted sweep never contributes a partial duration.
+func (s *test) finishSweep(round, pass int, elapsed time.Duration) {
+	a := &s.telemetry
+	a.PartPermille = 0
+	if !s.extraStart.IsZero() || round < 1 || round > len(a.HostMS) {
+		return
+	}
+	r := round - 1
+	ms := max(1, int(elapsed.Round(time.Millisecond)/time.Millisecond))
+	if pass < len(a.HostMS[r]) {
+		a.HostMS[r][pass] = ms
+	} else {
+		a.DeviceMS[r] += ms
+		a.DeviceDone[r]++
+	}
 }
 
 func (s *test) sendStats() {
@@ -66,9 +98,46 @@ func ValidSessionName(name string) bool {
 	return true
 }
 
+// The JSON decoder silently truncates long arrays and pads short ones.
+// Check the wire dimensions before copying optional progress samples.
+func (a *Stats) decode(detail string) bool {
+	wire := struct {
+		*Stats
+		HostMS               [][]int
+		DeviceMS, DeviceDone []int
+	}{Stats: a}
+	if len(detail) > 2048 || json.Unmarshal([]byte(detail), &wire) != nil ||
+		a.PartPermille < 0 || a.PartPermille > 1000 || a.IdleChecks < 0 || a.IdleChecks > 3 ||
+		a.ExtendedSeconds < 0 || a.ExtendedSeconds > 70*60 {
+		return false
+	}
+	if wire.HostMS == nil && wire.DeviceMS == nil && wire.DeviceDone == nil {
+		return true
+	}
+	if len(wire.HostMS) != len(a.HostMS) || len(wire.DeviceMS) != len(a.DeviceMS) || len(wire.DeviceDone) != len(a.DeviceDone) {
+		return false
+	}
+	const maxMS = 30 * 60 * 1000
+	for r, host := range wire.HostMS {
+		ms, done := wire.DeviceMS[r], wire.DeviceDone[r]
+		if len(host) != len(a.HostMS[r]) || done < 0 || done > nativePasses ||
+			ms < 0 || ms > maxMS || (ms == 0) != (done == 0) {
+			return false
+		}
+		for i, duration := range host {
+			if duration < 0 || duration > maxMS {
+				return false
+			}
+			a.HostMS[r][i] = duration
+		}
+		a.DeviceMS[r], a.DeviceDone[r] = ms, done
+	}
+	return true
+}
+
 func ReadStats(detail string) (Stats, bool) {
 	var a Stats
-	if len(detail) > 2048 || json.Unmarshal([]byte(detail), &a) != nil ||
+	if !a.decode(detail) ||
 		a.Session != "" && !ValidSessionName(a.Session) ||
 		a.HeatPauses < 0 || a.HeatRechecks < 0 || a.HeatRechecks > a.HeatPauses ||
 		a.HeatPaused != (a.Stage == "Heat pause" || a.Stage == "Heat recheck") ||

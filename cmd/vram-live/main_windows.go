@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.10 beta"
+const appTitle = "VRAM Live 3.11 beta"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -28,15 +28,16 @@ func reportPath(name string) string {
 	}
 	return ""
 }
-func (c *controller) menu(signIn *startup.Controller, changes updateView) trayView {
+func (c *controller) menu(signIn *startup.Controller, changes updateView, wake wakePreference) trayView {
 	notice := c.notice
 	c.notice = ""
 	d := c.display(signIn.Enabled(), reportPath(c.reportSession) != "")
 	d.Updates = changes
-	st := d.stateStyle()
+	d.ShowOnWake, d.WakeUnavailable = wake.enabled(), wake.unavailable
 	return trayView{
-		Colour:  st.colour,
-		Tip:     appTitle + " | " + st.caption + " | " + d.Status.detail,
+		Wake:    c.lastWake,
+		Colour:  d.stateStyle().colour,
+		Tip:     appTitle + " | " + d.caption() + " | " + d.tipDetail(),
 		Notice:  notice,
 		Display: d,
 		Items:   c.menuItems(d, signIn.Registered()),
@@ -79,9 +80,11 @@ func application() {
 	}
 	started := false
 	var changes appUpdates
+	var wake wakePreference
 	var rollback func() error
 	path, _ := os.Executable()
 	prepare := func() bool {
+		wake = loadWake(startup.ReadWake())
 		api := updateBackend{gameBusy: desktop.GameBusy, read: startup.ReadUpdates, save: startup.SaveUpdates, check: updater.Check, download: updater.Download, install: updater.Install}
 		rollback = changes.open(api, path, updater.CanInstall(), time.Now())
 		return rollback == nil && !changes.unsafePath
@@ -93,10 +96,14 @@ func application() {
 			changes.cancelRestart()
 		}
 		if kind == "shutdown-pending" {
-			return c.menu(&signIn, changes.view)
+			return c.menu(&signIn, changes.view, wake)
 		}
 		if kind == "command" {
 			switch id {
+			case toggleWakeID:
+				if !wake.toggle(startup.SaveWake) {
+					c.notice = "Could not save the wake setting. The dashboard will stay closed after wake for this session."
+				}
 			case toggleUpdatesID, checkUpdatesID, installUpdatesID:
 				changes.command(id, time.Now())
 			case restartUpdatesID:
@@ -194,7 +201,7 @@ func application() {
 			}
 		}
 		c.startupHint = signIn.Hint()
-		return c.menu(&signIn, changes.display(&c))
+		return c.menu(&signIn, changes.display(&c), wake)
 	}, login, prepare)
 	// Worker cleanup and the single-instance mutex must both precede
 	// launching the newly installed image. Use the same verified handoff

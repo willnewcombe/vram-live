@@ -17,6 +17,7 @@ import (
 )
 
 type trayView struct {
+	Wake                time.Time
 	Display             displayState
 	Colour, Tip, Notice string
 	Items               []trayItem
@@ -138,6 +139,7 @@ type trayShell struct {
 	userExit, ending                       bool
 	dash                                   dashboard
 	power                                  wakeClock
+	wakePanel                              wakeDashboard
 	hwnd                                   uintptr
 	callback                               func(string, int) trayView
 	view                                   trayView
@@ -235,9 +237,16 @@ func (t *trayShell) event(kind string, id int) {
 		v.Notice = t.view.Notice
 	}
 	t.view = v
+	t.wakePanel.observe(v.Wake, v.Display)
+	if t.ending || kind == "command" {
+		t.wakePanel.cancel()
+	}
 	t.refresh()
 	if t.dash.visible && t.dash.state != v.Display {
 		t.dash.update(v.Display)
+	}
+	if kind == "tick" && !t.popup && !t.closing && t.wakePanel.poll(wakeDesktopClear) {
+		t.dash.showOnWake()
 	}
 }
 
@@ -245,6 +254,7 @@ func (t *trayShell) menu() {
 	if t.popup || t.closing {
 		return
 	}
+	t.wakePanel.cancel()
 	t.popup = true
 	defer func() { t.popup = false }()
 	m, _, _ := trayUser.NewProc("CreatePopupMenu").Call()
@@ -400,7 +410,7 @@ func runTray(handle func(string, int) trayView, login bool, prepare func() bool)
 		if !older || desktop.GameBusy() {
 			return nil
 		}
-		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.10 again. Leave your sign-in choice unchanged.")
+		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.11 again. Leave your sign-in choice unchanged.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
 		return nil
 	}

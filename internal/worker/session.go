@@ -46,7 +46,10 @@ func (s *test) sample() {
 	// The CUDA estimate is contextual. It cannot confirm physical ownership.
 	free, _ := s.mem()
 	s.telemetry.FreeMiB = int(free / mib)
-	if now.Sub(s.lastStats) >= 2*time.Second || (!wasWarm && NearLimit(core, s.telemetry.MemoryC)) {
+	// Scans use each one-second sample for progress. While waiting for
+	// idle, send once after the readiness check so the count is current.
+	scanning := !s.live || !s.extraStart.IsZero()
+	if !s.start.IsZero() && (scanning || now.Sub(s.lastStats) >= 2*time.Second || (!wasWarm && NearLimit(core, s.telemetry.MemoryC))) {
 		s.sendStats()
 		s.lastStats = now
 	}

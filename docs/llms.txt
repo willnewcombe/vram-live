@@ -1,4 +1,4 @@
-# VRAM Live 3.10 beta
+# VRAM Live 3.11 beta
 
 > VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. The optional Learn & hold mode finds repeatable VRAM errors on your own desktop NVIDIA GeForce RTX 30 or 40 series card. It reserves suspect allocations and a margin while you play. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
 
@@ -12,13 +12,17 @@ One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, c
 - **Heat pause** during either active hold. At 80 °C core, testing pauses, the allocations stay reserved and temperature checks continue. Stop GPU work. Keep the app open and wait for teal. After 30 continuous seconds at or below 75 °C core and below 92 °C memory if available, Heat recheck tests the held buffers. Both stages are amber and unverified. Earlier fault warnings can keep a hold amber. The app releases the hold at 85 °C core or 96 °C memory. Scans, initial verification and the extended check still stop at 80 °C core.
 - **Sleep** ends the hold. A detected wake starts over when idle for an active learned hold or the default 3090 Ti hold unless paused manually. An interrupted or failed learning session needs a manual restart. Learn & hold never changes sign-in settings, offers no extended 60-minute check and uses no saved addresses. Controls → Return to default releases and pauses. Resume scan starts the usual test. Launching the app always selects the default mode.
 
+**Overall progress** covers the entire scan, including verification and final hold checks when applicable. The estimate uses current progress and can reuse successful timings for the same card and mode during this app session. During either hold scan use Notify when ready on Overview or in the tray for one silent notification if the hold reaches teal.
+
+**Controls → Show dashboard after wake** defaults to On. For an automatic rescan, Overview can open once without taking focus. It waits while the desktop is locked or a game or fullscreen app is detected. Turning this off leaves automatic rescans unchanged. Waking up gives the GPU 12 seconds to settle before idle checks.
+
 Only consider trying a game cautiously at teal with the app running. Stop on visual corruption, driver resets, amber or red warnings. Avoid critical work on faulty hardware. Mismatch counts can include repeated errors in the same region. No scan identifies a particular faulty chip or proves the cause of a crash.
 
 ## Windows download and setup
 
-On 3.8 or 3.9, use the existing app to download the update. When ready, close games, exit from the tray and reopen the same `VRAM-Live.exe` once. The Update and restart button is available for subsequent updates.
+On 3.10, choose Updates → Check now → Download for next launch. Once ready, close games and choose Update and restart. In 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once.
 
-For manual installation, use the Windows ZIP under Assets for v3.10.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live310-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
+For manual installation, use the Windows ZIP under Assets for v3.11.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live311-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
 
 On the 3090 Ti, automatic startup defaults to On after the first GPU and sensor checks. Leave its switch alone when upgrading on that GPU. The app can update one recognised startup entry and remembers Off from 3.4 onwards. Windows can also disable startup separately. Turn it off before changing GPUs. Scan only requires manual launch.
 
@@ -33,8 +37,8 @@ Updates rely on this project's GitHub account and HTTPS. The updater compares re
 ## Start here
 
 - [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
-- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
-- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/release/SHA256SUMS)
+- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/release/SHA256SUMS)
 - [Setup](https://github.com/willnewcombe/vram-live/blob/main/README.md#first-run)
 - [Status guide](https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
 - [Quick start](https://github.com/willnewcombe/vram-live/blob/main/release/START-HERE.txt)
@@ -44,6 +48,8 @@ Updates rely on this project's GitHub account and HTTPS. The updater compares re
 
 ## Documentation
 
+- [Scan progress and time remaining](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-long-until-i-can-play)
+- [Dashboard and rescans after sleep](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 - [Try Learn & hold](https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md#learn-and-hold)
 - [Automatic fault-pattern learning](https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#automatic-fault-pattern-learning) covers evidence, margins, verification and monitoring.
 - [Why learning stopped](https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#why-did-learning-stop)

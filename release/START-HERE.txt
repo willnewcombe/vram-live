@@ -1,9 +1,8 @@
-VRAM Live 3.10 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.11 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
-On 3.8 or 3.9? Choose Updates > Check now > Download for next launch.
-When ready, close your game, exit VRAM Live from the tray and reopen
-the same VRAM-Live.exe once. Your next update will have an Update and
-restart button. See step 5.
+On 3.8 or later? Choose Updates > Check now > Download for next launch.
+When ready, close games. In 3.10, choose Update and restart. In 3.8
+or 3.9, exit from the tray and reopen the same VRAM-Live.exe once.
 
 1. Check your GPU
 
@@ -27,7 +26,7 @@ restart button. See step 5.
    Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
    3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live310-windows-amd64.zip and choose Extract All.
+   Right-click VRAM-Live311-windows-amd64.zip and choose Extract All.
    Choose a permanent local folder you can write to. Open VRAM-Live.exe
    there. Keep that filename for sign-in and updates. This beta is
    unsigned. Windows may warn you. No installer is required.
@@ -35,6 +34,11 @@ restart button. See step 5.
    The test begins automatically when the GPU is idle. Keep games and
    other tests closed. Press F1 for the Status guide. X hides the app.
    Click its tray icon near the Windows clock to see Overview again.
+
+   Overview shows the reason for waiting and the overall progress.
+   The time left is an estimate. During either hold scan, choose
+   Notify when ready for a silent alert if this scan reaches teal.
+   Windows can hide alerts. Check the result before playing.
 
 3. Read your result
 
@@ -53,7 +57,8 @@ restart button. See step 5.
    RTX 3090 Ti 24 GB ONLY
    The first round looks for a specific pattern from one card. If the
    pattern fits, the second round tests new memory while 2 GiB stays
-   allocated. Each round has 68 sweeps. The 60-minute check is optional.
+   allocated. One progress bar covers both rounds of 68 sweeps.
+   The separate 60-minute check is optional.
 
    Blue   Waiting or scanning. Keep games closed.
    Teal   Hold active. You can try gaming cautiously. A partial match
@@ -67,9 +72,8 @@ restart button. See step 5.
    a physical address or guarantee a stable game. Leave the tray app
    running to keep the hold. Rescan when idle releases it immediately.
 
-   Sleep ends a hold. A detected wake starts a new scan when idle unless
-   paused manually. The tray offers Notify when ready for a silent alert
-   if the scan reaches teal. Windows can hide notifications.
+   Sleep ends a hold. A detected wake starts a new scan when idle
+   unless paused manually.
 
    Start at Windows sign-in defaults to On after initial GPU and sensor
    checks. Controls remembers Off from 3.4 onwards. Earlier versions
@@ -97,6 +101,11 @@ restart button. See step 5.
    pause, interrupted scan or failure needs a manual restart. Choosing
    Return to default releases memory and pauses. Choose Resume scan
    to start the normal test. Learning does not change sign-in settings.
+
+   After wake, the GPU has 12 seconds to settle. For either hold,
+   an automatic rescan can show Overview once without taking focus.
+   Controls > Show dashboard after wake starts On. Turn it off to
+   keep rescans in the tray.
 
    This beta has been tested with simulated GPUs. Native Windows and
    real GPU behaviour still need independent testing.
@@ -148,7 +157,7 @@ restart button. See step 5.
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/release/SHA256SUMS

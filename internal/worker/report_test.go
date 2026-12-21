@@ -93,7 +93,7 @@ func TestReportLongSessionThermalStop(t *testing.T) {
 	s.timeline.reading(start, 61, 0)
 	s.timeline.probe(start, 61, 0)
 	renderSession(t, s, diagnostic+". Check the tray for current status.",
-		"3.10 beta", "Active · partial match", "Second pattern unconfirmed", "Game stability remains uncertain.", "Memory Unavailable")
+		"3.11 beta", "Active · partial match", "Second pattern unconfirmed", "Game stability remains uncertain.", "Memory Unavailable")
 
 	// First and peak extra faults are beyond the 48-probe chart. Tied
 	// counts keep the original peak time. A later clean probe cannot erase it.
@@ -360,7 +360,7 @@ func TestReportScanOnlyComplete(t *testing.T) {
 		"2030-01-01T10:00:01Z,59,Round 1 GPU 2,1024,67\n" +
 		"2030-01-01T10:00:02Z,<script>,Round 1 GPU 3,1024,68\n"
 	must(os.WriteFile(filepath.Join(s.dir, "samples.csv"), []byte(log), 0644))
-	renderDiagnostic(t, s, "Hold released. Session ended.", "3.10 beta", "RTX 4070 Ti SUPER", "Scan only · Complete",
+	renderDiagnostic(t, s, "Hold released. Session ended.", "3.11 beta", "RTX 4070 Ti SUPER", "Scan only · Complete",
 		"No errors observed", "Intermittent errors can still occur", "6144 MiB", "37.5% of the GPU’s reported 16384 MiB", "384 finished all 68 sweeps", "68 / 68",
 		"Temperature history", "Recent readings", "59 °C", "67 °C", "80 °C", "96 °C", "10:00:01", "Unavailable",
 		`viewBox="0 0 128 3"`, "cannot test every physical location")

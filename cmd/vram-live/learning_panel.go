@@ -51,8 +51,8 @@ func (p *panel) learningControls(d displayState) {
 	}
 	p.text(22, 185, 484, 28, 13, 400, muted, left, "Each region is 1 MiB. Buffer numbers apply only to this scan.")
 	p.box(20, 229, 484, 201, 12, card)
-	p.text(38, 239, 442, 23, 15, 600, ink, left, "After sleep")
-	p.text(38, 267, 444, 46, 14, 400, muted, wrap, "Only an active hold restarts learning after wake. If a scan stops or you pause it, start again manually.")
+	p.wakeSwitch(d, 239, "Only an active hold restarts learning after sleep.")
+	p.text(38, 286, 448, 24, 13, 400, muted, left, "If a scan stops or you pause it, start again manually.")
 	p.box(38, 319, 448, 1, 0, stroke)
 	p.text(38, 333, 444, 23, 15, 600, ink, left, "Back to the default scan")
 	p.text(38, 360, 444, 60, 14, 400, muted, wrap, "Return to default releases memory and pauses. Choose Resume scan when ready. Your Windows sign-in setting stays unchanged.")

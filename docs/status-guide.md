@@ -1,14 +1,28 @@
-# VRAM Live 3.10 status guide
+# VRAM Live 3.11 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
-Click the tray icon beside the Windows clock to see **Overview**. Press **F1** for the in-app guide. Press **Esc** there to return. Start with the heading. The ring tracks progress during a scan and the amount reserved during a hold. The report is a snapshot.
+Click the tray icon beside the Windows clock to see **Overview**. Press **F1** for the in-app guide. Press **Esc** there to return. Use the current heading for your next step. The report is a snapshot.
 
 - **[Scan only](#scan-only)** runs by default on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. One test ends with a report.
 - **[Learn & hold](#learn-and-hold)** is optional on all supported models after eligible results. Look for a repeatable pattern on your card.
 - **[Experimental hold](#experimental-hold)** runs by default on the 24 GB RTX 3090 Ti. It checks a specific pattern seen on one card.
 - **[Heat pause](troubleshooting.md#what-is-a-heat-pause)** keeps the memory reserved while it cools. It can occur during either active hold.
 - **[Updates](#updates)** shows whether a newer version of VRAM Live is available. Check **Overview** for the status of your VRAM.
+
+## How long will the scan take?
+
+**Overall progress** covers the whole scan. Hover over the tray icon to check progress while the window is hidden. **Estimating time** means the app is gathering timings. A message like **About 2 min left** can change. Keep games closed through **Final checks** and wait for the result. [How the estimate works](troubleshooting.md#how-long-until-i-can-play)
+
+For a hold, **Preparing the scan** checks the test setup. **Find errors** includes **Reserving memory** if a pattern matches. **Test fresh VRAM** checks the new sample, then **Check hold** tests the reserved buffers on their own.
+
+**Notify when ready** on Overview or in the tray requests one silent notification if this hold scan reaches teal. Choose **Cancel notification** to turn it off. Windows may hide notifications. Check the current result before launching a game.
+
+**Waking up** counts down 12 seconds before an automatic rescan checks for an idle GPU. The previous hold has ended. To keep the dashboard hidden during these rescans, turn off **Controls → Show dashboard after wake**. [Wake behaviour](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
+
+<img src="progress.png" width="524" alt="Example scan at 71% overall. Testing fresh memory is step two of three, with about 35 seconds left and a Notify when ready button.">
+
+*Example with simulated readings. The bar accounts for the longer early sweeps in each round.*
 
 ## Scan only
 
@@ -35,14 +49,13 @@ Close games and other GPU tests. Choose **Controls → Learn & hold** or right-c
 | Heading | What to do |
 | --- | --- |
 | **Learning your pattern** · Blue | Keep games closed. The app is looking for areas that keep returning bad data. |
-| **Testing fresh memory** · Blue | Wait. The app is checking the rest of the sample and whether the reserved buffers still show the same errors. |
+| **Testing fresh memory** · Blue | The app tests new allocations alongside the buffers it reserved. Keep games closed. |
+| **Checking the hold** · Blue | The app checks the reserved buffers on their own. Wait for the result. |
 | **Learned hold active** · Teal | You can try a game cautiously. Keep the tray app running. The suspect areas repeated their errors in two checks and the fresh sample was clean. Windows can still move memory. |
 | **Near temperature limit** · Amber | Stop GPU work. Initial testing still stops at 80 °C core or 96 °C memory. |
 | **Heat pause** · Amber | The memory stays reserved at 80 °C core. Keep VRAM Live open and let the card cool. |
 | **Heat recheck** · Amber | The app is checking the reserved buffers again. Wait for teal. [Cooling and stop conditions](troubleshooting.md#what-is-a-heat-pause) |
 | **No valid hold** · Red | Stop GPU work. Read the reason on **Overview** and check **View report** if available. [Why did learning stop?](troubleshooting.md#why-did-learning-stop) |
-
-Right-click the tray icon while learning and choose **Notify when ready** for a single silent alert at teal. Windows can suppress notifications.
 
 **Stop on any glitch, driver reset, amber or red warning.** Learning has no partial match. The app releases a learned hold if the pattern no longer matches, fresh memory fails or monitoring reaches 85 °C core or 96 °C memory.
 
@@ -62,11 +75,10 @@ The following headings cover the original **RTX 3090 Ti 24 GB** mode.
 | --- | --- | --- |
 | **Scan pending** | The app is preparing a scan or waiting for current readings. | Keep games and GPU tests closed. |
 | **Waiting for an idle GPU** | It needs enough free memory, low GPU use and no detected fullscreen app. | Close games, OCCT and fullscreen video. [Still waiting?](troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
-| **Scanning memory** or **Looking for errors** | Round one looks for a repeatable pattern. | Wait for the second round or a stop reason. |
-| **Testing fresh memory** | Round two tests newly allocated buffers and checks the ones being held. | Wait for the final result. The sweep counter restarts at 1 for this round. |
-| **Checking this hold** | The optional extended check is running. | Leave the GPU free. This hour-long test is optional. Pausing it releases the hold. |
-
-Want to leave the dashboard closed? Right-click the tray icon and select **Notify when ready** during a normal scan. It requests one silent notification if that scan reaches teal. Windows may hide notifications. Reopen **Overview** to check.
+| **Finding faulty memory** | The first round looks for a repeatable pattern. | Wait for **Reserving memory** or a stop reason. |
+| **Testing fresh memory** | The second round tests fresh allocations alongside the reserved buffers. | Follow **Overall progress**. |
+| **Checking the hold** | The app checks the reserved buffers on their own. | Wait for the result. This is part of the normal scan. |
+| **Checking this hold** | The optional 60-minute check is running. **Finishing round** means the hour has passed and the last check is still running. | Leave the GPU free. Pausing releases the hold. |
 
 ### Teal · Try cautiously
 
@@ -119,7 +131,7 @@ Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cann
 
 ## Updates
 
-Open **Updates** in the dashboard or from the tray menu. [Upgrading from 3.8 or 3.9?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
+Open **Updates** in the dashboard or from the tray menu. [Upgrading an older version?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
 
 | Heading | What to do |
 | --- | --- |

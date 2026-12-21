@@ -4,13 +4,13 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.10.0-beta.1",
+    "tag": "v3.11.0-beta.1",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.10.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip",
-    "zip_sha256": "50d9f82c62b208784f009713440d08798cfc545044d695d275c455cff33e399d",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip",
+    "zip_sha256": "64d5e45111b3fcedc0ed2be48fb267e7d2508a0ebf01a8bd89fe335fcd5ef105",
     "executable": "VRAM-Live.exe",
-    "exe_sha256": "b6e855611cbab1ce0d3b961231e528d0c8fa94af879ed363f90c7e21978a52a7",
+    "exe_sha256": "54ed6c3fda2710b3479cb183cb16e29681b5d4c540173a05ec4a827d85a131f1",
     "code_signed": false,
     "published": true
   },
@@ -31,10 +31,25 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
+    "scan_progress": {
+      "scope": "One progress bar per scan, including verification and final checks for hold modes",
+      "time_remaining": "Approximate, based on this scan and previous timings for the same GPU model, memory size and mode during this app session",
+      "tray_tooltip": true,
+      "notify_when_ready": "Optional silent alert at teal for this hold scan only, available on Overview and in the tray",
+      "wait_for_result": true
+    },
+    "show_dashboard_after_wake": {
+      "default": true,
+      "setting": "Controls > Show dashboard after wake",
+      "scope": "Current user, automatic wake rescans only",
+      "opens_once_without_activation": true,
+      "waits_for_clear_desktop": true,
+      "changes_rescan_policy": false
+    },
     "warning_celsius": {
       "core": 78,
       "memory_if_available": 92
