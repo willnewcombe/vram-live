@@ -1,4 +1,4 @@
-VRAM Live 3.7 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
 1. Check your GPU
 
@@ -19,12 +19,13 @@ VRAM Live 3.7 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    other GPU apps. Keep cooling clear and stay nearby. The scan can use
    most available VRAM. Stop if you see glitches or a driver reset.
 
-   Upgrading on the 3090 Ti? Exit the old tray app. Leave its sign-in
-   setting alone. This version can update one recognised startup entry.
+   Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
+   3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live37-windows-amd64.zip and choose Extract All.
-   Choose a permanent local folder. Open VRAM-Live37.exe there. This
-   beta is unsigned. Windows may warn you. No installer is required.
+   Right-click VRAM-Live38-windows-amd64.zip and choose Extract All.
+   Choose a permanent local folder you can write to. Open VRAM-Live.exe
+   there. Keep that filename for sign-in and updates. This beta is
+   unsigned. Windows may warn you. No installer is required.
 
    The test begins automatically when the GPU is idle. Keep games and
    other tests closed. Press F1 for the Status guide. X hides the app.
@@ -95,7 +96,24 @@ VRAM Live 3.7 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    This beta has been tested with simulated GPUs. Native Windows and
    real GPU behaviour still need independent testing.
 
-5. Reports, heat and removal
+5. Updates (optional)
+
+   Open Updates from the dashboard or tray. Automatic updates start
+   Off. Switch them on to check GitHub at launch and every 24 hours
+   while the app is open. For a one-time update choose Check now,
+   then Download for next launch.
+
+   Ready for next launch? Finish your game first. Exit VRAM Live
+   from the tray to install. X only hides the dashboard. Open the
+   same VRAM-Live.exe next time. To cancel before exiting, turn off
+   Automatic updates or choose Cancel update for a manual download.
+
+   The updater checks the ZIP and executable against this project's
+   GitHub checksums. Betas are unsigned. Reports stay on your PC.
+   Updates replace only the app. This guide and the checksums in its
+   folder still describe the original ZIP.
+
+6. Reports, heat and removal
 
    Choose View report or open %LOCALAPPDATA%\VRAM-Live\Results.
    Keep reports, ZIPs and personal paths private. Avoid critical work
@@ -105,12 +123,13 @@ VRAM Live 3.7 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    no memory temperature reading. Only a heat stop during normal 3090 Ti
    monitoring can trigger one fresh scan after a cool, idle minute.
 
-   To remove the app, turn off Start at Windows sign-in where available.
+   To remove the app, cancel pending updates and switch off automatic
+   updates. Turn off Start at Windows sign-in where available.
    Exit from the tray and delete the extracted folder. Local reports
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS
