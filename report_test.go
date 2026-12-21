@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,4 +82,195 @@ func TestReportBoundedProbeHistory(t *testing.T) {
 	renderSession(t, s, "Test", "48 probes", "Hold &lt;script&gt;", "75 °C", "Both patterns repeated")
 	must(os.WriteFile(path, []byte("bad,line\n"+strings.Replace(line, ",3,3,", ",2,3,", 1)), 0644))
 	renderSession(t, s, "Test", "Main pattern changed", "Stop GPU work")
+}
+
+func TestReportLongSessionThermalStop(t *testing.T) {
+	start := time.Date(2030, 6, 1, 23, 45, 0, 0, time.UTC)
+	s := &test{dir: t.TempDir(), start: start, live: true, decision: decision{mode: diagnostic}, telemetry: liveStats{CoreC: 61}}
+	for i := 0; i < heldBlocks; i++ {
+		s.held = append(s.held, &block{round: 1, index: i, checks: passes, kept: true})
+	}
+	s.timeline.reading(start, 61, 0)
+	s.timeline.probe(start, 61, 0)
+	renderSession(t, s, diagnostic+". Check the tray for current status.",
+		"3.5 beta", "Active · partial match", "Second pattern unconfirmed", "Game stability remains uncertain.", "Memory Unavailable")
+
+	// First and peak extra faults are beyond the 48-probe chart. Tied
+	// counts keep the original peak time. A later clean probe cannot erase it.
+	for i := 1; i <= 70; i++ {
+		at := start.Add(time.Duration(i) * time.Minute)
+		core, extra := 63, 0
+		switch i {
+		case 1:
+			core, extra = 70, 2
+		case 2:
+			core, extra = 76, 9
+		case 3:
+			core, extra = 78, 9
+		case 69:
+			core, extra = 71, 5
+		}
+		s.timeline.reading(at, core, 0)
+		s.timeline.probe(at, core, extra)
+	}
+	for i := 0; i < 20; i++ {
+		s.timeline.fresh("deferred-busy", 0)
+	}
+	s.timeline.fresh("recheck-deferred-busy", 0)
+	s.unverified, s.decision, s.telemetry.Pending = true, insideWarning(), true
+	renderSession(t, s, unverified+". Check the tray for current status.",
+		"Degraded · stop GPU work", "An automatic recheck is pending", "71 held probes",
+		"First extra", "01 Jun 23:46:00", "2 regions", "Peak count", "01 Jun 23:47:00", "9 regions",
+		"Last extra", "02 Jun 00:54:00", "5 regions", "70 to 78 °C · 4 probes", "61 to 63 °C · 67 probes",
+		"cannot establish a thermal cause", "0 of 21 tested fresh memory. 21 skipped while busy.",
+		"No fresh memory was tested by these additional checks.")
+	s.live, s.caution, s.telemetry.CoreC = false, true, 81
+	s.timeline.reading(start.Add(71*time.Minute), 81, 0)
+	page := renderSession(t, s, thermalTrip{core: 81}.Error()+" No active hold.",
+		"Temperature limit reached", "GPU core reached 81 C (80 C limit)", "Stopped · no valid hold",
+		"Stopped at 02 Jun 2030, 00:56:00 Z", "Released memory</dt><dd>2 GiB", "Historical snapshot.",
+		"Check the tray for cooldown or a new scan", "Core 81 °C", "76 °C core", "Stop GPU work")
+	for _, stale := range []string{"Selected memory", "automatic recheck is pending", "stays reserved", "Active · partial match"} {
+		if strings.Contains(page, stale) {
+			t.Errorf("stale status %q", stale)
+		}
+	}
+}
+
+func reportDiscovery(indices ...int) []*block {
+	ds := make([]*block, minBlocks)
+	for i := range ds {
+		ds[i] = &block{round: 1, index: i, checks: passes}
+	}
+	for _, i := range indices {
+		d := ds[i]
+		d.hits, d.errors, d.mask, d.bins = 18, 40, 1, 1
+	}
+	return ds
+}
+
+func TestReportFailedSelectionAndOtherStops(t *testing.T) {
+	ds := reportDiscovery(200, 203, 206, 328)
+	_, err := derivePlan(ds)
+	if err == nil {
+		t.Fatal("129-buffer span should exceed the hold limit")
+	}
+	s := &test{dir: t.TempDir(), history: [][]*block{ds}, selectionFailed: true}
+	renderSession(t, s, err.Error()+" No active hold.", "Could not select a hold", "Stopped · no valid hold",
+		"Verification could not start", "Discovery summary", "68 sweeps · 18.00 GiB",
+		"First 200", "Last 328", "129 buffers (2064 MiB)", "fixed limit of 128 buffers (2048 MiB)",
+		"200, 203, 206, 328", "No complete set of buffers was selected", "No completed fresh scan")
+	s.selectionFailed = false
+	for status, headline := range map[string]string{
+		"User requested stop":         "Session ended",
+		thermalTrip{core: 81}.Error(): "Temperature limit reached",
+	} {
+		page := renderSession(t, s, status, headline, "Discovery summary", "200, 203, 206, 328")
+		if strings.Contains(page, "Could not select") || strings.Contains(page, "fixed limit") {
+			t.Fatal("wrong reason for stopping", status)
+		}
+	}
+	s.selectionFailed = true
+	s.history[0] = reportDiscovery(200, 203, 206, 320)
+	renderSession(t, s, "Could not fit both margins.", "121 buffers (1936 MiB)", "4 spare buffers at each end", "at most 120 buffers")
+}
+
+func TestReportCompletedDiscoveryOnly(t *testing.T) {
+	ds := reportDiscovery(0)
+	s := &test{dir: t.TempDir(), history: [][]*block{ds}, selectionFailed: true}
+	renderSession(t, s, "No reproducible main cluster", "Could not select a hold", "First 0", "Last 0", "1 buffer (16 MiB)")
+	s.selectionFailed = false
+	s.history[0] = reportDiscovery()
+	renderSession(t, s, "No baseline errors reproduced", "Discovery summary", "No errors appeared in the 1152 tested buffers")
+	s.history[0] = ds
+	ds[0].checks--
+	page := renderSession(t, s, "User requested stop", "Session ended")
+	if strings.Contains(page, "Discovery summary") {
+		t.Fatal("interrupted discovery shown as complete")
+	}
+}
+
+func TestReportActiveAdviceRequiresTeal(t *testing.T) {
+	ds := reportDiscovery(200, 203, 206)
+	p, err := derivePlan(ds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &test{dir: t.TempDir(), live: true, selection: p, history: [][]*block{ds},
+		held: ds[p.first : p.last+1], decision: decision{mode: diagnostic}, verifications: 1}
+	for _, d := range s.held {
+		d.kept = true
+	}
+	const advice = "If the tray still shows an active teal hold, you can try gaming cautiously."
+	page := renderSession(t, s, diagnostic+". Independent testing required.", advice, "What do the tray colours mean?",
+		"Amber · Warning", "Stop games and GPU tests", "Selected range <strong>172 to 299")
+	for _, stale := range []string{"Adjusted range", "Repeated margin errors", "Independent testing required."} {
+		if strings.Contains(page, stale) {
+			t.Errorf("unexpected guidance %q", stale)
+		}
+	}
+	s.decision.mode = active
+	renderSession(t, s, active, advice)
+	s.telemetry.Unexpected = 1
+	page = renderSession(t, s, active, `class="mast warn"`, "Stop GPU work")
+	if strings.Contains(page, advice) {
+		t.Fatal("gaming advice after unexpected errors")
+	}
+	s.live = false
+	page = renderSession(t, s, "Hold released.", "Session ended")
+	if strings.Contains(page, advice) {
+		t.Fatal("gaming advice in historical snapshot")
+	}
+}
+
+func TestReportAdjustedHoldAndMarginEvidence(t *testing.T) {
+	ds := reportDiscovery(200, 203, 206, 254, 310, 311)
+	ds[311].hits, ds[311].bins = 1, 0x6
+	p, err := derivePlan(ds)
+	if err != nil || p.first == p.anchor-before {
+		t.Fatalf("expected adjusted range, got %v, %v", p, err)
+	}
+	s := &test{dir: t.TempDir(), live: true, selection: p, history: [][]*block{ds}, held: ds[p.first : p.last+1]}
+	seen := make([]uint32, heldBlocks)
+	for i, d := range s.held {
+		d.kept = true
+		seen[i] = d.bins
+	}
+	s.rememberHeld(seen)
+	s.heavy = assess(p, s.held, seen)
+	seen[310-p.first] = 0
+	seen[311-p.first] = 0x4
+	s.light = assess(p, s.held, seen)
+	s.decision, s.verifications = classify(s.heavy, s.light), 1
+	renderSession(t, s, "Check the tray", `class="mast warn"`, "Degraded · stop GPU work",
+		"Original range <strong>172 to 299", fmt.Sprintf("Adjusted range <strong>%d to %d", p.first, p.last),
+		"Shifted hold", "6 of 1152 buffers affected", "First 200", "Last 311", "112 buffers (1792 MiB)",
+		"200, 203, 206, 254, 310, 311", "allocation order", "Repeated margin errors",
+		"Loaded <strong>3 / 3", "Held alone <strong>1 / 3", "session stays unverified")
+	seen[311-p.first] = 0
+	s.heavy = assess(p, s.held, seen)
+	s.light = s.heavy
+	s.verifications++
+	renderSession(t, s, "Check the tray", `class="mast warn"`, "Loaded <strong>0 / 3", "Held alone <strong>0 / 3")
+}
+
+func TestReportMemoryLimitAndInvalidSensor(t *testing.T) {
+	start := time.Date(2030, 6, 1, 10, 0, 0, 0, time.UTC)
+	s := &test{dir: t.TempDir(), start: start, live: true, decision: decision{mode: active}, telemetry: liveStats{CoreC: 60, MemoryC: 92}}
+	s.timeline.reading(start, 60, 92)
+	s.timeline.fresh("sampled", 256)
+	s.timeline.fresh("recheck-skipped", 0)
+	page := renderSession(t, s, "Test", "Near temperature limit", "1 of 2 tested fresh memory. 0 skipped while busy.")
+	if strings.Contains(page, "Active · experimental hold") || strings.Contains(page, "No fresh memory was tested") {
+		t.Fatal("stale active or busy status")
+	}
+	s.live, s.caution, s.telemetry.MemoryC = false, true, 96
+	s.timeline.reading(start.Add(time.Minute), 61, 96)
+	renderSession(t, s, thermalTrip{core: 61, memory: 96}.Error()+" No active hold.",
+		"Temperature limit reached", "VRAM reached 96 C (96 C limit)", "Memory 96 °C", "Core 61 °C", "Stopped at 01 Jun 2030, 10:01:00 Z")
+	s.telemetry.MemoryC = 255
+	page = renderSession(t, s, "Temperature reading invalid. No active hold.", "Validation failed", "Unavailable")
+	if strings.Contains(page, "Temperature limit reached") {
+		t.Fatal("invalid sensor mistaken for thermal stop")
+	}
 }

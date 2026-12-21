@@ -1,19 +1,32 @@
 # VRAM Live
 
-> MIT-licensed experimental Windows 11 x64 tray app for testing video memory on a single NVIDIA GeForce RTX 3090 Ti 24 GB. It checks its own CUDA allocations for a specific recurring error pattern, holds 2 GiB of suspect buffers and retests fresh memory.
+> MIT-licensed experimental Windows 11 x64 tray app for testing video memory on one CUDA-visible NVIDIA GeForce RTX 3090 Ti 24 GB. It checks CUDA allocations for a specific recurring error pattern, holds 2 GiB of buffers and retests fresh memory.
 
-Windows and the GPU driver can move physical memory. This project cannot disable faulty VRAM, repair a GPU, diagnose every crash or guarantee safe use. Even another RTX 3090 Ti may show a different pattern. Stop external GPU work on visual corruption, driver resets or red warnings. Avoid critical work on a GPU with known errors.
+Windows and the GPU driver can move physical memory. VRAM Live cannot disable faulty VRAM, repair a GPU, diagnose every crash or guarantee stable gaming. Even another RTX 3090 Ti may show a different pattern. Stop external GPU work on visual corruption or driver resets. Avoid critical work on a GPU with known errors.
+
+## 3.5 beta
+
+The instructions here apply to v3.5.0-beta.1. Earlier versions may use different colours. Either teal state means an active hold. Users can try gaming cautiously. A partial match means the second region is reserved but unconfirmed. Amber means stop GPU work due to heat, changed or extra errors. A shifted hold covers extra discovery faults within the same 2 GiB budget. It remains unverified for the session. Errors in fresh allocations end the hold. Red means no active hold. Heat warnings request silent Windows notifications and leave the foreground window alone. After an eligible heat stop, one fresh scan can start after a cool, idle minute. Sleep ends the hold. A detected wake starts fresh checks when idle unless paused.
+
+## Upgrade or set up Windows startup
+
+Exit the old tray app without changing its sign-in switch. Extract `VRAM-Live35-windows-amd64.zip` to a permanent local folder and open `VRAM-Live35.exe` with other GPU apps closed. On the first manual launch, startup defaults to On after the GPU and sensor checks. A single recognised older startup entry can be updated in place. Windows can separately disable startup. Controls remembers Off from 3.4 onwards. The optional tray action Notify when ready requests one silent notification if the scan reaches teal. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Older reports remain where they were.
 
 ## Start here
 
-- [Project and first run](https://github.com/willnewcombe/vram-live#readme): Requirements, Windows download, tray colours and removal.
-- [Windows releases](https://github.com/willnewcombe/vram-live/releases): Look for the Windows amd64 ZIP under Assets. The app is unsigned. Launch starts a memory scan automatically once the GPU is idle.
-- [Release metadata](https://raw.githubusercontent.com/willnewcombe/vram-live/main/vram-live.json): Version, download, checksums, compatibility and limits.
+- [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
+- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.5.0-beta.1/VRAM-Live35-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Setup](README.md#first-run)
+- [Status guide](docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
+- [Quick start](START-HERE.txt)
+- [Upgrade instructions](docs/troubleshooting.md#how-do-i-upgrade)
+- [Build metadata and compatibility](vram-live.json)
+- [Published Windows builds](https://github.com/willnewcombe/vram-live/releases) include the Windows amd64 ZIP under Assets. The app is unsigned. Launch starts a memory scan automatically once the GPU is idle.
 
 ## Documentation
 
-- [Troubleshooting](https://raw.githubusercontent.com/willnewcombe/vram-live/main/docs/troubleshooting.md): OCCT errors, DirectX glitches, amber and red states, upgrade, sleep and logs.
-- [How it works](https://raw.githubusercontent.com/willnewcombe/vram-live/main/docs/how-it-works.md): Discovery, selection, verification, monitoring and source links.
-- [Change history](https://raw.githubusercontent.com/willnewcombe/vram-live/main/CHANGELOG.md): Behaviour changes between releases.
-- [Contributing](https://raw.githubusercontent.com/willnewcombe/vram-live/main/CONTRIBUTING.md): Privacy, simulation tests and Windows builds.
-- [Issue tracker](https://github.com/willnewcombe/vram-live/issues): Share a short, anonymised description. Keep diagnostics and result archives private.
+- [Troubleshooting](docs/troubleshooting.md) covers OCCT errors, DirectX glitches, warnings, heat recovery, upgrades, sleep and logs.
+- [How it works](docs/how-it-works.md) explains discovery, selection, verification and monitoring.
+- [Change history](CHANGELOG.md) records changes between versions.
+- [Contributing](CONTRIBUTING.md) covers privacy, simulation tests and Windows builds.
+- [Issue tracker](https://github.com/willnewcombe/vram-live/issues) accepts short, anonymised descriptions. Keep diagnostics and result archives private.

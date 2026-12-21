@@ -1,8 +1,6 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,151 +9,139 @@ import (
 )
 
 const (
-	prefRunKey = `Software\Microsoft\Windows\CurrentVersion\Run`
-	prefName   = "VRAMLive32"
+	prefRunKey      = `Software\Microsoft\Windows\CurrentVersion\Run`
+	prefSettingsKey = `Software\VRAMLive`
 )
 
 var (
-	prefAdvapi   = syscall.NewLazyDLL("advapi32.dll")
-	prefCreate   = prefAdvapi.NewProc("RegCreateKeyExW")
-	prefSet      = prefAdvapi.NewProc("RegSetValueExW")
-	prefDelete   = prefAdvapi.NewProc("RegDeleteValueW")
-	prefMessage  = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
-	prefConflict = errors.New("A different sign-in entry already uses VRAMLive32. It was left unchanged. If you moved the program, disable sign-in from the original copy first.")
+	prefAdvapi  = trayDLL("advapi32")
+	prefCreate  = prefAdvapi.NewProc("RegCreateKeyExW")
+	prefSet     = prefAdvapi.NewProc("RegSetValueExW")
+	prefDelete  = prefAdvapi.NewProc("RegDeleteValueW")
+	prefMessage = trayUser.NewProc("MessageBoxW")
 )
 
-func prefCommand() ([]uint16, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return nil, err
+type windowsLoginStore struct{}
+
+func fixedDrive(path string) bool {
+	if !validProgram(path) {
+		return false
 	}
-	if !filepath.IsAbs(exe) || strings.ContainsAny(exe, "\"\r\n") {
-		return nil, errors.New("Cannot register this application path at sign-in.")
+	dir, e := syscall.UTF16PtrFromString(path[:3])
+	if e != nil {
+		return false
 	}
-	return syscall.UTF16FromString(`"` + exe + `" --login`)
+	kind, _, _ := trayKernel.NewProc("GetDriveTypeW").Call(uintptr(unsafe.Pointer(dir)))
+	return kind == 3
 }
 
-// Never create a key during a status check or removal.
-func prefOpen(write, create bool) (syscall.Handle, error) {
+func startupLocation() (string, error) {
+	path, e := os.Executable()
+	if e != nil || !filepath.IsAbs(path) || !validProgram(path) {
+		return "", errTemporary
+	}
+	temp := []string{os.TempDir(), os.Getenv("TEMP"), os.Getenv("TMP")}
+	for _, key := range []string{"SystemRoot", "LOCALAPPDATA"} {
+		if base := os.Getenv(key); base != "" {
+			temp = append(temp, filepath.Join(base, "Temp"))
+		}
+	}
+	if e = signInPath(path, fixedDrive(path), temp...); e != nil {
+		return path, e
+	}
+	// Check junctions and short paths without changing the registered path.
+	resolved, e := filepath.EvalSymlinks(path)
+	if e != nil || !filepath.IsAbs(resolved) {
+		return path, errTemporary
+	}
+	return path, signInPath(resolved, fixedDrive(resolved), temp...)
+}
+
+// No key creation during reads or removal. No machine-wide writes or
+// changes to Windows StartupApproved, policies, services or scheduled tasks.
+func prefOpen(field string, write, create bool) (syscall.Handle, error) {
+	key := prefRunKey
+	if field == choiceField {
+		key = prefSettingsKey
+	} else if !knownSlot(field) {
+		return 0, errSignConflict
+	}
+	path, _ := syscall.UTF16PtrFromString(key)
 	var h syscall.Handle
-	path, _ := syscall.UTF16PtrFromString(prefRunKey)
 	access := uint32(syscall.KEY_QUERY_VALUE)
 	if write {
 		access |= syscall.KEY_SET_VALUE
 	}
-	err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, path, 0, access, &h)
-	if err == syscall.ERROR_FILE_NOT_FOUND && write && create {
-		rc, _, _ := prefCreate.Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(path)),
-			0, 0, 0, uintptr(access), 0, uintptr(unsafe.Pointer(&h)), 0)
+	e := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, path, 0, access, &h)
+	if e == syscall.ERROR_FILE_NOT_FOUND && write && create {
+		rc, _, _ := prefCreate.Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(path)), 0, 0, 0, uintptr(access), 0, uintptr(unsafe.Pointer(&h)), 0)
 		if rc != 0 {
-			return 0, syscall.Errno(rc)
+			return 0, errSettings
 		}
 		return h, nil
 	}
-	return h, err
+	return h, e
 }
 
-// Treat a different path, arguments, registry type or malformed UTF-16 as a
-// conflict. Compare all bytes, including the terminating NUL, before a write.
-func prefOwned(h syscall.Handle, name *uint16, command []uint16) (bool, error) {
+func signString(h syscall.Handle, name *uint16) (string, error) {
+	var words [260]uint16
+	size := uint32(len(words) * 2)
 	var kind uint32
-	got := make([]uint16, len(command))
-	size := uint32(len(got) * 2)
-	err := syscall.RegQueryValueEx(h, name, nil, &kind, (*byte)(unsafe.Pointer(&got[0])), &size)
-	if err == syscall.ERROR_FILE_NOT_FOUND {
-		return false, nil
+	e := syscall.RegQueryValueEx(h, name, nil, &kind, (*byte)(unsafe.Pointer(&words[0])), &size)
+	if e == syscall.ERROR_FILE_NOT_FOUND {
+		return "", nil
 	}
-	if err == syscall.ERROR_MORE_DATA {
-		return false, prefConflict
+	if e != nil && e != syscall.ERROR_MORE_DATA {
+		return "", errSettings
 	}
-	if err != nil {
-		return false, err
+	if e != nil || kind != syscall.REG_SZ || size%2 != 0 || size > uint32(len(words)*2) {
+		return "", errSignConflict
 	}
-	if kind != syscall.REG_SZ || size != uint32(len(command)*2) {
-		return false, prefConflict
-	}
-	for i := range got {
-		if got[i] != command[i] {
-			return false, prefConflict
-		}
-	}
-	return true, nil
+	return decodeSignString(words[:size/2])
 }
 
-// Indicates registration for this executable. Windows can separately disable
-// startup items. Do not alter Windows' StartupApproved or policy keys.
-func startupEnabled() bool {
-	command, err := prefCommand()
-	if err != nil {
-		return false
+func (windowsLoginStore) read(field string) (string, error) {
+	h, e := prefOpen(field, false, false)
+	if e == syscall.ERROR_FILE_NOT_FOUND {
+		return "", nil
 	}
-	h, err := prefOpen(false, false)
-	if err != nil {
-		return false
+	if e != nil {
+		return "", errSettings
 	}
 	defer syscall.RegCloseKey(h)
-	name, _ := syscall.UTF16PtrFromString(prefName)
-	owned, err := prefOwned(h, name, command)
-	return err == nil && owned
+	name, _ := syscall.UTF16PtrFromString(field)
+	return signString(h, name)
 }
 
-// Registration is separate from Windows' own startup switches. Leave V3
-// untouched. Manual startup remains available even with an old Run entry.
-func prefV3Registered(h syscall.Handle) (bool, error) {
-	for _, entry := range []string{"VRAMLive3", "VRAMLive31"} {
-		name, _ := syscall.UTF16PtrFromString(entry)
-		var size uint32
-		err := syscall.RegQueryValueEx(h, name, nil, nil, nil, &size)
-		if err == syscall.ERROR_FILE_NOT_FOUND {
-			continue
-		}
-		if err != nil || size > 2 {
-			return size > 2, err
-		}
+func (windowsLoginStore) replace(field, expected, next string) error {
+	if field != choiceField && next != "" && !recognised(field, next) {
+		return errSignConflict
 	}
-	return false, nil
-}
-
-// Called only in response to an explicit user toggle.
-func setStartupEnabled(enable bool) error {
-	command, err := prefCommand()
-	if err != nil {
-		return err
+	h, e := prefOpen(field, true, expected == "" && next != "")
+	if e != nil {
+		return errSettings
 	}
-	if enable && len(command) > 260 {
-		return errors.New("The command is too long for Windows sign-in. Move the app to a shorter path first.")
+	defer syscall.RegCloseKey(h)
+	name, _ := syscall.UTF16PtrFromString(field)
+	current, e := signString(h, name)
+	if e != nil || current != expected {
+		return errChanged
 	}
-	h, err := prefOpen(true, enable)
-	if !enable && err == syscall.ERROR_FILE_NOT_FOUND {
+	if current == next {
 		return nil
 	}
-	if err != nil {
-		return fmt.Errorf("Cannot open the current user's sign-in key: %w", err)
-	}
-	defer syscall.RegCloseKey(h)
-	name, _ := syscall.UTF16PtrFromString(prefName)
-	owned, err := prefOwned(h, name, command)
-	if err != nil || owned == enable {
-		return err
-	}
-	if enable {
-		legacy, err := prefV3Registered(h)
-		if err != nil {
-			return fmt.Errorf("Cannot check V3 sign-in registration: %w", err)
-		}
-		if legacy {
-			return errors.New("Turn off sign-in in the previous version before enabling it in 3.2. No entries changed.")
-		}
-	}
 	var rc uintptr
-	if enable {
-		rc, _, _ = prefSet.Call(uintptr(h), uintptr(unsafe.Pointer(name)), 0, syscall.REG_SZ,
-			uintptr(unsafe.Pointer(&command[0])), uintptr(2*len(command)))
-	} else {
+	if next == "" {
 		rc, _, _ = prefDelete.Call(uintptr(h), uintptr(unsafe.Pointer(name)))
+	} else {
+		data, e := syscall.UTF16FromString(next)
+		if e != nil || len(data) > 260 {
+			return errSettings
+		}
+		rc, _, _ = prefSet.Call(uintptr(h), uintptr(unsafe.Pointer(name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2))
 	}
 	if rc != 0 {
-		return fmt.Errorf("Cannot update the sign-in entry: %w", syscall.Errno(rc))
+		return errSettings
 	}
 	return nil
 }

@@ -60,7 +60,7 @@ func derivePlan(ds []*block) (plan, error) {
 		if !d.validDiscovery() || d.index != i || d.kept {
 			return plan{}, fmt.Errorf("Invalid discovery evidence at chunk %d", i)
 		}
-		if d.hits >= 16 && d.errors >= 32 {
+		if d.strong() {
 			if anchor < 0 {
 				anchor = i
 			}
@@ -72,17 +72,48 @@ func derivePlan(ds []*block) (plan, error) {
 	if strong < 3 {
 		return plan{}, fmt.Errorf("No reproducible main cluster matching this 3090 Ti")
 	}
+	return fitPlan(ds, anchor, len(ds))
+}
+
+// A shift is a diagnostic fallback only. It must be justified by a repeatable
+// outer failure. Keep every failure, including a weak neighbouring chunk,
+// plus the predicted second window. Never widen the allocation budget.
+const edgeGuard = 4
+
+func (p plan) shifted() bool  { return p.first != p.anchor-before }
+func (d *block) strong() bool { return d.hits >= 16 && d.errors >= 32 }
+
+// ds contains validated, consecutive discovery entries, either the whole
+// discovery or its retained portion when rechecking the choice during probes.
+func fitPlan(ds []*block, anchor, count int) (plan, error) {
 	p := plan{first: anchor - before, last: anchor - before + heldBlocks - 1, anchor: anchor}
-	if p.first < 0 || p.last >= len(ds) || heldBlocks > holdLimit {
+	if p.first < 0 || p.last >= count || heldBlocks > holdLimit {
 		return plan{}, fmt.Errorf("Cannot cover both ranges with the required margin")
 	}
-	for _, d := range ds {
+	lo, hi := anchor, anchor+56
+	for k, d := range ds {
 		if d.hits == 0 {
 			continue
 		}
-		if d.index < p.first || d.index > p.last {
-			return plan{}, fmt.Errorf("Unexpected fault outside the planned hold at chunk %d. No hold", d.index)
+		lo, hi = min(lo, d.index), max(hi, d.index)
+		if d.index >= p.first && d.index <= p.last {
+			continue
 		}
+		if !d.strong() && !(k > 0 && ds[k-1].strong()) && !(k+1 < len(ds) && ds[k+1].strong()) {
+			return plan{}, fmt.Errorf("Isolated error outside the planned hold at chunk %d. No hold", d.index)
+		}
+	}
+	if lo >= p.first && hi <= p.last {
+		return p, nil
+	}
+	slack := heldBlocks - (hi - lo + 1)
+	if slack < 2*edgeGuard {
+		return plan{}, fmt.Errorf("Errors outside the planned hold span too much memory for 2 GiB including margins. No hold")
+	}
+	p.first = lo - slack/2
+	p.last = p.first + heldBlocks - 1
+	if p.first < 0 || p.last >= count || lo < p.first+edgeGuard || hi > p.last-edgeGuard {
+		return plan{}, fmt.Errorf("Cannot cover the extra errors with both margins. No hold")
 	}
 	return p, nil
 }
@@ -90,10 +121,11 @@ func derivePlan(ds []*block) (plan, error) {
 // Demand repeat evidence for the main group. Treat the second window
 // separately so a quiet intermittent fault can never look like confirmation.
 type checkResult struct {
-	main       evidence
-	secondary  [4]uint32
-	unexpected int // 1 MiB bins inside the hold, including main.extra
-	outside    int // invalid evidence or an allocation outside the hold
+	marginTotal, marginMatched int
+	main                       evidence
+	secondary                  [4]uint32
+	unexpected                 int // 1 MiB bins inside the hold, including main.extra
+	outside                    int // invalid evidence or an allocation outside the hold
 }
 
 func (r checkResult) secondaryBins() int {
@@ -113,7 +145,7 @@ func (r checkResult) overlaps(q checkResult) bool {
 }
 func (r checkResult) valid() bool { return r.outside == 0 && r.main.credible() }
 func assess(p plan, ds []*block, seen []uint32) checkResult {
-	if len(ds) != heldBlocks || len(seen) != len(ds) || p.first < 0 || p.first != p.anchor-before ||
+	if len(ds) != heldBlocks || len(seen) != len(ds) || p.first < 0 || p.first >= maxBlocks || p.anchor < p.first || p.anchor > p.last-56 ||
 		p.last != p.first+heldBlocks-1 || p.last >= maxBlocks {
 		return checkResult{outside: 1}
 	}
@@ -130,6 +162,8 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 		extra := bits.OnesCount32(p.unexpectedBins(d, seen[k]))
 		r.unexpected += extra
 		if !p.primary(d.index) {
+			r.marginTotal += bits.OnesCount32(d.bins)
+			r.marginMatched += bits.OnesCount32(d.bins & seen[k])
 			continue
 		}
 		r.main.extra += extra
@@ -142,6 +176,13 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 			r.main.seen++
 		}
 		r.main.matched += bits.OnesCount32(d.bins & seen[k])
+	}
+	if r.outside == 0 {
+		// A malformed window must never be accepted as a new selection.
+		expected, err := fitPlan(ds, p.anchor, maxBlocks)
+		if err != nil || expected != p {
+			r.outside++
+		}
 	}
 	return r
 }

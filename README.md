@@ -1,73 +1,74 @@
 # VRAM Live
 
-**A Windows 11 tray app for investigating VRAM errors on the NVIDIA GeForce RTX 3090 Ti.**
+**Test NVIDIA RTX 3090 Ti video memory on Windows 11 and see whether errors return while suspect buffers stay reserved.**
 
-[**Download 3.2 beta for Windows x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.2.0-beta.1/VRAM-Live32-windows-amd64.zip) · [Release notes](https://github.com/willnewcombe/vram-live/releases/tag/v3.2.0-beta.1) · [Troubleshooting](docs/troubleshooting.md) · [Report a problem](https://github.com/willnewcombe/vram-live/issues/new/choose)
+[**Download VRAM Live 3.5 beta for Windows x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.5.0-beta.1/VRAM-Live35-windows-amd64.zip) · [Download page](https://willnewcombe.github.io/vram-live/) · [Setup](#first-run) · [Status guide](docs/status-guide.md) · [Troubleshooting](docs/troubleshooting.md)
 
-![Illustrative VRAM Live dashboard. Two patterns matched in 128 held buffers totalling 2 GiB.](docs/overview.svg)
+I built this after games kept crashing and OCCT reported VRAM errors on my 3090 Ti. Could I keep the suspect buffers allocated and see fewer errors in the memory left for other apps?
 
-## Can I stop games from using faulty VRAM?
-
-I built VRAM Live after games started crashing and OCCT found memory errors on a 3090 Ti. I wanted to know whether keeping the suspect memory busy would leave fewer errors in the memory other apps could use.
-
-VRAM Live writes test patterns, reads them back and looks for a repeatable group of errors. If it finds a match, it keeps **2 GiB** of buffers allocated, called a **hold**, then tests fresh allocations for errors. You can watch the results in the dashboard and open a local report.
+VRAM Live looks for a repeatable pattern, reserves **2 GiB** of buffers when it finds one, then tests newly allocated memory. Watch the dashboard or check the tray icon beside the clock while you play. Reports stay on your PC.
 
 > [!WARNING]
-> **Windows and the driver can move GPU memory.** A hold cannot disable a bad chip, repair VRAM or guarantee that a game avoids a fault. Even a clean test can be followed by crashes or silent data corruption. Back up important files, avoid critical work on a faulty card and stop the game or test if you see glitches, a driver reset or a red warning.
+> **This is an experiment.** Windows and the driver can move GPU memory. VRAM Live cannot disable a bad chip, repair VRAM or guarantee a game will avoid a fault. Crashes, glitches and silent corruption remain possible. Back up important files and avoid critical work on a faulty GPU.
+
+![Example VRAM Live dashboard with both patterns matched and 2 GiB held across 128 buffers.](docs/overview.svg)
 
 ## Will it work on my PC?
 
-| You need | Why |
-| --- | --- |
-| Windows 11 x64 | The app runs in the Windows system tray. |
-| One NVIDIA GeForce RTX 3090 Ti, 24 GB | The scanner expects exactly one CUDA-visible GPU. Its matching rules come from one card. Even another 3090 Ti may fail differently. |
-| NVIDIA driver with CUDA and NVML | The app uses the driver to test memory and monitor the GPU. No CUDA Toolkit, administrator access or account is needed. |
-
-**Using a different GPU?** Skip this build. It checks for the 3090 Ti before scanning. [Tell us which model you have](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md) without sharing serial numbers or logs.
+- **Windows 11 x64** with **one NVIDIA GeForce RTX 3090 Ti, 24 GB** visible to CUDA. The matching rules come from one card. Even another 3090 Ti can fail differently.
+- **NVIDIA driver with CUDA and NVML.** No CUDA Toolkit, administrator access or GitHub account required.
+- **Different GPU?** Skip this build. [Request another model](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md) with its name and VRAM size. Please leave out serial numbers and logs.
 
 ## First run
 
-1. **Save your work and close GPU apps**, including games, OCCT and benchmarks. Leave cooling clear and stay nearby. [Upgrading from 3.1?](docs/troubleshooting.md#how-do-i-upgrade-from-31)
-2. Download **[VRAM-Live32-windows-amd64.zip](https://github.com/willnewcombe/vram-live/releases/download/v3.2.0-beta.1/VRAM-Live32-windows-amd64.zip)**. Right-click it and choose **Extract All**. The automatic GitHub source archives are for developers.
-3. Open **VRAM-Live32.exe**. This beta is unsigned. Windows may warn you. [Check the download](#check-the-download) before running it if unsure.
-4. **The normal scan starts automatically** when the GPU is idle. It can use over 20 GiB temporarily. Wait for both rounds of 68 sweeps to finish. The separate 60-minute check is optional.
-5. Read **Overview**. Click **X** to leave the app in the tray. Left-click its icon to reopen it or right-click for shortcuts.
+1. **Save your work.** Close games, OCCT and other GPU apps. Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.5.0-beta.1/VRAM-Live35-windows-amd64.zip). If you use the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.5.0-beta.1), choose **VRAM-Live35-windows-amd64.zip** under **Assets**. The “Source code” files and green **Code** button are for developers.
+3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a folder you plan to keep. Open **VRAM-Live35.exe** from there. This beta is unsigned. Windows may warn you.
+4. **Wait for the automatic scan.** It can temporarily use over 20 GiB. **Overview** shows two rounds of 68 sweeps. The extra 60-minute check is optional. Right-click the tray icon beside the Windows clock and choose **Notify when ready** for one silent alert if this scan reaches teal.
+5. Check the result below. Press **F1** in the dashboard for the **Status guide**. **X** hides the dashboard and keeps the app running. Click its icon to reopen it. Check the hidden icons beside the clock if you can't see it.
 
-## What does the colour mean?
+**Automatic startup is on by default** after the initial GPU and sensor checks. Switch off **Controls → Start at Windows sign-in** to start manually. An Off choice saved from 3.4 onwards carries across upgrades. Older builds didn't record Off. [Remove the app](docs/troubleshooting.md#how-do-i-uninstall).
 
-| Status | What to do |
+## Can I play now?
+
+**Only consider trying a game when the dashboard is teal.** Keep the app running. Stop at the first glitch, driver reset or amber or red warning, even if a previous check looked good.
+
+| What you see | What to do |
 | --- | --- |
-| **Blue** · Waiting or scanning | Keep GPU apps closed. [Stuck waiting?](docs/troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
-| **Teal** · Both patterns matched | The fresh sample passed that comparison. Game stability is still unknown. |
-| **Amber** · Uncertain or changed | Read the exact message. Stop GPU work if new errors appeared or the main pattern changed. [What happens next?](docs/troubleshooting.md#what-does-an-amber-hold-mean) |
-| **Red** · No valid hold | Stop GPU work. Choose **View report** to find out why. |
-| **Grey** · Paused or suspended | A detected wake triggers a fresh scan when idle. If you paused manually, choose **Resume scan**. |
+| **Blue** · Waiting or scanning | Keep games closed. [Help with waiting](docs/troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
+| **Teal** · Partial match | Try cautiously. The main pattern repeated. The second region is reserved but unconfirmed. |
+| **Teal** · Both patterns matched | Try cautiously. Both patterns repeated in a full check. |
+| **Amber** · Heat, changed errors or a shifted hold | Stop GPU work. Read **Overview**. Even if 2 GiB is held, the result may be unverified. |
+| **Red** · No valid hold or hold released | Stop GPU work. Check **View report** and the last heat stop in **Controls**. |
+| **Grey** · Paused or suspended | Choose **Resume scan** after a manual pause. A detected wake normally starts a new scan when idle. |
 
-**Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. Choosing **Rescan when idle** releases the current hold straight away. To uninstall, turn off **Start at Windows sign-in** if enabled, exit and delete the extracted folder. [Local reports](docs/troubleshooting.md#where-are-my-logs-and-what-should-i-share) stay on your PC until you remove them.
+[**Read the status guide**](docs/status-guide.md) for the exact messages, what changed and what to do next. Automatic alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions.
+
+**Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. **Rescan when idle** releases the current hold immediately. Sleep ends a hold too.
 
 ## Check the download
 
 <details>
-<summary>Compare the ZIP's SHA-256 in PowerShell</summary>
+<summary>Verify the Windows ZIP in PowerShell</summary>
 
 Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live32-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live35-windows-amd64.zip
 ```
 
-For 3.2 beta, the result should match the first line in [SHA256SUMS](SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks the file contents. The build has no publisher signature.
+Compare the result with the ZIP line in the [3.5 checksums](https://github.com/willnewcombe/vram-live/blob/v3.5.0-beta.1/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 
-## Help make this useful
+## Share a result or get help
 
-A clear bug report, a confusing sentence or a different result on your card can all help. [Open an issue](https://github.com/willnewcombe/vram-live/issues/new/choose) with the status text and what you were doing. **Keep results ZIPs, logs and personal details private.** No need to reproduce a crash.
+[Report a problem](https://github.com/willnewcombe/vram-live/issues/new/choose) with the status text, app version and what you were doing. A plain description is enough. **Keep reports, ZIPs, logs and personal details private.** No need to reproduce a crash.
 
-- [Troubleshooting](docs/troubleshooting.md) covers OCCT errors, DirectX glitches, sleep and upgrades.
-- [How it works](docs/how-it-works.md) explains the memory map, matching rules and limits.
-- [Contributing](CONTRIBUTING.md) includes build commands, tests and privacy guidance.
-- [Changes](CHANGELOG.md) · [Plain-text project index](llms.txt) · [Machine-readable release details](vram-live.json)
+- [Troubleshooting](docs/troubleshooting.md) covers DirectX crashes, heat, OCCT, upgrades, sleep and reports.
+- [How it works](docs/how-it-works.md) explains the CUDA memory test, the 2 GiB hold and its limits.
+- [Contributing](CONTRIBUTING.md) includes build commands, tests and guidance for first-time contributors.
+- [What's new](CHANGELOG.md) · [All releases](https://github.com/willnewcombe/vram-live/releases) · [Plain-text guide](llms.txt) · [Release metadata](vram-live.json)
 
 ## Licence
 

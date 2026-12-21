@@ -4,34 +4,67 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Experimental Windows tray app to test a specific NVIDIA RTX 3090 Ti VRAM error pattern and monitor held CUDA buffers.",
   "release": {
-    "tag": "v3.2.0-beta.1",
+    "tag": "v3.5.0-beta.1",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.2.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.2.0-beta.1/VRAM-Live32-windows-amd64.zip",
-    "zip_sha256": "afec11141431b806c2d0ee6a5495aa7ce3c927e5b03213e26ba8ade2a1d3a269",
-    "executable": "VRAM-Live32.exe",
-    "exe_sha256": "ecd3c4c0ffc7c870205c4f138132346c363f759b37b8f56d6ae2aadeceece80c",
-    "code_signed": false
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.5.0-beta.1",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.5.0-beta.1/VRAM-Live35-windows-amd64.zip",
+    "zip_sha256": "78f2478ab75d6fdeeb317b183e5be5b70c3a73cb09c7d2d8d775f4e1e40e87af",
+    "executable": "VRAM-Live35.exe",
+    "exe_sha256": "7add40b2958aae2fdc7018f4816a3551b96213f7d8e0f4d95178170fa3ced66a",
+    "code_signed": false,
+    "published": true
   },
   "requirements": {
     "os": "Windows 11 x64",
     "gpu": "NVIDIA GeForce RTX 3090 Ti 24 GB",
     "cuda_visible_gpus": 1,
-    "driver_libraries": ["CUDA", "NVML"],
+    "driver_libraries": [
+      "CUDA",
+      "NVML"
+    ],
     "administrator_required": false,
     "cuda_toolkit_required": false
   },
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md",
   "behaviour": {
+    "shifted_hold": "Diagnostic only. Extra errors keep this session amber even if they repeat.",
+    "minimum_shifted_margin_mib_per_side": 64,
     "scan_on_launch_when_idle": true,
     "scan_on_detected_wake_unless_paused": true,
     "minimum_free_mib_to_start": 22912,
     "held_mib_excluding_overhead": 2048,
-    "uploads_diagnostics": false
+    "uploads_diagnostics": false,
+    "warning_celsius": {
+      "core": 78,
+      "memory_if_available": 92
+    },
+    "stop_celsius": {
+      "core": 80,
+      "memory_if_available": 96
+    },
+    "thermal_recovery": {
+      "attempts": 1,
+      "idle_seconds": 60,
+      "max_core_celsius": 65,
+      "max_memory_celsius_if_available": 80,
+      "gpu_load_percent_below": 25,
+      "fullscreen_guard": "best effort"
+    },
+    "alert_mode": "silent Windows notification, no focus change",
+    "start_at_sign_in": {
+      "default": true,
+      "after": "first manual launch with supported device and valid initial sensor checks",
+      "scope": "current Windows user",
+      "respects_saved_off": true,
+      "reuses_one_recognised_entry": true
+    },
+    "notify_when_ready": "optional, one scan only"
   },
   "limitations": [
     "Pattern derived from one card. A match is not guaranteed on other units.",
     "Cannot retire physical pages or repair defective VRAM.",
     "GPU memory can move. Crashes, visual glitches and silent corruption remain possible.",
     "Simulated tests do not verify real hardware or native Windows behaviour."
-  ]
+  ],
+  "homepage": "https://willnewcombe.github.io/vram-live/"
 }

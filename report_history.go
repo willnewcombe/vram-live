@@ -10,6 +10,50 @@ import (
 	"time"
 )
 
+// Discovery is independent of the selection and all later probes. Only a
+// completed, ordered round can describe the full span of observed failures.
+func (s *test) writeDiscovery(h *bytes.Buffer, r roundSummary) {
+	if r.number != 1 || r.complete == 0 || r.complete != len(r.blocks) {
+		return
+	}
+	var indices []string
+	first, last := -1, -1
+	for i, d := range r.blocks {
+		if !d.validDiscovery() || d.index != i {
+			return
+		}
+		if d.hits != 0 {
+			if first < 0 {
+				first = i
+			}
+			last = i
+			indices = append(indices, strconv.Itoa(i))
+		}
+	}
+	printTo(h, `<section class="discovery"><div class="title"><h2>Discovery summary</h2><span class="tag">%d sweeps · %.2f GiB</span></div>`, passes, float64(r.complete*size)/(1024*mib))
+	if len(indices) == 0 {
+		printTo(h, `<p>No errors appeared in the %d tested buffers. This cannot rule out intermittent faults.</p></section>`, r.complete)
+		return
+	}
+	span := last - first + 1
+	printTo(h, `<p class="summary"><strong>%d of %d buffers affected</strong> &nbsp; · &nbsp; First %d &nbsp; · &nbsp; Last %d &nbsp; · &nbsp; Inclusive span <strong>%s (%d MiB)</strong></p>`,
+		len(indices), r.complete, first, last, countLabel(span, "buffer"), span*size/mib)
+	p := s.selection
+	if s.selectionFailed && span > heldBlocks-2*edgeGuard {
+		printTo(h, `<p><strong class="mismatch">A shifted range needs %d spare buffers at each end.</strong> The fixed limit of %d buffers (%d MiB) leaves room for a span of at most %d buffers.</p>`, edgeGuard, heldBlocks, heldBlocks*size/mib, heldBlocks-2*edgeGuard)
+	} else if len(s.held) == heldBlocks && p.last == p.first+heldBlocks-1 {
+		if p.shifted() {
+			original := p.anchor - before
+			printTo(h, `<p>Original range <strong>%d to %d</strong> &nbsp; · &nbsp; Adjusted range <strong>%d to %d</strong></p>`, original, original+heldBlocks-1, p.first, p.last)
+			h.WriteString(`<p><strong class="unexpected">Shifted hold</strong> &nbsp; VRAM Live moved the selection to include every affected buffer within 2 GiB. Errors outside the two expected patterns keep this session unverified.</p>`)
+		} else {
+			printTo(h, `<p>Selected range <strong>%d to %d</strong></p>`, p.first, p.last)
+		}
+	}
+	printTo(h, `<p class="indices" tabindex="0"><strong>Affected buffers</strong> &nbsp; <code>%s</code></p>`, strings.Join(indices, ", "))
+	h.WriteString(`<p>The span includes any clean buffers in between. These numbers describe allocation order in this scan. They cannot identify a physical chip or address.</p></section>`)
+}
+
 // Logs are written by this worker with fixed, comma-free phase/status names.
 // A truncated, missing or malformed log must never break the GPU worker. Bound
 // the bytes read and rows rendered independently of total session length.
@@ -112,7 +156,7 @@ func recentFresh(dir string) []freshRecord {
 	return samples
 }
 
-func writeFresh(h *bytes.Buffer, samples []freshRecord, rounds []roundSummary) {
+func (t *reportTimeline) writeFresh(h *bytes.Buffer, samples []freshRecord, rounds []roundSummary) {
 	h.WriteString(`<section><h2>Fresh memory</h2>`)
 	verdict := "No completed fresh scan."
 	for _, r := range rounds {
@@ -130,9 +174,15 @@ func writeFresh(h *bytes.Buffer, samples []freshRecord, rounds []roundSummary) {
 		}
 	}
 	printTo(h, "<p>%s</p>", verdict)
-	if len(samples) == 0 {
+	if t.freshAttempts > 0 {
+		printTo(h, `<p><strong>Additional checks</strong> &nbsp; %d of %d tested fresh memory. %d skipped while busy.</p>`, t.freshTested, t.freshAttempts, t.freshBusy)
+		if t.freshTested == 0 {
+			h.WriteString(`<p class="unexpected">No fresh memory was tested by these additional checks.</p>`)
+		}
+	} else if len(samples) == 0 {
 		h.WriteString(`<p>No additional idle samples recorded.</p>`)
-	} else {
+	}
+	if len(samples) > 0 {
 		h.WriteString(`<div class="scroller" tabindex="0" role="region" aria-label="Latest idle samples"><table><thead><tr><th>Time</th><th>Idle check</th><th>Tested</th><th>Bad words</th></tr></thead><tbody>`)
 		for i := len(samples) - 1; i >= 0; i-- {
 			f := samples[i]
@@ -171,7 +221,7 @@ func writeTrends(h *bytes.Buffer, probes []probeRecord) {
 	writeChart(h, probes)
 	q := probes[len(probes)-1]
 	printTo(h, `<p><strong>Last probe</strong> &nbsp; %d of %d main buffers matched. Failing 1 MiB regions inside the hold &nbsp; <b class="secondary">%d secondary</b> &nbsp; · &nbsp; <b class="unexpected">%d unexpected</b></p>`, q.seen, q.total, q.secondary, q.unexpected)
-	h.WriteString(`<p>Each column is one probe in sequence. Sweep counts and spacing vary. These observations cannot establish a thermal cause.</p>
+	h.WriteString(`<p>Each column is one probe, up to the latest 48. Sweep counts and spacing vary.</p>
 <details><summary>Probe readings</summary><div class="scroller" tabindex="0" role="region" aria-label="Recent held probes, newest first">
 <table><thead><tr><th>Time</th><th>Probe</th><th>Core</th><th>Memory</th><th>Main bins</th><th>Secondary</th><th>Unexpected</th><th>Bad words</th><th>Sweeps</th></tr></thead><tbody>`)
 	for i := len(probes) - 1; i >= 0; i-- {
@@ -248,4 +298,112 @@ func writeChart(h *bytes.Buffer, points []probeRecord) {
 		printTo(h, `<rect class="target" x="%d" y="14" width="%d" height="226" fill="white" fill-opacity="0"><title>%s · %s · Core %s · Memory %s · Secondary %d · Unexpected %d · %d sweeps</title></rect>`, 58+i*488/n, 488/n, p.stamp, html.EscapeString(p.phase), showTemp(p.core), showTemp(p.memory), p.secondary, p.unexpected, p.sweeps)
 	}
 	h.WriteString("</svg>")
+}
+
+// Keep session-wide facts even after the relevant rows have scrolled out of
+// the bounded charts. These counters are observational and never drive the GPU.
+type reportTimeline struct {
+	lastReading                           time.Time
+	peakCore, peakMemory                  int
+	withExtra, withoutExtra               probeGroup
+	firstExtra, peakExtra, lastExtra      extraPoint
+	freshAttempts, freshBusy, freshTested int
+}
+
+type extraPoint struct {
+	at         time.Time
+	core, bins int
+}
+
+type probeGroup struct {
+	count, low, high int
+}
+
+func (g *probeGroup) add(core int) {
+	g.count++
+	if core <= 0 || core > 150 {
+		return
+	}
+	if g.low == 0 || core < g.low {
+		g.low = core
+	}
+	g.high = max(g.high, core)
+}
+
+func (g probeGroup) span() string {
+	if g.low == g.high {
+		return showTemp(g.high)
+	}
+	return strconv.Itoa(g.low) + " to " + showTemp(g.high)
+}
+
+func (t *reportTimeline) reading(now time.Time, core, memory int) {
+	t.lastReading = now
+	if core <= 150 {
+		t.peakCore = max(t.peakCore, core)
+	}
+	if memory <= 150 {
+		t.peakMemory = max(t.peakMemory, memory)
+	}
+}
+
+func (t *reportTimeline) probe(now time.Time, core, extra int) {
+	if extra == 0 {
+		t.withoutExtra.add(core)
+		return
+	}
+	t.withExtra.add(core)
+	t.lastExtra = extraPoint{now, core, extra}
+	if t.withExtra.count == 1 {
+		t.firstExtra = t.lastExtra
+	}
+	if extra > t.peakExtra.bins {
+		t.peakExtra = t.lastExtra
+	}
+}
+
+func (t *reportTimeline) fresh(status string, tested int) {
+	t.freshAttempts++
+	if strings.TrimPrefix(status, "recheck-") == "deferred-busy" {
+		t.freshBusy++
+	}
+	if tested > 0 {
+		t.freshTested++
+	}
+}
+
+func (t *reportTimeline) writeHistory(h *bytes.Buffer) {
+	total := t.withExtra.count + t.withoutExtra.count
+	if total == 0 && t.lastReading.IsZero() {
+		return
+	}
+	h.WriteString(`<section class="history"><div class="title"><h2>Session history</h2>`)
+	printTo(h, `<span class="tag">%s</span></div>`, countLabel(total, "held probe"))
+	printTo(h, `<p>Highest readings &nbsp; <strong class="core">Core %s</strong> &nbsp; · &nbsp; <strong class="mem">Memory %s</strong></p>`, showTemp(t.peakCore), showTemp(t.peakMemory))
+	if total > 0 {
+		h.WriteString(`<p>Held probes include verification and periodic checks.</p>`)
+	}
+	if t.withExtra.count == 0 {
+		if total > 0 {
+			h.WriteString(`<p>No unexpected regions appeared in the recorded held probes.</p>`)
+		}
+		h.WriteString(`</section>`)
+		return
+	}
+
+	h.WriteString(`<div class="events"><dl class="milestones">`)
+	for _, e := range []struct {
+		label string
+		p     extraPoint
+	}{{"First extra", t.firstExtra}, {"Peak count", t.peakExtra}, {"Last extra", t.lastExtra}} {
+		printTo(h, `<div><dt>%s</dt><dd><strong class="unexpected">%s</strong><span>%s core</span><span>%s</span></dd></div>`, e.label, countLabel(e.p.bins, "region"), showTemp(e.p.core), e.p.at.Format("02 Jan 15:04:05"))
+	}
+	h.WriteString(`</dl><div>`)
+	printTo(h, `<p><strong>Core with extra errors</strong> &nbsp; %s · %s</p>`, t.withExtra.span(), countLabel(t.withExtra.count, "probe"))
+	if t.withoutExtra.count > 0 {
+		printTo(h, `<p><strong>Core without extra errors</strong> &nbsp; %s · %s</p>`, t.withoutExtra.span(), countLabel(t.withoutExtra.count, "probe"))
+	} else {
+		h.WriteString(`<p>Every held probe recorded extra errors.</p>`)
+	}
+	h.WriteString(`<p>Each extra region is an unexpected 1 MiB area inside the hold. Counts are per probe. Core readings at probe completion cannot establish a thermal cause.</p></div></div></section>`)
 }

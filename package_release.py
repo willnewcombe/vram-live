@@ -37,7 +37,7 @@ def package():
     archive = output / filename
     with ZipFile(archive, "w") as z:
         for name, data in files.items():
-            entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            entry = ZipInfo(name, (2026, 12, 21, 0, 0, 0))
             entry.compress_type = ZIP_DEFLATED
             entry.create_system = 0
             entry.external_attr = 32

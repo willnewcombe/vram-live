@@ -1,35 +1,67 @@
-VRAM Live 3.2 beta    /    Windows 11 x64    /    RTX 3090 Ti only
+VRAM Live 3.5 beta    /    Windows 11 x64    /    RTX 3090 Ti 24 GB only
 
-Save your work and close games, OCCT and other GPU tests before launching.
-The scan starts automatically. Leave cooling unobstructed and stay nearby.
-Windows may warn about this unsigned build.
+Before you start
+  Save your work and close games, OCCT and other GPU apps. Keep cooling
+  clear and stay nearby. The automatic scan can use over 20 GiB of VRAM.
+  This build is unsigned. Windows may warn you.
 
-1. If upgrading, switch off sign-in in your old version if you enabled it.
-   Choose Exit and release memory from its tray menu.
-2. Extract all files into a permanent folder and run VRAM-Live32.exe.
-3. Wait for blue to finish. The app performs two rounds of 68 sweeps.
-   The hour-long test is optional. There is no startup confirmation.
-4. Close the dashboard with X or Esc to keep the tray app running.
-   Left-click its icon for the dashboard. Right-click for quick actions.
+1. Upgrading? Right-click the old tray icon and choose Exit and release
+   memory. Leave the sign-in switch alone.
+2. Extract VRAM-Live35-windows-amd64.zip to a permanent local folder.
+   Run VRAM-Live35.exe from there with one CUDA-visible GPU.
+3. Start at Windows sign-in defaults to On after the first GPU and sensor
+   checks. Check Controls to change it. The app remembers Off from 3.4 on.
+4. Wait for both rounds of 68 sweeps. Overview shows progress and elapsed
+   time. Right-click the tray icon and choose Notify when ready for one
+   silent notification if the hold turns teal. The hour-long test is optional.
+5. Press F1 for the Status guide. Close the dashboard with X to keep
+   the tray app running.
+   Left-click the icon to reopen it. Right-click for quick actions.
 
-The reservation holds 2 GiB plus driver overhead. The scan temporarily uses
-much more. A physical fault can still reach a game or other application.
-Stop at any visible glitch, driver reset or red warning. Back up your data.
+Can I play?
+  Teal   Hold active. You can try gaming cautiously. A partial match
+         means the main pattern repeated and the second region is
+         reserved but unconfirmed. Neither teal state guarantees stability.
+  Blue   Waiting or scanning. Keep games and other GPU tests closed.
+  Amber  Stop GPU work. Read Overview for heat, extra or changed errors.
+         A shifted hold reserves a different 2 GiB range to include extra
+         errors. It remains unverified. Choose View report for details.
+  Red    No active hold. Stop GPU work and check the report.
+  Grey   Paused or suspended.
 
-Blue     Waiting for an idle GPU or scanning. Keep GPU workloads closed.
-Teal     Both error patterns matched in a full check. Still experimental.
-Amber    Read the dashboard. A new error inside the hold keeps the memory
-         reserved. Close GPU apps for an automatic idle recheck.
-Red      No valid hold. Stop external tests and check the report.
-Grey     Paused or suspended.
+A hold keeps 2 GiB allocated plus driver overhead. Windows can move the
+memory. Back up important data and avoid critical work on a faulty GPU.
+Stop at any visible glitch or driver reset, even if the icon is teal.
 
-View report opens the local session snapshot. Hover over the map to see
-buffer numbers. A missing memory temperature shows as N/A.
+Heat and recovery
+  The app requests silent Windows notifications without opening the
+  dashboard or switching away from a game. Windows may hide them.
+  To try one without heating the card, right-click the tray icon and choose
+  Test silent notification in 10 seconds. Switch to another window.
+  Warning at 78 C core or 92 C memory. Stop at 80 C core or 96 C memory.
+  Memory checks depend on sensor availability.
+  After a heat stop during monitoring, close GPU apps, leave fullscreen
+  and let the PC sit untouched. One fresh scan can start after a minute
+  of cool, idle readings. Pause cancels recovery. Check Controls for
+  the last heat stop before exiting. View report opens a local snapshot.
 
-Windows sign-in is optional in Controls. It starts the app in the tray.
-A detected wake starts a fresh scan when idle unless manually paused.
-Rescan when idle immediately releases the current reservation.
-Exit releases memory. Disable sign-in before moving or deleting the app.
+Sleep ends the hold. After a detected wake the app starts fresh when idle
+unless paused. Rescan when idle releases the current hold immediately.
 
-For test details, risks, result files and removal, visit
-https://github.com/willnewcombe/vram-live#readme
+Startup and removal
+  The app updates one recognised older startup entry in place. Versions
+  through 3.3 did not save an Off choice. If you prefer manual startup,
+  switch it off once in Controls. Windows can also disable startup separately.
+  If startup did not transfer, check Controls and keep the old folder
+  until you resolve it. Avoid running directly from a ZIP or temp folder.
+  To uninstall, turn off Start at Windows sign-in, exit and delete the
+  extracted folder. New reports stay in %LOCALAPPDATA%\VRAM-Live\Results.
+  Older reports stay where their original versions saved them.
+
+Keep reports, logs, timestamps and personal details private.
+
+Status guide
+https://github.com/willnewcombe/vram-live/blob/v3.5.0-beta.1/docs/status-guide.md
+
+Public releases and project information
+https://github.com/willnewcombe/vram-live/releases

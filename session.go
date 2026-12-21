@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"math/bits"
 	"time"
 )
@@ -34,11 +33,15 @@ func (s *test) sample() {
 		signalUI("ping", "")
 		s.pingAt = now
 	}
+	wasWarm := nearLimit(s.telemetry.CoreC, s.telemetry.MemoryC)
 	core, memory := s.temperatures()
+	if s.autoScan && (!s.live || !s.extraStart.IsZero()) && !s.start.IsZero() && gameBusy() {
+		fail("Full-screen activity or desktop unavailable. Scan cancelled.")
+	}
 	// The CUDA estimate is contextual. It cannot confirm physical ownership.
 	free, _ := s.mem()
 	s.telemetry.FreeMiB = int(free / mib)
-	if now.Sub(s.lastStats) >= 2*time.Second {
+	if now.Sub(s.lastStats) >= 2*time.Second || (!wasWarm && nearLimit(core, s.telemetry.MemoryC)) {
 		s.sendStats()
 		s.lastStats = now
 	}
@@ -47,35 +50,6 @@ func (s *test) sample() {
 	}
 	s.loggedAt = now
 	printTo(s.events, "%s,%d,%s,%d,%s\n", now.Format(time.RFC3339), core, s.stage, s.telemetry.FreeMiB, memory)
-}
-
-// Read sensors again at probe completion. Never estimate missing readings.
-func (s *test) temperatures() (int, string) {
-	t := s.temp()
-	s.telemetry.CoreC = t
-	s.telemetry.MemoryC = 0
-	mem := "N/A"
-	if g, ok := s.gpu.(interface{ vramTemp() int }); ok {
-		v := g.vramTemp()
-		s.telemetry.MemoryC = v
-		if v == 0 && s.memAvailable {
-			s.caution = true
-			fail("Memory temperature sensor lost.")
-		}
-		if v > 0 {
-			mem = fmt.Sprint(v)
-			s.memAvailable = true
-		}
-		if v >= 96 {
-			s.caution = true
-			fail(fmt.Sprintf("VRAM reached %d C (96 C limit).", v))
-		}
-	}
-	if t >= 80 {
-		s.caution = true
-		fail(fmt.Sprintf("GPU core reached %d C (80 C limit). Stop external tests.", t))
-	}
-	return t, mem
 }
 
 // Accumulate only within this allocation set. Discovery and later probes

@@ -55,6 +55,12 @@ func (g *board) read(p uintptr, a []uint32) {
 }
 func (g *board) mem() (uint64, uint64) { return uint64(23552-16*len(g.m)) * mib, 24576 * mib }
 func (g *board) temp() int {
+	// The simulated worker can receive a heat event after it reaches a hold.
+	if file := os.Getenv("VRAM_SIMULATED_TRIP"); file != "" {
+		if _, e := os.Stat(file); e == nil {
+			return 80
+		}
+	}
 	if g.cfg == "hot" {
 		return 86
 	}
@@ -72,7 +78,10 @@ func (g *board) close() {
 }
 func (g *board) change(p uintptr) {
 	switch g.cfg {
-	case "fault", "late", "loaded", "escaped", "newheld", "inside":
+	case "fault", "late", "loaded", "escaped", "newheld", "inside", "shifted", "shiftedescape":
+		if (g.cfg == "shifted" || g.cfg == "shiftedescape") && (p == 492 || p == 493) {
+			g.m[p][15] ^= 1
+		}
 		if p == 374 || p == 377 || p == 380 {
 			g.m[p][42] ^= 0xff00ff
 		}
@@ -120,7 +129,7 @@ func (g *board) dispatch(p uintptr, slot int, seed, mode, verify uint32) {
 	}
 	if verify == 0 {
 		g.change(p)
-		if p == 700 && g.cfg == "escaped" && g.round > 0 {
+		if p == 700 && (g.cfg == "escaped" || g.cfg == "shiftedescape") && g.round > 0 {
 			a[12] ^= 1
 		}
 		// Block 438 first fails when the selected buffers are probed alone.

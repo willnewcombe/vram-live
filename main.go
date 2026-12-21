@@ -89,6 +89,7 @@ func (s *test) logProbe(details *os.File, phase string, seen []uint32, words int
 	s.timing(now)
 	stamp := now.Format(time.RFC3339)
 	core, memory := s.temperatures()
+	s.timeline.probe(now, core, r.unexpected)
 	printTo(s.monitor, "%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%.3f\n", stamp, phase, r.main.seen, r.main.bad, r.main.matched, r.main.bins, r.main.extra, core, r.secondaryBins(), r.outside, memory, r.unexpected, words, sweeps, now.Sub(s.start).Seconds())
 	if r.outside != 0 {
 		s.caution = true

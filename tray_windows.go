@@ -185,11 +185,15 @@ func (t *trayShell) refresh() {
 	}
 	if t.view.Notice != "" {
 		note := trayNotify{Flags: 0x10 | 0x40, InfoFlags: 1}
-		if colour == "red" {
+		if t.view.Notice == previewText {
+			note.InfoFlags = 1
+		} else if colour == "red" {
 			note.InfoFlags = 3
 		} else if colour == "amber" {
 			note.InfoFlags = 2
 		}
+		// Notify silently and respect Windows quiet time. No activation callback.
+		note.InfoFlags |= 0x10 | 0x80 // NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME
 		trayCopy(note.Title[:], "VRAM Live")
 		trayCopy(note.Body[:], t.view.Notice)
 		t.send(1, &note)
@@ -277,6 +281,8 @@ func (t *trayShell) menu() {
 		trayDestroy.Call(t.hwnd)
 	} else if id == dashboardID {
 		t.dash.show()
+	} else if id == 5 {
+		t.dash.showGuide()
 	} else if id != 0 {
 		t.event("command", int(id))
 	}
@@ -321,7 +327,7 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 		}
 		return 1
 	case dashboardMessage:
-		if t.started {
+		if t.started && !gameBusy() {
 			t.dash.show()
 		}
 		return 0
@@ -330,7 +336,7 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 		switch {
 		case t.v4 && code == 0x7b, !t.v4 && code == 0x205:
 			t.menu()
-		case t.v4 && (code == 0x400 || code == 0x401), !t.v4 && code == 0x202, code == 0x405:
+		case openFromTray(t.v4, code):
 			t.dash.show()
 		}
 		return 0
@@ -356,11 +362,14 @@ func runTray(handle func(string, int) trayView, login bool) error {
 	defer syscall.CloseHandle(syscall.Handle(mutex))
 	caption := trayString("VRAM Live")
 	if err == syscall.ERROR_ALREADY_EXISTS {
-		if login {
+		if login || gameBusy() {
 			return nil
 		}
 		cls := trayString(shellClass)
 		legacy := trayString("VRAMLiveTrayV3Window")
+		old32 := trayString("VRAMLiveTrayV32Window")
+		old33 := trayString("VRAMLiveTrayV33Window")
+		old34 := trayString("VRAMLiveTrayV34Window")
 		find := trayUser.NewProc("FindWindowW")
 		for i := 0; i < 20; i++ {
 			if existing, _, _ := find.Call(uintptr(unsafe.Pointer(cls)), 0); existing != 0 {
@@ -370,9 +379,18 @@ func runTray(handle func(string, int) trayView, login bool) error {
 			if old, _, _ := find.Call(uintptr(unsafe.Pointer(legacy)), 0); old != 0 {
 				break
 			}
+			if old, _, _ := find.Call(uintptr(unsafe.Pointer(old32)), 0); old != 0 {
+				break
+			}
+			if old, _, _ := find.Call(uintptr(unsafe.Pointer(old33)), 0); old != 0 {
+				break
+			}
+			if old, _, _ := find.Call(uintptr(unsafe.Pointer(old34)), 0); old != 0 {
+				break
+			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		text := trayString("Another copy of VRAM Live is open. Exit it from the tray before starting 3.2.")
+		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.5 again. Leave your sign-in choice unchanged.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
 		return nil
 	}
@@ -419,7 +437,7 @@ func runTray(handle func(string, int) trayView, login bool) error {
 	t.wakeChanged() // prime the generation before scanning
 	t.started = true
 	t.event("start", 0)
-	if !login {
+	if !login && !gameBusy() {
 		t.dash.show()
 	}
 	var m trayMessage

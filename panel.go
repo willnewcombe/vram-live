@@ -13,6 +13,8 @@ const (
 	panelHeight = 610
 	tabOverview = 101
 	tabControls = 102
+	tabGuide    = 103
+	guideBack   = 104
 	tileHover   = 1000
 
 	ink    = 0xf0f5fc
@@ -138,82 +140,101 @@ func (p *panel) ring(x, y, accent int, number, unit string, progress int) {
 		p.text(x-40, y+5, 80, 20, 12, 500, muted, centre, unit)
 	}
 }
-func makePanel(d displayState, controls bool, focus, hover int) panel {
+func targetTab(id int) int {
+	switch id {
+	case tabGuide, 5:
+		return tabGuide
+	case tabControls:
+		return tabControls
+	default:
+		return tabOverview
+	}
+}
+
+func adjacentTab(tab int, backwards bool) int {
+	if backwards {
+		if tab == tabOverview {
+			return tabGuide
+		}
+		return tab - 1
+	}
+	if tab == tabGuide {
+		return tabOverview
+	}
+	return tab + 1
+}
+
+func makePanel(d displayState, tab, focus, hover int) panel {
 	p := panel{focus: focus, hover: hover}
 	p.box(0, 0, panelWidth, panelHeight, 0, canvas)
 	p.box(20, 52, 484, 1, 0, stroke)
-	for i, title := range []string{"Overview", "Controls"} {
-		id, x := tabOverview+i, 20+106*i
-		p.target(id, x, 9, 96, 38)
+	x := 20
+	for i, title := range []string{"Overview", "Controls", "Status guide"} {
+		id, width := tabOverview+i, 92
+		if id == tabGuide {
+			width = 112
+		}
+		p.target(id, x, 9, width, 38)
 		fc := muted
 		if id == p.hover {
-			p.box(x, 9, 96, 38, 10, soft)
+			p.box(x, 9, width, 38, 10, soft)
 		}
-		if (i == 1) == controls {
-			p.box(x+4, 50, 88, 3, 1, mint)
+		if id == tab {
+			p.box(x+4, 50, width-8, 3, 1, mint)
 			fc = ink
 		}
-		p.text(x, 9, 96, 38, 15, 600, fc, centre, title)
+		p.text(x, 9, width, 38, 15, 600, fc, centre, title)
+		x += width + 8
 	}
-	p.text(242, 10, 261, 35, 13, 500, muted, right, "GeForce RTX 3090 Ti    /    24 GB")
-	if controls {
-		p.controls(d)
+	if d.Hot && d.Status.code != "cooling" {
+		p.text(x, 10, 504-x, 35, 13, 600, amber, right, "Hot  ·  Stop GPU work")
 	} else {
+		p.text(x, 10, 504-x, 35, 13, 500, muted, right, "RTX 3090 Ti    /    24 GB")
+	}
+	switch tab {
+	case tabControls:
+		p.controls(d)
+	case tabGuide:
+		p.guide(d)
+	default:
 		p.overview(d)
 	}
 	return p
 }
+
+func statePalette(colour string) (accent, tint int) {
+	switch colour {
+	case "teal":
+		return mint, 0x112d31
+	case "red":
+		return coral, 0x321e28
+	case "amber":
+		return amber, 0x2a2526
+	case "blue":
+		return blue, 0x132941
+	default:
+		return muted, card
+	}
+}
+
 func (p *panel) overview(d displayState) {
 	a := d.Stats
 	st, body, number, unit := d.hero()
-	accent := map[string]int{"teal": mint, "red": coral, "amber": amber, "blue": blue, "gray": muted}[st.colour]
-	tint := map[string]int{"teal": 0x112d31, "red": 0x321e28, "amber": 0x2a2526, "blue": 0x132941, "gray": card}[st.colour]
+	accent, tint := statePalette(st.colour)
 	p.box(20, 70, 484, 141, 16, tint)
 	p.dot(41, 91, 8, accent)
 	p.text(56, 84, 299, 22, 12, 700, accent, left, st.eyebrow)
 	p.text(40, 107, 327, 36, 24, 600, ink, left, st.heading)
-	p.text(41, 147, 321, 56, 14, 400, 0xcbd7e7, wrap, body)
+	p.text(41, 145, 328, 59, 14, 400, 0xcbd7e7, wrap, body)
 	progress := 68
-	if d.Status.code == "scan" && a.Sweep > 0 {
+	if d.Status.code == "scan" {
 		progress = a.Sweep
 	}
-	if d.Status.code == "failed" {
-		number, unit = "!", "Stopped"
-	}
-	if d.paused() || d.Status.code == "sleep" {
-		number, unit = "II", "Offline"
-	}
 	p.ring(434, 140, accent, number, unit, progress)
-
-	temp := func(t int) string {
-		if t <= 0 {
-			return "N/A"
-		}
-		return fmt.Sprintf("%d °C", t)
-	}
-	free := "N/A"
-	if a.FreeMiB > 0 {
-		free = fmt.Sprintf("%.1f GiB", float64(a.FreeMiB)/1024)
-	}
-	for i, item := range []struct{ name, value string }{{"GPU core", temp(a.CoreC)}, {"Memory temp", temp(a.MemoryC)}, {"Free VRAM", free}} {
-		x := 20 + i*165
-		p.box(x, 223, 154, 85, 12, card)
-		p.text(x+16, 234, 130, 21, 13, 500, muted, left, item.name)
-		c := ink
-		if item.value == "N/A" {
-			c = dim
-		}
-		p.text(x+15, 256, 132, 36, 23, 600, c, left, item.value)
-	}
-	if d.Samples > 1 {
-		for j := max(0, d.Samples-22); j < d.Samples; j++ {
-			h := max(2, min(32, (d.History[j]-25)*32/55))
-			p.box(161-2*(d.Samples-j), 290-h, 1, h, 0, 0x42c9b0)
-		}
-	}
+	p.readings(d)
 	p.box(20, 321, 484, 161, 14, card)
 	p.text(39, 333, 205, 24, 16, 600, ink, left, "Held buffers")
-	hasMap := a.HeldMiB > 0 && len(a.Tiles) == heldBlocks
+	hasMap := a.HeldMiB > 0 && len(a.Tiles) == heldBlocks && d.Status.code != "cooling"
 	caption := "No active map"
 	if hasMap {
 		caption = "128 buffers  ×  16 MiB"
@@ -256,8 +277,11 @@ func (p *panel) overview(d displayState) {
 			p.text(x+15, 441, 95, 24, 13, 400, muted, left, fmt.Sprintf("%s  %d", group.name, strings.Count(a.Tiles, []string{"m", "s", "x", "."}[i])))
 		}
 	} else {
-		message := "Discovery will fill in the map."
-		if d.Status.code == "failed" || d.paused() || d.Status.code == "sleep" {
+		message := "The scan will fill in the map."
+		switch d.Status.code {
+		case "cooling":
+			message = "Stop GPU work. Recovery waits for a cool, idle GPU."
+		case "failed", "paused", "sleep":
 			message = "No buffers are being monitored."
 		}
 		p.text(40, 440, 440, 24, 13, 400, muted, left, message)
@@ -272,8 +296,16 @@ func (p *panel) overview(d displayState) {
 			status = "Review the session report"
 		}
 	}
-	p.text(22, 491, 254, 27, 13, 500, muted, left, status)
-	p.text(269, 491, 233, 27, 13, 500, muted, right, countLabel(a.Pairs, "full check")+"    /    "+countLabel(a.Probes, "probe"))
+	if d.normalScan() {
+		p.scanProgress(a)
+	} else if d.Status.code == "wait" || d.Status.code == "queued" || d.Status.code == "paused" {
+		p.text(22, 491, 480, 27, 13, 500, muted, left, "Normal scan    ·    2 rounds of 68 sweeps")
+	} else if d.Status.code == "cooling" && d.LastStop != "" {
+		p.text(22, 491, 480, 27, 13, 600, coral, left, d.LastStop)
+	} else {
+		p.text(22, 491, 246, 27, 13, 500, muted, left, status)
+		p.text(269, 491, 233, 27, 13, 500, muted, right, countLabel(a.Pairs, "full check")+"    /    "+countLabel(a.Probes, "probe"))
+	}
 	pause := "Pause & release"
 	if a.HeldMiB == 0 {
 		pause = "Pause"
@@ -284,8 +316,94 @@ func (p *panel) overview(d displayState) {
 	p.button(1, 20, 530, 154, pause, d.CanPause, d.paused())
 	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, d.Status.code == "failed")
 	p.button(8, 350, 530, 154, "View report", d.Report, !d.paused() && d.Status.code != "failed")
-	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Physical pages can move. Stop if you see glitches.")
+	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
 }
+
+func (p *panel) scanProgress(a liveStats) {
+	done := a.completedSweeps()
+	progress := fmt.Sprintf("Overall    %d of %d sweeps complete", done, 2*passes)
+	if done == 2*passes {
+		progress = fmt.Sprintf("%d sweeps complete    ·    Final checks", done)
+	}
+	p.text(22, 487, 318, 21, 13, 500, ink, left, progress)
+	seconds := a.ElapsedSeconds
+	p.text(342, 487, 160, 21, 13, 500, muted, right, fmt.Sprintf("%02d:%02d elapsed", seconds/60, seconds%60))
+	for round := 0; round < 2; round++ {
+		x := 22 + 244*round
+		p.box(x, 512, 236, 5, 2, stroke)
+		filled := min(passes, done-round*passes)
+		if filled > 0 {
+			p.box(x, 512, 236*filled/passes, 5, 2, blue)
+		}
+	}
+}
+
+func readingColour(t, warning, limit, normal int) int {
+	switch {
+	case t >= limit:
+		return coral
+	case t >= warning:
+		return amber
+	case t <= 0:
+		return dim
+	default:
+		return normal
+	}
+}
+
+func (p *panel) readings(d displayState) {
+	a := d.Stats
+	temp := func(t int) string {
+		if t <= 0 {
+			return "N/A"
+		}
+		return fmt.Sprintf("%d °C", t)
+	}
+	free, freeColour := "N/A", dim
+	if a.FreeMiB > 0 {
+		free, freeColour = fmt.Sprintf("%.1f GiB", float64(a.FreeMiB)/1024), ink
+	}
+	memoryNote := fmt.Sprintf("Limit %d °C", memoryLimitC)
+	if a.MemoryC <= 0 {
+		memoryNote = "No sensor reading"
+	}
+	for i, item := range []struct {
+		name, value, note string
+		colour            int
+	}{
+		{"GPU core", temp(a.CoreC), "", readingColour(a.CoreC, coreWarningC, coreLimitC, ink)},
+		{"Memory temp", temp(a.MemoryC), memoryNote, readingColour(a.MemoryC, memoryWarningC, memoryLimitC, ink)},
+		{"Free VRAM", free, "CUDA estimate", freeColour},
+	} {
+		x := 20 + i*165
+		p.box(x, 223, 154, 85, 12, card)
+		nameWidth := 130
+		if i == 0 {
+			nameWidth = 62 // Leave room for the peak reading.
+		}
+		p.text(x+12, 229, nameWidth, 19, 13, 500, muted, left, item.name)
+		p.text(x+12, 248, 132, 34, 22, 600, item.colour, left, item.value)
+		if item.note != "" {
+			p.text(x+12, 282, 132, 20, 12, 400, muted, left, item.note)
+		}
+	}
+
+	// Consecutive readings may be sampled at different rates during scans
+	// and live holds. The peak refers only to the bars currently visible.
+	n := max(0, min(d.Samples, len(d.History)))
+	if n == 0 {
+		p.text(32, 282, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", coreLimitC))
+		return
+	}
+	peak := 0
+	for j, t := range d.History[:n] {
+		peak = max(peak, t)
+		h := max(2, min(18, (t-30)*18/(coreLimitC-30)))
+		p.box(30+3*(len(d.History)-n+j), 300-h, 2, h, 0, readingColour(t, coreWarningC, coreLimitC, mint))
+	}
+	p.text(94, 229, 68, 19, 12, 500, readingColour(peak, coreWarningC, coreLimitC, muted), right, fmt.Sprintf("Peak %d°", peak))
+}
+
 func countLabel(n int, label string) string {
 	if n != 1 {
 		label += "s"
@@ -294,7 +412,8 @@ func countLabel(n int, label string) string {
 }
 func (p *panel) controls(d displayState) {
 	a := d.Stats
-	p.text(21, 66, 450, 32, 19, 600, ink, left, "Session")
+	p.text(21, 66, 105, 32, 19, 600, ink, left, "Session")
+	p.text(128, 66, 375, 32, 13, 400, muted, right, "Closing this window keeps VRAM Live in the tray.")
 	p.box(20, 105, 484, 77, 12, card)
 	values := []string{"N/A", "N/A", "N/A"}
 	if a.Total > 0 {
@@ -309,7 +428,11 @@ func (p *panel) controls(d displayState) {
 	p.text(22, 225, 414, 29, 19, 600, ink, left, "Automation")
 	p.box(20, 266, 484, 114, 12, card)
 	p.text(38, 273, 355, 25, 15, 600, ink, left, "Start at Windows sign-in")
-	p.text(38, 298, 367, 19, 13, 400, muted, left, "Turn off before moving or deleting the app.")
+	hint := d.StartupHint
+	if hint == "" {
+		hint = "Your choice carries over to new versions."
+	}
+	p.text(38, 298, 367, 19, 13, 400, muted, left, hint)
 	p.target(4, 414, 277, 73, 37)
 	bg, fg, s := soft, muted, "Off"
 	if d.SignIn {
@@ -335,5 +458,10 @@ func (p *panel) controls(d displayState) {
 	p.button(3, 268, 461, 236, "Open results folder", true, false)
 	p.button(5, 20, 514, 236, "Status guide", true, false)
 	p.button(99, 268, 514, 236, "Exit & release memory", true, false)
-	p.text(18, 566, 488, 32, 13, 400, muted, centre, "Closing this window keeps VRAM Live running in the tray.")
+	if d.LastStop != "" {
+		p.box(20, 566, 484, 32, 8, 0x321e28)
+		p.text(28, 566, 468, 32, 13, 600, coral, centre, "Last stop    "+d.LastStop)
+	} else {
+		p.text(18, 566, 488, 32, 13, 400, muted, centre, fmt.Sprintf("Release limits    ·    GPU core %d °C    /    Memory %d °C", coreLimitC, memoryLimitC))
+	}
 }

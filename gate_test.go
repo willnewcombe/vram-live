@@ -14,7 +14,7 @@ import (
 func TestScan32(t *testing.T) {
 	for _, tc := range []struct{ mode, want, stop string }{
 		{"fault", diagnostic, ""}, {"loaded", diagnostic, ""}, {"late", active, ""}, {"newheld", active, ""},
-		{"inside", unverified, ""},
+		{"inside", unverified, ""}, {"shifted", unverified, ""}, {"shiftedescape", "", "outside hold"},
 		{"escaped", "", "outside hold"}, {"hot", "", "80 C"}, {"invalid", "", "injected"}, {"clean", "", "No baseline"}, {"wide", "", "outside the planned hold"},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
@@ -46,6 +46,9 @@ func TestScan32(t *testing.T) {
 				s.verifyPair(2, fs[5])
 				if len(s.owners) != heldBlocks || s.decision.mode != tc.want || s.loadedWords == 0 {
 					t.Fatal(s.decision, s.heavy, s.light)
+				}
+				if tc.mode == "shifted" && (s.selection.first != 369 || !s.unverified || !s.snapshot(time.Now()).Shifted || s.heavy.marginMatched != 2 || s.light.marginMatched != 2) {
+					t.Fatal(s.selection, s.heavy, s.light)
 				}
 				if tc.mode == "newheld" && s.secondAtDiscovery != 0 {
 					t.Fatal("not intermittent")

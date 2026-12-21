@@ -61,7 +61,8 @@ strong.unexpected { color: var(--amber) }
   background: currentColor; box-shadow: 0 0 14px currentColor;
 }
 .mast p { font-size: 15px; color: #cbdbed; max-width: 900px }
-.mast .meta { font-size:13px; color:var(--sub); margin-top:12px }
+.mast .meta, .mast .guide p { font-size: 13px; color: var(--sub) }
+.mast .meta { margin-top: 12px }
 .mast .flag { font-weight: 600; color: var(--state) }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #2b425d; margin-top: 19px; padding-top: 18px }
 .metrics div { padding-left: 22px; border-left: 1px solid #2b425d }
@@ -69,6 +70,20 @@ strong.unexpected { color: var(--amber) }
 .metrics dt { font-weight: 500 }
 .metrics dd { margin: 0; font-weight: 650; font-size: clamp(19px, 2vw, 28px); letter-spacing: -.03em }
 .metrics .missing { color: var(--sub); font-size: 19px; line-height: 2.1 }
+.history, .discovery { margin-top: 16px }
+.indices {
+  background: #101b2c; border-radius: 9px; padding: 8px 12px;
+  max-height: 8em; overflow: auto;
+}
+.indices code { font-size: 13px }
+.events, .milestones { display: grid; gap: 10px }
+.events { margin-top: 14px; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center }
+.events p:first-child { margin-top: 0 }
+.milestones { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.milestones div { padding: 10px 13px; background: #101b2c; border-radius: 10px }
+.milestones dd { margin: 2px 0 0 }
+.milestones span { display: block; font-size: 13px }
+.milestones span:last-child { color: var(--sub) }
 .core { color: var(--core) }
 .mem { color: var(--teal) }
 .secondary { color: var(--second) }
@@ -125,7 +140,8 @@ footer { margin-top: 16px; background: transparent }
 footer p:first-child { margin-top: 0 }
 code { color: #bfdaef; font-family: Consolas, monospace; font-size: .95em }
 @media (max-width: 1060px) {
-  .grid { grid-template-columns: minmax(0,1fr) }
+  .grid, .events { grid-template-columns: minmax(0,1fr) }
+  .events { gap: 12px }
   .cells span { height: 31px; font-size: 13px }
   .plot { max-width: 680px; margin-inline: auto }
 }
@@ -143,9 +159,13 @@ code { color: #bfdaef; font-family: Consolas, monospace; font-size: .95em }
   .plot text { font-size: 17px }
   .legend { gap: 6px 12px }
 }
+@media (max-width: 520px) {
+  .milestones { grid-template-columns: minmax(0, 1fr); gap: 6px }
+  .milestones dd { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline }
+}
 @media print {
   html { print-color-adjust: exact; -webkit-print-color-adjust: exact }
   main { width: 100%; padding-top: 0 }
   section, footer { break-inside: avoid }
-  .scroller { max-height: none }
+  .scroller, .indices { max-height: none }
 }

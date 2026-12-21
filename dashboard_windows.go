@@ -29,14 +29,15 @@ type monitorInfo struct {
 	Flags        uint32
 }
 type dashboard struct {
-	shell                       *trayShell
-	window                      uintptr
-	controls, visible, tracking bool
-	hover, focus, down          int
-	width, height               int
-	scene                       panel
-	state                       displayState
-	lastCaption                 string
+	shell              *trayShell
+	window             uintptr
+	tab                int
+	visible, tracking  bool
+	hover, focus, down int
+	width, height      int
+	scene              panel
+	state              displayState
+	lastCaption        string
 }
 
 var (
@@ -55,7 +56,7 @@ var (
 const (
 	windowStyle      = 0x00c00000 | 0x00080000 | 0x00020000 // caption, system menu, minimise button
 	dashboardMessage = 0x8000 + 24
-	shellClass       = "VRAMLiveTrayV32Window"
+	shellClass       = "VRAMLiveTrayV35Window"
 )
 
 func dpiMode() {
@@ -66,15 +67,16 @@ func dpiMode() {
 
 func (d *dashboard) init(t *trayShell, inst uintptr) error {
 	d.shell = t
+	d.tab = tabOverview
 	icon, _, _ := trayUser.NewProc("LoadIconW").Call(inst, 101)
 	arrow, _, _ := trayUser.NewProc("LoadCursorW").Call(0, 32512)
-	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel32"), Icon: icon, SmallIcon: icon, Cursor: arrow}
+	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel35"), Icon: icon, SmallIcon: icon, Cursor: arrow}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	atom, _, e := trayUser.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc)))
 	if atom == 0 {
 		return fmt.Errorf("dashboard class: %w", e)
 	}
-	caption := trayString(title32)
+	caption := trayString(title35)
 	h, _, e := trayUser.NewProc("CreateWindowExW").Call(0, atom, uintptr(unsafe.Pointer(caption)), windowStyle, 0, 0, 10, 10, 0, 0, inst, 0)
 	if h == 0 {
 		return fmt.Errorf("dashboard: %w", e)
@@ -122,7 +124,18 @@ func (d *dashboard) show() {
 	trayUser.NewProc("SetForegroundWindow").Call(d.window)
 	trayUser.NewProc("SetFocus").Call(d.window)
 }
+
+// Only a direct selection from the tray shows the panel. All other guide
+// navigation updates the existing window in place, without a modal dialog.
+func (d *dashboard) showGuide() {
+	d.tab, d.focus, d.hover, d.down = tabGuide, 0, 0, 0
+	d.show()
+}
+
 func (d *dashboard) hide() {
+	if d.tab == tabGuide {
+		d.tab = tabOverview
+	}
 	d.visible = false
 	d.down, d.hover, d.focus = 0, 0, 0
 	trayUser.NewProc("ShowWindow").Call(d.window, 0)
@@ -132,7 +145,7 @@ func (d *dashboard) update(s displayState) {
 		return
 	}
 	d.state = s
-	caption := title32 + "   ·   " + style(s.Status.code).caption
+	caption := title35 + "   ·   " + s.stateStyle().caption
 	if caption != d.lastCaption {
 		d.lastCaption = caption
 		setCaption.Call(d.window, uintptr(unsafe.Pointer(trayString(caption))))
@@ -143,7 +156,7 @@ func (d *dashboard) refresh() {
 	if !d.visible {
 		return
 	}
-	d.scene = makePanel(d.state, d.controls, d.focus, d.hover)
+	d.scene = makePanel(d.state, d.tab, d.focus, d.hover)
 	trayUser.NewProc("InvalidateRect").Call(d.window, 0, 0)
 }
 func (d *dashboard) paint(h uintptr) {
@@ -222,8 +235,12 @@ func (d *dashboard) invoke(id int) {
 	for _, action := range d.scene.Actions {
 		if action.ID == id {
 			switch id {
-			case tabOverview, tabControls:
-				d.controls = id == tabControls
+			case tabOverview, tabControls, tabGuide, 5, guideBack:
+				d.tab = targetTab(id)
+				d.hover = 0
+				if d.focus != 0 {
+					d.focus = d.tab
+				}
 				d.refresh()
 			case 99:
 				trayPost.Call(d.shell.hwnd, 0x10, 0, 0)
@@ -318,7 +335,14 @@ func (d *dashboard) proc(h, msg, w, l uintptr) uintptr {
 		}
 		switch w {
 		case 27:
-			d.hide()
+			if d.tab == tabGuide {
+				d.invoke(tabOverview)
+			} else {
+				d.hide()
+			}
+		case 0x70: // F1
+			d.focus = tabGuide
+			d.invoke(tabGuide)
 		case 9:
 			key, _, _ := trayUser.NewProc("GetKeyState").Call(16)
 			d.focus = d.scene.next(d.focus, key&0x8000 != 0)
@@ -326,10 +350,7 @@ func (d *dashboard) proc(h, msg, w, l uintptr) uintptr {
 		case 32, 13:
 			d.invoke(d.focus)
 		case 0x25, 0x27:
-			d.focus = tabOverview
-			if w == 0x27 {
-				d.focus = tabControls
-			}
+			d.focus = adjacentTab(d.tab, w == 0x25)
 			d.invoke(d.focus)
 		}
 		return 0

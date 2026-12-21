@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -241,7 +242,11 @@ func TestProcess(t *testing.T) {
 		}
 		t.Fatal(code, c.status)
 	}
+	c.dispatch("notify-ready", time.Now())
 	waitFor("partial", 45*time.Second)
+	if !c.deviceReady || c.readyRequested || !strings.Contains(c.notice, "Partial match") {
+		t.Fatal("missing preflight or requested readiness notification", c.deviceReady, c.readyRequested, c.notice)
+	}
 	// Confirm that a sleeping card releases the first process before a fresh one.
 	old := c.task
 	c.dispatch("sleep", time.Now())

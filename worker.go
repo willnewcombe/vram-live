@@ -24,7 +24,7 @@ func resultsBase() string {
 		root, err = os.UserHomeDir()
 		must(err)
 	}
-	return filepath.Join(root, "VRAM-Live32", "Results")
+	return filepath.Join(root, "VRAM-Live", "Results")
 }
 func (s *test) isIdle() (bool, string) {
 	free, total := s.mem()
@@ -43,10 +43,20 @@ func (s *test) isIdle() (bool, string) {
 // Utilisation is sampled. Another program could start between samples.
 func (s *test) waitForIdle() {
 	signalUI("wait", "Checking available VRAM and GPU activity")
+	announced := false
 	good := 0
 	for good < 4 {
 		s.sample()
 		idle, detail := s.isIdle()
+		if !announced {
+			// The tray now knows GPU identification, sensors and capacity
+			// checks succeeded. This is not a successful memory test.
+			signalUI("device-ready", "")
+			announced = true
+		}
+		if gameBusy() {
+			idle, detail = false, "Waiting for the desktop. Close games and full-screen apps."
+		}
 		if idle {
 			good++
 		} else {
@@ -67,6 +77,9 @@ func (s *test) mode() (string, string) {
 	if s.unverified {
 		if s.recheckResult != "" {
 			return "unverified", s.recheckResult
+		}
+		if len(s.held) == heldBlocks && s.selection.shifted() {
+			return "unverified", "Shifted hold. Stop GPU work and review the report."
 		}
 		return "unverified", "New error inside hold. Waiting for idle recheck."
 	}
@@ -90,7 +103,7 @@ func (s *test) extended(details *os.File, duration time.Duration) {
 	quiet := 0
 	for i := 0; i < 20 && quiet < 4; i++ {
 		s.rest(time.Second)
-		if free, _ := s.mem(); free >= 21056*mib && s.gpu.(interface{ load() int }).load() < 25 {
+		if free, _ := s.mem(); !gameBusy() && free >= 21056*mib && s.gpu.(interface{ load() int }).load() < 25 {
 			quiet++
 		} else {
 			quiet = 0
@@ -111,7 +124,7 @@ func (s *test) extended(details *os.File, duration time.Duration) {
 			break
 		}
 		s.rest(5 * time.Second)
-		if free, _ := s.mem(); free < 21056*mib || s.gpu.(interface{ load() int }).load() >= 25 {
+		if free, _ := s.mem(); gameBusy() || free < 21056*mib || s.gpu.(interface{ load() int }).load() >= 25 {
 			s.previousExtra = "GPU busy. Check did not finish."
 			s.extraStart = time.Time{}
 			return
@@ -157,7 +170,9 @@ func (w *watchSchedule) due(now time.Time) bool {
 func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
 	status := "deferred-busy"
 	tested, bad := 0, int64(0)
-	if idle {
+	if idle && !gameBusy() {
+		s.testingFresh = true
+		defer func() { s.testingFresh = false }()
 		s.stage = "Fresh sample"
 		if recheck {
 			s.stage = "Idle recheck"
@@ -180,6 +195,7 @@ func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
 	now := time.Now()
 	core, memory := s.temperatures()
 	printTo(fresh, "%s,%s,%d,%d,%d,%s,%.3f\n", now.Format(time.RFC3339), status, tested, bad, core, memory, now.Sub(s.start).Seconds())
+	s.timeline.fresh(status, tested)
 	if bad != 0 {
 		fail("Fresh memory failed outside the hold. Stop GPU work.")
 	}
@@ -228,7 +244,7 @@ func (s *test) revalidate(w *watchSchedule, details, fresh *os.File, now time.Ti
 		return false
 	}
 	s.check()
-	if idle, _ := s.isIdle(); !idle {
+	if idle, _ := s.isIdle(); !idle || gameBusy() {
 		w.idle(now, false)
 		return false
 	}
@@ -287,7 +303,7 @@ func (s *test) watch(details, fresh *os.File) {
 		s.check()
 		idle, _ := s.isIdle()
 		now := time.Now()
-		w.idle(now, idle)
+		w.idle(now, idle && !gameBusy())
 		changed := false
 		if !now.Before(w.nextCheck) {
 			previous, misses := s.decision.mode, w.misses
@@ -317,11 +333,25 @@ func (s *test) watch(details, fresh *os.File) {
 	}
 }
 
-func runSession(stop chan os.Signal, request <-chan struct{}) {
+func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMemory bool) {
 	g := openGPU()
 	defer g.close()
 	s := &test{gpu: g, owners: map[uintptr]bool{}, stop: stop, request: request}
-	s.waitForIdle()
+	s.autoScan = true
+	if cooling {
+		s.memAvailable = requireMemory
+		s.waitForCooling()
+	} else {
+		s.waitForIdle()
+	}
+	select {
+	case <-stop:
+		return
+	default:
+	}
+	if gameBusy() {
+		fail("Full-screen activity or desktop unavailable. Scan cancelled.")
+	}
 	s.start = time.Now()
 	s.dir = filepath.Join(resultsBase(), s.start.Format("20060102-150405.000"))
 	must(os.MkdirAll(filepath.Dir(s.dir), 0755))
@@ -359,6 +389,14 @@ func workerMain() {
 	defer func() {
 		if v := recover(); v != nil {
 			kind := "failed"
+			if trip, ok := v.(thermalTrip); ok {
+				kind = "heat-stop"
+				if trip.eligible {
+					kind = "thermal"
+				}
+				signalUI(kind, fmt.Sprintf("%d %d", trip.core, trip.memory))
+				return
+			}
 			if _, ok := v.(restartNeeded); ok {
 				kind = "lost"
 			}
@@ -367,7 +405,7 @@ func workerMain() {
 	}()
 	r := bufio.NewReader(os.Stdin)
 	line, e := r.ReadString('\n')
-	if e != nil || line != "VRAM3 start\n" {
+	if e != nil || (line != "VRAM3 start\n" && line != "VRAM3 cool\n" && line != "VRAM3 cool-memory\n") {
 		return
 	}
 	stop := make(chan os.Signal)
@@ -389,5 +427,5 @@ func workerMain() {
 		time.Sleep(8 * time.Second)
 		os.Exit(1)
 	}()
-	runSession(stop, request)
+	runSession(stop, request, line != "VRAM3 start\n", line == "VRAM3 cool-memory\n")
 }

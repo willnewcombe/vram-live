@@ -40,7 +40,10 @@ type block struct {
 }
 type observation struct{ count, mask, bins, first uint32 }
 type test struct {
-	exportBlocked bool
+	selectionFailed        bool
+	timeline               reportTimeline
+	autoScan, testingFresh bool
+	exportBlocked          bool
 	gpu
 	dir                                      string
 	history                                  [][]*block
@@ -389,6 +392,7 @@ func (s *test) scanRound(n int) bool {
 		return true
 	}
 	p, err := derivePlan(ds)
+	s.selectionFailed = err != nil
 	must(err)
 	s.selection = p
 	for i, d := range ds {

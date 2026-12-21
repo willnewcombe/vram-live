@@ -1,12 +1,34 @@
 # VRAM Live changes
 
+## [3.5 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.5.0-beta.1)
+
+- Open the **Status guide** from the dashboard with **F1** to see what to do next. The [online guide](docs/status-guide.md) covers each message in detail.
+- When an extra group of errors falls outside the usual range, VRAM Live can shift its selection within the same 2 GiB limit. A shifted hold remains **amber and unverified**. A new error in fresh memory still ends the session.
+- The local report shows the spread of discovery errors even when selection fails. Compare how many unexpected regions failed again under load and with the held buffers alone.
+- Coming from the [3.2 public beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.2.0-beta.1)? Review the [upgrade steps](docs/troubleshooting.md#how-do-i-upgrade). This release includes the status colours, heat alerts and automatic startup changes described below.
+
+## 3.4 beta test build
+
+- [Upgrade](docs/troubleshooting.md#how-do-i-upgrade) by exiting the old tray app and opening the new copy. You can leave the old sign-in switch alone.
+- **Start at Windows sign-in** now defaults to On after the first GPU and sensor checks. The app updates one recognised older entry in place and remembers an Off choice from 3.4 onwards. Windows can disable startup independently.
+- Track elapsed time and overall progress across both rounds. Choose **Notify when ready** from the tray for one silent notification if the scan reaches teal.
+- New reports share `%LOCALAPPDATA%\VRAM-Live\Results`. Older reports stay in place.
+
+## 3.3 beta test build
+
+- Both active holds now use teal. **Partial match** means the second region remains reserved but unconfirmed. You can try gaming cautiously. The evidence needed to confirm the second pattern has not changed.
+- Amber now means stop GPU work. It covers changed errors and a new temperature warning at 78 °C core or 92 °C memory. Red means there is no active hold. The release limits remain 80 °C core and 96 °C memory when available.
+- Heat alerts request silent Windows notifications and leave the game in focus. Windows may hide them. **Controls** keeps the last heat stop visible until you exit.
+- After an eligible heat stop during monitoring, [one automatic fresh scan](docs/troubleshooting.md#what-happens-after-a-heat-stop) can run once the PC is cool and idle. Pause cancels recovery. Fullscreen detection is best effort.
+- **Session history** in the local report shows temperature peaks and the timing of unexpected errors across a session.
+- 3.3 keeps its own results folder.
+
 ## [3.2 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.2.0-beta.1)
 
 - Open directly into the normal scan with a native dashboard. Startup at Windows sign-in stays optional and opens in the tray.
 - See memory usage, temperature history, scan progress and a map of all 128 held buffers. The hold grows from 1,792 MiB to 2,048 MiB.
 - Distinguish new errors in memory already held from errors in fresh memory. A new region inside a hold now prompts an amber warning and an idle recheck while the main evidence holds. Even a clean recheck leaves the warning in place. A fresh allocation error ends the hold.
 - Inspect the local HTML report alongside CSV data. If an open ZIP blocks an update, the next snapshot retries it.
-- [Upgrade instructions](docs/troubleshooting.md#how-do-i-upgrade-from-31) explain how to switch off the old copy before starting 3.2.
 
 ## [3.1 beta](https://github.com/willnewcombe/vram-live/tree/v3.1.0-beta.1)
 

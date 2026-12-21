@@ -21,6 +21,15 @@ type job struct {
 }
 
 func launchWorker(now time.Time) (*job, error) {
+	return launchMode(now, "VRAM3 start\n")
+}
+func launchCooling(now time.Time, requireMemory bool) (*job, error) {
+	if requireMemory {
+		return launchMode(now, "VRAM3 cool-memory\n")
+	}
+	return launchMode(now, "VRAM3 cool\n")
+}
+func launchMode(now time.Time, line string) (*job, error) {
 	exe, e := os.Executable()
 	if e != nil {
 		return nil, e
@@ -62,7 +71,7 @@ func launchWorker(now time.Time) (*job, error) {
 		}
 		_ = cmd.Wait()
 	}()
-	if _, e = io.WriteString(in, "VRAM3 start\n"); e != nil {
+	if _, e = io.WriteString(in, line); e != nil {
 		j.stop()
 		return nil, e
 	}
@@ -115,27 +124,38 @@ func (w *wakeClock) sample(stamp uint64, ok bool) bool {
 }
 
 type controller struct {
-	history                          [45]int
-	samples                          int
-	task                             *job
-	startJob                         func(time.Time) (*job, error)
-	status                           update
-	stats                            liveStats
-	reportSession                    string
-	flagged                          bool
-	notice                           string
-	due, last, lastWake, sleepAt     time.Time
-	paused, asleep, stopped, retried bool
+	startupHint                                      string
+	deviceReady, readyRequested                      bool
+	previewAt                                        time.Time
+	hot, warned, thermalUsed, cooling, requireMemory bool
+	lastStop                                         string
+	startCooling                                     func(time.Time, bool) (*job, error)
+	history                                          [45]int
+	samples                                          int
+	task                                             *job
+	startJob                                         func(time.Time) (*job, error)
+	status                                           update
+	stats                                            liveStats
+	reportSession                                    string
+	flagged                                          bool
+	notice                                           string
+	due, last, lastWake, sleepAt                     time.Time
+	paused, asleep, stopped, retried                 bool
 }
 
 func (c *controller) queue(now time.Time, delay time.Duration, detail string) {
+	c.readyRequested = false
 	c.task.stop()
 	c.due = now.Add(delay)
 	c.status = update{"queued", detail}
+	if c.cooling {
+		c.status = update{"cooling", "No memory held. Waiting for a cool, idle desktop."}
+	}
 }
 func (c *controller) failClosed(detail string) {
 	c.task.stop()
 	c.due = time.Time{}
+	c.cooling, c.hot = false, false
 	c.status = update{"failed", detail}
 	c.notice = "No valid hold. " + detail
 }
@@ -144,10 +164,42 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	}
 	c.task.heartbeat = now
+	if c.cooling {
+		switch u.code {
+		case "cooled":
+			c.cooling = false
+			c.status = update{"scan", u.detail}
+			c.stats = liveStats{}
+			c.samples = 0
+			c.history = [45]int{}
+			return
+		case "cooling":
+			c.status = u
+			return
+		case "stats", "failed", "ping":
+		case "lost":
+			c.failClosed("Cooling interrupted. Review before rescanning.")
+			return
+		default:
+			return
+		}
+	}
 	switch u.code {
+	case "device-ready":
+		if u.detail == "" && c.status.code == "wait" {
+			c.deviceReady = true
+		}
+		return
+	case "thermal", "heat-stop":
+		c.thermalStop(now, u.detail, u.code == "thermal")
+		return
 	case "stats":
 		if v, ok := readStats(u.detail); ok {
+			if c.cooling && (v.Session != "" || v.HeldMiB != 0) {
+				return
+			}
 			c.stats = v
+			c.updateHeat(v)
 			if v.CoreC > 0 {
 				if c.samples == len(c.history) {
 					copy(c.history[:], c.history[1:])
@@ -184,6 +236,9 @@ func (c *controller) accept(u update, now time.Time) {
 		if u.code == "unverified" && !c.flagged {
 			c.flagged = true
 			c.notice = "New errors inside the hold. Memory is still reserved. Close GPU apps for an idle check."
+			if c.stats.Shifted {
+				c.notice = "Shifted hold. Extra errors found. Stop GPU work and check the report."
+			}
 		}
 		if u.code == "weak" && c.status.code != "weak" {
 			c.notice = "Evidence changed. Stop GPU work and check the dashboard."
@@ -208,6 +263,7 @@ func (c *controller) wake(now time.Time) {
 	}
 	previouslyFailed := c.status.code == "failed"
 	c.retried = false
+	c.thermalUsed = c.cooling
 	c.queue(now, 12*time.Second, "Woke from sleep. Waiting for the GPU.")
 	c.notice = ""
 	if previouslyFailed {
@@ -219,7 +275,15 @@ func (c *controller) dispatch(event string, now time.Time) {
 	if c.stopped {
 		return
 	}
+	defer c.preview(now)
+	defer c.finishReadyRequest()
 	switch event {
+	case "notify-ready":
+		if c.canRequestReady() {
+			c.readyRequested = !c.readyRequested
+		}
+	case "preview":
+		c.previewAt = now.Add(previewDelay)
 	case "stop":
 		c.stopped = true
 		c.task.stop()
@@ -255,6 +319,12 @@ func (c *controller) dispatch(event string, now time.Time) {
 		c.due = time.Time{}
 		c.status = update{"paused", "Paused until you resume."}
 	case "resume", "rescan", "start":
+		if c.cooling && event == "rescan" {
+			return
+		}
+		if !c.cooling {
+			c.thermalUsed = false
+		}
 		c.paused = false
 		c.retried = false
 		if !c.asleep {
@@ -275,12 +345,12 @@ func (c *controller) dispatch(event string, now time.Time) {
 			// failure already sent and charge a retry to this same session.
 			j := c.task
 			for len(j.news) > 0 {
-				if u := <-j.news; u.code == "failed" {
+				if u := <-j.news; u.code == "failed" || u.code == "thermal" || u.code == "heat-stop" {
 					c.accept(u, now)
 				}
 			}
 			if !j.stopping {
-				if j.ended() || c.retried {
+				if j.ended() || c.retried || c.cooling {
 					c.failClosed("Monitoring interrupted. Review results before rescanning.")
 				} else {
 					c.retried = true
@@ -308,17 +378,34 @@ func (c *controller) dispatch(event string, now time.Time) {
 	}
 	if !c.paused && !c.asleep && c.task == nil && !c.due.IsZero() && !now.Before(c.due) {
 		c.due = time.Time{}
-		c.reportSession = ""
-		j, e := c.startJob(now)
+		var j *job
+		var e error
+		if c.cooling {
+			if c.startCooling == nil {
+				c.failClosed("Cooling monitor unavailable.")
+				return
+			}
+			j, e = c.startCooling(now, c.requireMemory)
+		} else {
+			c.reportSession = ""
+			j, e = c.startJob(now)
+		}
 		if e != nil {
 			c.failClosed(fmt.Sprintf("Could not start the GPU process. %v", e))
 			return
 		}
 		c.task = j
+		if !c.cooling {
+			c.deviceReady = false
+		}
 		c.stats = liveStats{}
 		c.samples = 0
 		c.history = [45]int{}
-		c.flagged = false
+		c.flagged, c.hot, c.warned = false, false, false
+		if c.cooling {
+			c.status = update{"cooling", "Waiting for a cool card and idle desktop."}
+			return
+		}
 		c.status = update{"wait", "Waiting for GPU activity to settle"}
 	}
 }

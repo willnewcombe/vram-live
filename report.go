@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.2 | Session report</title><style>`
+<title>VRAM Live 3.5 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,11 +29,18 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.2 beta</small></div>`
+</svg>VRAM Live <small>3.5 beta</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
 <p><b>Session files</b> &nbsp; <code>blocks.csv</code> and <code>errors.csv</code> describe scan results. <code>under-load.csv</code>, <code>probes.csv</code>, <code>monitor.csv</code> and <code>pairs.csv</code> record held checks. <code>fresh.csv</code> covers extra samples. <code>samples.csv</code> records temperatures and scan progress.</p></footer></main></body></html>`
+
+const reportGuide = `<details class="guide"><summary>What do the tray colours mean?</summary>
+<p><strong class="core">Blue · Waiting or testing</strong> &nbsp; Keep games and other GPU tests closed.</p>
+<p><strong class="mem">Teal · Active hold</strong> &nbsp; Both teal states reserve 2 GiB. A partial match means the second pattern is still unconfirmed. Neither state guarantees stability.</p>
+<p><strong class="unexpected">Amber · Warning</strong> &nbsp; Stop games and GPU tests. Check for heat, a changed pattern or extra errors inside the reserved memory.</p>
+<p><strong class="mismatch">Red · No valid hold</strong> &nbsp; Stop games and GPU tests. Read the stop reason and check the tray for cooldown or a new scan.</p>
+<p><strong>Grey · Paused or suspended</strong> &nbsp; No monitoring. If you paused manually, choose Resume scan when ready.</p></details>`
 
 // Replace closed, complete files in the same directory. An interrupted write
 // leaves the previous report readable. No network, browser scripts or GPU calls.
@@ -102,11 +109,15 @@ func (s *test) report(status string) {
 		weak = !main.credible()
 	}
 	s.writeOverview(&h, status, failedFresh, weak)
+	if len(rounds) > 0 {
+		s.writeDiscovery(&h, rounds[0])
+	}
+	s.timeline.writeHistory(&h)
 	h.WriteString(`<div class="grid">`)
-	s.writeHeldMap(&h)
 	writeTrends(&h, probes)
+	s.writeHeldMap(&h)
 	s.writeAssessment(&h)
-	writeFresh(&h, samples, rounds)
+	s.timeline.writeFresh(&h, samples, rounds)
 	for _, r := range rounds {
 		r.writeMap(&h)
 	}
@@ -124,31 +135,42 @@ func showTemp(t int) string {
 
 func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak bool) {
 	ended := !s.live && len(s.owners) == 0
+	// Status retains the worker's exact reason, including invalid sensor
+	// readings which could otherwise look like a temperature cutoff.
+	thermal := ended && (strings.HasPrefix(status, "GPU core reached ") || strings.HasPrefix(status, "VRAM reached "))
+	hot := nearLimit(s.telemetry.CoreC, s.telemetry.MemoryC)
+	degraded := s.unverified || s.decision.mode == unverified || s.telemetry.Unexpected > 0 || s.telemetry.Pending
 	colour, state, headline := "scan", "Verifying", "Verification in progress"
 	switch {
+	case thermal:
+		colour, state, headline = "fail", "Stopped · no valid hold", "Temperature limit reached"
 	case failedFresh:
 		colour, state, headline = "fail", "Failed · no valid hold", "Fresh memory returned errors"
+	case s.selectionFailed:
+		colour, state, headline = "fail", "Stopped · no valid hold", "Could not select a hold"
 	case s.caution:
 		colour, state, headline = "fail", "Stopped · no valid hold", "Validation failed"
 	case ended:
 		colour, state, headline = "end", "No active hold", "Session ended"
 	case weak:
-		colour, state, headline = "warn", "Rechecking", "Main pattern changed"
-	case s.unverified || s.decision.mode == unverified:
-		colour, state, headline = "warn", "Unverified", "Unexpected faults inside the hold"
+		colour, state, headline = "warn", "Degraded · stop GPU work", "Main pattern changed"
+	case degraded:
+		colour, state, headline = "warn", "Degraded · stop GPU work", "Unexpected faults inside the hold"
+	case hot:
+		colour, state, headline = "warn", "Temperature warning", "Near temperature limit"
 	case !s.extraStart.IsZero():
 		headline = "Extended check in progress"
 	case s.live && s.decision.mode == active:
-		colour, state, headline = "good", "Experimental hold", active
+		colour, state, headline = "good", "Active · experimental hold", active
 	case s.live && s.decision.mode == diagnostic:
-		colour, state, headline = "warn", "Partial match", "Second pattern unconfirmed"
+		colour, state, headline = "good", "Active · partial match", "Second pattern unconfirmed"
 	}
 	printTo(h, `<section class="mast %s"><div class="label">%s</div><h1>%s</h1>`, colour, state, headline)
 	// Routine updates repeat the state and the same tray reminder. Keep
 	// diagnostic and shutdown messages, including the precise stop reason.
 	if s.live && s.decision.mode != "" {
 		status = strings.TrimPrefix(status, s.decision.mode+". ")
-		if status == "Experimental. See tray for current status." || status == "Check the tray for current status." {
+		if status == "Experimental. See tray for current status." || status == "Check the tray for current status." || status == "Independent testing required." {
 			status = ""
 		}
 	}
@@ -156,35 +178,67 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		printTo(h, "<p>%s</p>", html.EscapeString(status))
 	}
 	switch {
+	case thermal:
+		if !s.timeline.lastReading.IsZero() {
+			printTo(h, `<p><strong>Stopped at %s</strong></p>`, s.timeline.lastReading.Format("02 Jan 2006, 15:04:05 Z07:00"))
+		}
+		h.WriteString(`<p class="flag">Stop GPU work and let the card cool. Check the tray for cooldown or a new scan.</p>`)
+		if failedFresh {
+			h.WriteString(`<p>Fresh memory also returned errors.</p>`)
+		}
 	case failedFresh:
-		h.WriteString(`<p class="flag">Stop GPU work. An error in a fresh allocation invalidates this hold.</p>`)
+		h.WriteString(`<p class="flag">Stop GPU work. A new buffer outside the hold returned errors, so this hold is invalid.</p>`)
+	case s.selectionFailed:
+		h.WriteString(`<p class="flag">Stop GPU work. The scan found no suitable group of buffers to reserve. Verification could not start.</p>`)
 	case s.caution:
 		h.WriteString(`<p class="flag">Stop external GPU tests. Discard this validation.</p>`)
-	case weak && !ended:
+	case ended:
+		// Keep past warnings out of the current action summary.
+	case weak:
 		h.WriteString(`<p class="flag">Stop GPU work. The latest main pattern no longer matches reliably.</p>`)
-	case s.unverified && s.live && s.telemetry.Pending:
-		h.WriteString(`<p class="flag">Memory stays reserved. Close GPU apps to let the idle recheck run. This session will remain unverified.</p>`)
-	case s.unverified:
-		h.WriteString(`<p class="flag">Stop external tests. This run remains unverified even after a clean recheck.</p>`)
+	case degraded && s.live && s.telemetry.Pending:
+		h.WriteString(`<p class="flag">Stop GPU work. The memory stays reserved for an idle recheck. This session will remain unverified.</p>`)
+	case degraded:
+		h.WriteString(`<p class="flag">Stop GPU work. This run remains unverified even after a clean recheck.</p>`)
+	case hot:
+		h.WriteString(`<p class="flag">Stop GPU work and let the card cool.</p>`)
+	case !s.extraStart.IsZero() || !s.live:
+		h.WriteString(`<p class="flag">Keep games and other GPU tests closed during verification.</p>`)
+	case s.decision.mode == diagnostic:
+		h.WriteString(`<p>The main pattern matched. VRAM Live reserved the predicted second region. Game stability remains uncertain.</p>`)
+	}
+	if colour == "good" && len(s.held) == heldBlocks && s.verifications > 0 {
+		h.WriteString(`<p class="flag">If the tray still shows an active teal hold, you can try gaming cautiously. Keep VRAM Live open. Stop if you see glitches, a driver reset or an amber or red warning.</p>`)
 	}
 	h.WriteString(`<dl class="metrics">`)
 	capacity := fmt.Sprintf("%d MiB", len(s.held)*size/mib)
 	if len(s.held)*size == 2048*mib {
 		capacity = "2 GiB"
 	}
-	printTo(h, `<div><dt>Selected memory</dt><dd>%s</dd></div>`, capacity)
+	memoryLabel := "Selected memory"
+	if ended && len(s.held) > 0 {
+		memoryLabel = "Released memory"
+	}
+	printTo(h, `<div><dt>%s</dt><dd>%s</dd></div>`, memoryLabel, capacity)
 	for _, v := range []struct {
 		label, class string
 		value        int
 	}{
 		{"GPU core", "core", s.telemetry.CoreC}, {"Memory", "mem", s.telemetry.MemoryC},
 	} {
-		if v.value <= 0 {
+		if v.value <= 0 || v.value > 150 {
 			v.class = "missing"
 		}
 		printTo(h, `<div><dt>%s</dt><dd class="%s">%s</dd></div>`, v.label, v.class, showTemp(v.value))
 	}
-	printTo(h, `<div><dt>Periodic probes</dt><dd>%d</dd></div></dl><p class="meta">Check the tray for current status. Temperatures are the last readings recorded by the worker.</p></section>`, s.liveProbes)
+	printTo(h, `<div><dt>Periodic probes</dt><dd>%d</dd></div></dl>`, s.liveProbes)
+	if ended {
+		h.WriteString(`<p class="meta"><strong>Historical snapshot.</strong> This session ended and released all its allocations. The readings and maps below describe that session only.</p>`)
+	} else {
+		h.WriteString(`<p class="meta">This snapshot does not update automatically. Check the tray for current status. Temperatures are the last readings recorded by the worker.</p>`)
+	}
+	h.WriteString(reportGuide)
+	h.WriteString(`</section>`)
 }
 
 func (s *test) writeHeldMap(h *bytes.Buffer) {
@@ -233,7 +287,9 @@ func (s *test) writeHeldMap(h *bytes.Buffer) {
 func (s *test) writeAssessment(h *bytes.Buffer) {
 	h.WriteString(`<section><h2>Verification pairs</h2>`)
 	printTo(h, `<p>%d completed &nbsp; · &nbsp; %d with a repeated secondary pattern</p>`, s.verifications, s.repeats)
-	if s.decision.mode != "" {
+	if !s.live && len(s.owners) == 0 && s.decision.mode != "" {
+		printTo(h, `<p class="summary">Assessment before release &nbsp; <strong>%s</strong></p>`, html.EscapeString(s.decision.mode))
+	} else if s.decision.mode != "" {
 		printTo(h, `<p class="summary">Last assessment &nbsp; <strong>%s</strong><br>%s</p>`, html.EscapeString(s.decision.mode), html.EscapeString(s.decision.reason))
 	}
 	if s.verifications > 0 {
@@ -243,6 +299,11 @@ func (s *test) writeAssessment(h *bytes.Buffer) {
 			printTo(h, `<tr><td>%s</td><td>%d / %d</td><td>%d / %d</td><td>%d</td><td>%d</td></tr>`, label, r.main.seen, r.main.bad, r.main.matched, r.main.bins, r.secondaryBins(), r.unexpected)
 		}
 		h.WriteString(`</tbody></table></div><p>Main columns show matches against discovery. Secondary and unexpected counts are failing 1 MiB regions inside the hold.</p>`)
+		if s.heavy.marginTotal > 0 && s.light.marginTotal > 0 {
+			printTo(h, `<p class="summary"><strong class="unexpected">Repeated margin errors</strong><br>Loaded <strong>%d / %d</strong> &nbsp; · &nbsp; Held alone <strong>%d / %d</strong></p>`,
+				s.heavy.marginMatched, s.heavy.marginTotal, s.light.marginMatched, s.light.marginTotal)
+			h.WriteString(`<p>The margin is the reserved space around the two expected patterns. Each count shows how many 1 MiB regions with errors there failed again. The session stays unverified even if all or none repeat.</p>`)
+		}
 	}
 	if len(s.held) > 0 {
 		printTo(h, `<p>Secondary buffers with discovery errors &nbsp; <strong>%d</strong></p>`, s.secondAtDiscovery)
