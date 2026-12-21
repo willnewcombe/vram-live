@@ -25,6 +25,9 @@ type job struct {
 func launchWorker(now time.Time) (*job, error) {
 	return launchMode(now, "VRAM3 start\n")
 }
+func launchLearning(now time.Time) (*job, error) {
+	return launchMode(now, "VRAM3 learn\n")
+}
 func launchAutomatic(now time.Time) (*job, error) {
 	return launchMode(now, "VRAM3 automatic\n")
 }
@@ -130,6 +133,9 @@ func (w *wakeClock) sample(stamp uint64, ok bool) bool {
 }
 
 type controller struct {
+	learnCard                                        worker.Stats
+	learnOption                                      bool
+	startLearning                                    func(time.Time) (*job, error)
 	automatic                                        bool
 	startAutomatic                                   func(time.Time) (*job, error)
 	startupHint                                      string
@@ -152,7 +158,7 @@ type controller struct {
 }
 
 func (c *controller) queue(now time.Time, delay time.Duration, detail string) {
-	c.readyRequested = false
+	c.readyRequested, c.learnOption = false, false
 	c.task.stop()
 	c.due = now.Add(delay)
 	c.status = update{"queued", detail}
@@ -175,6 +181,9 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	}
 	c.task.heartbeat = now
+	if c.learningEvent(u) {
+		return
+	}
 	if c.stats.ScanOnly {
 		switch u.code {
 		case "lost", "held", "partial", "weak", "unverified", "device-ready", "cooled":
@@ -223,31 +232,34 @@ func (c *controller) accept(u update, now time.Time) {
 		c.thermalStop(now, u.detail, u.code == "thermal")
 		return
 	case "stats":
-		if v, ok := worker.ReadStats(u.detail); ok {
-			if c.cooling && (v.Session != "" || v.HeldMiB != 0) {
-				return
+		v, ok := worker.ReadStats(u.detail)
+		if !ok || !c.validLearnUpdate(v) {
+			c.failClosed("Invalid worker readings. Stop GPU work and review the report.")
+			return
+		}
+		if c.cooling && (v.Session != "" || v.HeldMiB != 0) {
+			return
+		}
+		if c.stats.Model != "" && (v.Model != c.stats.Model || v.ScanOnly != c.stats.ScanOnly || v.TotalMiB != c.stats.TotalMiB) {
+			c.failClosed("GPU identity changed. Review before scanning again.")
+			return
+		}
+		c.stats = v
+		if v.ScanOnly {
+			c.deviceReady = false
+			c.readyRequested = false
+		}
+		c.updateHeat(v)
+		if v.CoreC > 0 {
+			if c.samples == len(c.history) {
+				copy(c.history[:], c.history[1:])
+				c.samples--
 			}
-			if c.stats.Model != "" && (v.Model != c.stats.Model || v.ScanOnly != c.stats.ScanOnly || v.TotalMiB != c.stats.TotalMiB) {
-				c.failClosed("GPU identity changed. Review before scanning again.")
-				return
-			}
-			c.stats = v
-			if v.ScanOnly {
-				c.deviceReady = false
-				c.readyRequested = false
-			}
-			c.updateHeat(v)
-			if v.CoreC > 0 {
-				if c.samples == len(c.history) {
-					copy(c.history[:], c.history[1:])
-					c.samples--
-				}
-				c.history[c.samples] = v.CoreC
-				c.samples++
-			}
-			if v.Session != "" {
-				c.reportSession = v.Session
-			}
+			c.history[c.samples] = v.CoreC
+			c.samples++
+		}
+		if v.Session != "" {
+			c.reportSession = v.Session
 		}
 		return
 	case "note":
@@ -292,10 +304,14 @@ func (c *controller) accept(u update, now time.Time) {
 // In particular PBT_APMRESUMESUSPEND may arrive minutes after the automatic
 // wake. It must not reset the retry budget or end a new scan.
 func (c *controller) wake(now time.Time) {
+	c.suspendLearning(now)
 	c.asleep = false
 	c.lastWake = now
 	c.sleepAt = time.Time{}
-	c.automatic = true
+	if c.learning() && c.status.code == "failed" {
+		return
+	}
+	c.automatic = !c.learning()
 	if c.stats.ScanOnly {
 		c.task.stop()
 		c.due = time.Time{}
@@ -323,6 +339,12 @@ func (c *controller) dispatch(event string, now time.Time) {
 	defer c.preview(now)
 	defer c.finishReadyRequest()
 	switch event {
+	case "learn":
+		c.beginLearning(now)
+	case "default":
+		if c.learning() && !c.asleep {
+			c.returnToDefault()
+		}
 	case "notify-ready":
 		if c.canRequestReady() {
 			c.readyRequested = !c.readyRequested
@@ -335,6 +357,7 @@ func (c *controller) dispatch(event string, now time.Time) {
 		c.due = time.Time{}
 		return
 	case "sleep":
+		c.suspendLearning(now)
 		if !c.asleep {
 			c.sleepAt = now
 		}
@@ -398,7 +421,7 @@ func (c *controller) dispatch(event string, now time.Time) {
 				}
 			}
 			if !j.stopping {
-				if j.ended() || c.retried || c.cooling || c.stats.ScanOnly {
+				if j.ended() || c.retried || c.cooling || c.stats.ScanOnly || c.learning() {
 					c.failClosed("Monitoring interrupted. Review results before rescanning.")
 				} else {
 					c.retried = true
@@ -437,7 +460,13 @@ func (c *controller) dispatch(event string, now time.Time) {
 			j, e = c.startCooling(now, c.requireMemory)
 		} else {
 			c.reportSession = ""
-			if c.automatic && c.startAutomatic != nil {
+			if c.learning() {
+				if c.startLearning == nil {
+					c.failClosed("Learn & hold unavailable.")
+					return
+				}
+				j, e = c.startLearning(now)
+			} else if c.automatic && c.startAutomatic != nil {
 				j, e = c.startAutomatic(now)
 			} else {
 				j, e = c.startJob(now)
@@ -451,7 +480,8 @@ func (c *controller) dispatch(event string, now time.Time) {
 		if !c.cooling {
 			c.deviceReady = false
 		}
-		c.stats = worker.Stats{}
+		c.stats = c.learnCard
+		c.learnOption = false
 		c.samples = 0
 		c.history = [45]int{}
 		c.flagged, c.hot, c.warned = false, false, false

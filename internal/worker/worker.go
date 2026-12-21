@@ -30,12 +30,21 @@ func ResultsBase() string {
 }
 func (s *test) isIdle() (bool, string) {
 	free, total := s.mem()
-	if free > total || (!s.telemetry.ScanOnly && total < 22*1024*mib) || total > 25*1024*mib {
+	if free > total || (!s.telemetry.ScanOnly && !s.telemetry.Learning && total < 22*1024*mib) || total > 25*1024*mib {
 		fail("Unexpected GPU memory capacity.")
 	}
 	load := s.gpu.(interface{ load() int }).load()
 	need := uint64(22912 * mib)
-	if s.telemetry.ScanOnly {
+	if s.telemetry.Learning {
+		if s.telemetry.ScanOnly || int(total/mib) != s.telemetry.TotalMiB {
+			fail("GPU capacity changed while learning.")
+		}
+		need = uint64(s.telemetry.minimumBlocks()*size + scanReserve)
+		if s.live {
+			// Regular idle samples leave at least 4 GiB free on every card.
+			need = max(4096*mib+256*mib, total*75/100-uint64(len(s.held))*size)
+		}
+	} else if s.telemetry.ScanOnly {
 		if s.live || s.telemetry.TotalMiB < 7680 || int(total/mib) != s.telemetry.TotalMiB {
 			fail("Unexpected diagnostic capacity.")
 		}
@@ -55,7 +64,7 @@ func (s *test) waitForIdle() {
 	for good < 4 {
 		s.sample()
 		idle, detail := s.isIdle()
-		if !announced && !s.telemetry.ScanOnly {
+		if !announced && !s.telemetry.ScanOnly && !s.telemetry.Learning {
 			// The tray now knows GPU identification, sensors and capacity
 			// checks succeeded. This is not a successful memory test.
 			signalUI("device-ready", "")
@@ -340,12 +349,18 @@ func (s *test) watch(details, fresh *os.File) {
 	}
 }
 
-func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMemory, automatic bool) {
+func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMemory, automatic, learning bool) {
 	g := openGPU()
 	defer g.close()
 	s := &test{gpu: g, owners: map[uintptr]bool{}, stop: stop, request: request}
 	profile, err := g.profile()
 	must(err)
+	if learning {
+		if automatic || cooling || requireMemory {
+			fail("Learn & hold requires its own session.")
+		}
+		profile.Learning, profile.ScanOnly = true, false
+	}
 	s.telemetry = profile
 	s.sendStats()
 	if profile.ScanOnly && (automatic || cooling) {
@@ -433,7 +448,7 @@ func Run() {
 	}()
 	r := bufio.NewReader(os.Stdin)
 	line, e := r.ReadString('\n')
-	if e != nil || (line != "VRAM3 start\n" && line != "VRAM3 automatic\n" && line != "VRAM3 cool\n" && line != "VRAM3 cool-memory\n") {
+	if e != nil || (line != "VRAM3 start\n" && line != "VRAM3 learn\n" && line != "VRAM3 automatic\n" && line != "VRAM3 cool\n" && line != "VRAM3 cool-memory\n") {
 		return
 	}
 	stop := make(chan os.Signal)
@@ -455,5 +470,5 @@ func Run() {
 		time.Sleep(8 * time.Second)
 		os.Exit(1)
 	}()
-	runSession(stop, request, line == "VRAM3 cool\n" || line == "VRAM3 cool-memory\n", line == "VRAM3 cool-memory\n", line == "VRAM3 automatic\n")
+	runSession(stop, request, line == "VRAM3 cool\n" || line == "VRAM3 cool-memory\n", line == "VRAM3 cool-memory\n", line == "VRAM3 automatic\n", line == "VRAM3 learn\n")
 }

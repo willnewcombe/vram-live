@@ -9,7 +9,7 @@ title: "[GPU] "
 ## Card and software
 
 - Desktop GeForce model and VRAM size
-- VRAM Live version and mode (Scan only or experimental hold)
+- VRAM Live version and mode (Scan only, Learn & hold or the default RTX 3090 Ti hold)
 - Windows version and NVIDIA driver version
 
 ## What did you see?

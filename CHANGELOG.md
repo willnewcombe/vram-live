@@ -1,5 +1,13 @@
 # VRAM Live changes
 
+## [3.7 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.7.0-beta.1)
+
+- **[Learn & hold](docs/status-guide.md#learn-and-hold)** lets any supported desktop RTX 30 or 40 series card try the workaround. The app learns which areas repeatedly return bad data during a fresh scan. It can keep up to four separate groups of suspect buffers in use while you play.
+- A teal **Learned hold active** requires the errors to repeat under load and with the held buffers alone. The fresh memory sample must stay clean. If the pattern changes or fresh memory fails, the learned hold ends.
+- The reservation scales with the amount tested, up to 2 GiB. An active learned hold starts over after a detected wake. No saved memory addresses are used.
+- Opening the app still starts **Scan only** or the original **RTX 3090 Ti** experiment. Learning is optional. [How it works](docs/how-it-works.md#automatic-fault-pattern-learning) explains its limits and why Windows can still move memory.
+- The new mode has simulation coverage only. It cannot guarantee a stable game or repair a card.
+
 ## [3.6 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.6.0-beta.1)
 
 - **One Windows download, two modes.** Eligible desktop GeForce RTX 30 and 40 series cards with 8 to 24 GB of VRAM can run the CUDA memory test. The app requires one CUDA-visible card with compute capability 8.6 or 8.9. Laptop GPUs are outside this beta.

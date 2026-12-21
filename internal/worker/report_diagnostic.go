@@ -67,6 +67,9 @@ func (s *test) writeDiagnostic(h *bytes.Buffer, status string, rounds []roundSum
 	switch {
 	case errorsFound:
 		h.WriteString(`<p class="flag">Stop games and GPU tests. Data read back from video memory differed from what the test wrote. Avoid critical GPU work and seek an independent hardware diagnosis.</p>`)
+		if complete {
+			h.WriteString(`<p>This test released all its memory. To try learning the error pattern, choose <strong>Controls → Learn &amp; hold</strong> for a separate experimental scan. Keep games closed.</p>`)
+		}
 	case !complete && !thermal:
 		h.WriteString(`<p class="flag">Review the stop reason before retrying. Save your work and close games and other GPU apps first.</p>`)
 	case complete:

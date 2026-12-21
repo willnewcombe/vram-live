@@ -1,11 +1,12 @@
-# VRAM Live 3.6 status guide
+# VRAM Live 3.7 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
 Click the tray icon beside the Windows clock to see **Overview**. Press **F1** for the in-app guide. Press **Esc** there to return. Start with the heading. The ring tracks progress during a scan and the amount reserved during a hold. The report is a snapshot.
 
-- **[Scan only](#scan-only)** on supported desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. One test ends with a report.
-- **[Experimental hold](#experimental-hold)** on the 24 GB RTX 3090 Ti. A matching pattern can lead to a second round and continued monitoring.
+- **[Scan only](#scan-only)** runs by default on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. One test ends with a report.
+- **[Learn & hold](#learn-and-hold)** is optional on all supported models after eligible results. Look for a repeatable pattern on your card.
+- **[Experimental hold](#experimental-hold)** runs by default on the 24 GB RTX 3090 Ti. It checks a specific pattern seen on one card.
 
 ## Scan only
 
@@ -19,11 +20,35 @@ Click the tray icon beside the Windows clock to see **Overview**. Press **F1** f
 | **Near temperature limit** · Amber | Stop GPU work and let the card cool. The app stops testing at 80 °C core or 96 °C memory when available. |
 | **Scan paused** or **Waiting for wake** | After waking, start a fresh scan manually if you need one. |
 
-**There is no teal result in Scan only.** When the test ends it frees its memory. You can exit via **Controls → Exit VRAM Live**. The app does not reserve suspect memory, keep testing during a game, set up startup or automatically retest after wake in this mode.
+**There is no teal result in Scan only.** When the test ends it frees its memory. You can exit via **Controls → Exit VRAM Live**. If **Errors detected** appears, you can choose the separate **Learn & hold** experiment below. Scan only never sets up automatic startup or a wake scan.
+
+## Learn and hold
+
+Close games and other GPU tests. Choose **Controls → Learn & hold** or right-click the tray icon and choose **Learn & hold**. This releases any current hold and starts a fresh test.
+
+- **After Scan only**, the option also appears on **Overview** when you see **Errors detected**.
+- **On the 3090 Ti**, learning is available after a failed pattern selection with observed errors, a **Shifted hold**, a **Partial match** or **Both patterns matched**. You can keep a working hold without trying learning.
+- If a scan was clean or incomplete, the GPU overheated or a fresh sample failed, check the report. Learning cannot turn that result into a hold.
+
+| Heading | What to do |
+| --- | --- |
+| **Learning your pattern** · Blue | Keep games closed. The app is looking for areas that keep returning bad data. |
+| **Testing fresh memory** · Blue | Wait. The app is checking the rest of the sample and whether the reserved buffers still show the same errors. |
+| **Learned hold active** · Teal | You can try a game cautiously. Keep the tray app running. The suspect areas repeated their errors in two checks and the fresh sample was clean. Windows can still move memory. |
+| **Near temperature limit** · Amber | Stop GPU work and let the card cool. The same temperature limits apply to all modes. |
+| **No valid hold** · Red | Stop GPU work. Read the reason on **Overview** and check **View report** if available. [Why did learning stop?](troubleshooting.md#why-did-learning-stop) |
+
+Right-click the tray icon while learning and choose **Notify when ready** for a single silent alert at teal. Windows can suppress notifications.
+
+**Stop on any glitch, driver reset, amber or red warning.** Learning has no partial match. The app stops if the pattern no longer matches, fresh memory fails or the card reaches a temperature cutoff.
+
+**Pause & release** ends the hold. **Rescan when idle** starts learning again from scratch. Sleep discards the hold. An active learned hold starts learning again on a detected wake when idle. If the scan was interrupted, paused or failed, start again manually after checking the reason. Check the new result before playing.
+
+**Controls → Return to default** releases the memory and pauses. Choose **Resume scan** to start your card’s usual test. The next app launch always uses the default mode. Learning does not change sign-in settings and has no 60-minute check.
 
 ## Experimental hold
 
-The rest of this guide applies only to the **RTX 3090 Ti 24 GB**.
+The following headings cover the original **RTX 3090 Ti 24 GB** mode.
 
 **Can I play?** Only consider it when **Overview** shows a teal **Partial match** or **Both patterns matched**. Keep VRAM Live running. Stop if you see a glitch, a driver reset or an amber or red warning. Even teal cannot guarantee a stable game.
 
@@ -68,7 +93,7 @@ Both states keep 2 GiB allocated, plus overhead. You can close the dashboard wit
 
 Common reasons for **No valid hold** include the following.
 
-- **No matching pattern.** The scan couldn't reproduce this particular pattern. A previous OCCT error still matters.
+- **No matching pattern.** The scan couldn't reproduce this particular pattern. A previous OCCT error still matters. If the scan found errors, check whether [Learn & hold](#learn-and-hold) is available.
 - **Errors outside the planned range.** The selection rules couldn't fit the evidence into a 2 GiB hold with the required margins, or an isolated error didn't qualify for a shift. A chunk number counts allocations within this scan. It cannot identify a damaged chip.
 - **Fresh memory error.** Memory allocated separately from the hold returned a wrong value. Stop GPU work and inspect **Fresh memory** in the report.
 - **Sensor or device error.** Check the [hardware requirements](../README.md#will-it-work-on-my-pc) and the specific message. A memory sensor that was never available shows **N/A**. Losing a previously available reading stops the check.
@@ -82,6 +107,6 @@ Avoid repeatedly rescanning just to get teal. Keep important data backed up and 
 
 ## If the status changed mid-game
 
-Close the game if the app warned or the graphics glitched. Check **Controls → Open results folder**, choose the folder for the time you played and open `Report.html`. A new scan gets its own folder. The session history helps you compare when temperatures rose and errors appeared. Timing alone cannot explain the crash.
+Close the game if the app warned or the graphics glitched. Check **Controls → Open results folder**, choose the folder for the time you played and open `Report.html`. A new scan gets its own folder. In the original 3090 Ti mode, the session history lets you compare temperature rises with errors. Timing alone cannot explain the crash.
 
 Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cannot stop a game for you. [What to share in a public issue](troubleshooting.md#where-are-my-logs-and-what-should-i-share)

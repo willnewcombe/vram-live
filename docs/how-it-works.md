@@ -2,7 +2,9 @@
 
 [First run](../README.md#first-run) · [Status guide](status-guide.md) · [Troubleshooting](troubleshooting.md) · [Build and test](../CONTRIBUTING.md)
 
-On the 24 GB RTX 3090 Ti, VRAM Live tries to keep games away from memory that repeatedly returns incorrect data. It does this by keeping the suspect allocations in use while you play. This is the **experimental hold**. The app checks for errors again in fresh allocations to see whether the problem still shows up elsewhere.
+If a game stores a texture in faulty video memory, you might see a flicker or coloured squares instead. VRAM Live tries to occupy the suspect memory before the game needs it. It keeps those buffers allocated while you play. This is a **hold**.
+
+The **[Learn & hold](#automatic-fault-pattern-learning)** experiment learns which areas fail on your own card. The **[original 3090 Ti hold](#what-runs-automatically)** looks for a particular pattern first seen on one card. Both check fresh allocations for errors while keeping the suspect ones occupied.
 
 Every supported card starts with the same test. VRAM Live allocates video memory through CUDA, writes known patterns and reads them back. A mismatch means the test read a different value from the one it expected. It can reveal corruption during a test without explaining a particular game crash.
 
@@ -12,11 +14,31 @@ The Windows 11 x64 build needs one CUDA-visible desktop NVIDIA GeForce RTX 30 or
 
 **One round** combines four CPU passes and 64 GPU sweeps. VRAM Live uses its own 16 MiB buffers, aiming to test up to 85% of the reported VRAM while leaving at least 2 GiB free. Other apps and the driver can reduce the amount available. Each sweep checks one pattern across the sample. More sweeps test more patterns, with no guarantee of touching every physical memory location.
 
-**Scan only** runs that round on eligible cards other than the 24 GB RTX 3090 Ti. The test needs enough free space for at least half the reported VRAM plus the 2 GiB reserve. Open the app manually with games and other GPU tests closed. It waits for the GPU to be idle, tests once, releases the buffers and leaves a local report. There is no sign-in registration, automatic wake scan, hold or background monitoring in this mode. [Interpret the results](status-guide.md#scan-only).
+**Scan only** is the default on eligible cards other than the 24 GB RTX 3090 Ti. The test needs enough free space for at least half the reported VRAM plus the 2 GiB reserve. Open the app manually with games and other GPU tests closed. It waits for the GPU to be idle, tests once, releases the buffers and leaves a local report. There is no sign-in registration, automatic wake scan, hold or background monitoring in this mode. [Interpret the results](status-guide.md#scan-only).
 
-**Experimental hold** is specific to the 24 GB RTX 3090 Ti. On one card, a group of errors kept returning within a predictable span of allocations. Keeping those buffers allocated might leave fewer errors in the remaining memory. The app tests that idea by checking freshly allocated memory while the suspect buffers are still in use. Matching rules from one card may fail on another. Even an error-free fresh sample cannot show what memory a game will receive.
+**The original experimental hold** is the default on the 24 GB RTX 3090 Ti. On one card, a group of errors kept returning within a predictable span of allocations. Keeping those buffers allocated might leave fewer errors in the remaining memory. The app tests that idea by checking freshly allocated memory while the suspect buffers are still in use. Matching rules from one card may fail on another. Even an error-free fresh sample cannot show what memory a game will receive.
 
 **A buffer index is an allocation number.** It cannot tell you a chip number or physical page address. The Windows GPU memory manager and driver can change the physical backing of an allocation. Even when the app finds the same error twice, it cannot fence off that address for a game. A failed match or a clean sample cannot rule out faulty hardware.
+
+## Automatic fault-pattern learning
+
+**[Learn & hold](status-guide.md#learn-and-hold)** is optional on every eligible card. It starts a new session and releases any previous hold. The app does the matching locally using repeat counts and comparisons. There is no downloaded model or saved list of bad addresses. The previous test only determines whether the option is available. Its buffer numbers never direct a later scan.
+
+### What counts as a pattern?
+
+1. **Find repeatable errors.** The app runs four CPU passes and 64 GPU sweeps. It tracks failures in 1 MiB regions inside each 16 MiB buffer. Every failing region must fail on at least 16 GPU sweeps, including at least four in each half. If a fault only appears in a CPU pass, the app cannot confirm it. A single weak region can stop selection even if another fails constantly.
+2. **Check the spread.** Reserve the failing buffers and at least four neighbouring buffers on each side in allocation order. Overlapping margins join into one group. The maximums are four groups, 16 failing buffers and 128 affected regions. A failure too close to the edge of the sample also stops selection.
+3. **Set a budget.** Take one tenth of the number of buffers tested, rounded down, up to 128 buffers (2 GiB). If all the failures and margins fit, use the remaining slots for the nearest neighbours. The selected buffers can come from separate parts of the sample. Nothing is dropped to force a fit.
+4. **Test fresh memory.** The next round needs a fresh sample at least 90% as large as the first. A single error in fresh memory ends the attempt. During the GPU sweeps the app checks the retained buffers under load, then checks them alone for another 64 sweeps.
+5. **Compare both checks with discovery.** Each region must meet the same repeat thresholds in both checks. Each check must share at least one failing sweep with discovery in each half, and the buffer’s combined mask of changed bits must match. Missing evidence, a new error or an inconsistent result prevents a teal hold. The mask covers the whole buffer. It cannot identify individual damaged chips.
+
+For example, a sample of 800 buffers gives an 80-buffer budget (1,280 MiB). If only two buffers fail, the other 78 are reserve. **Most of the hold can be spare memory.** The second round must test at least 720 fresh buffers.
+
+### While you play
+
+A teal **Learned hold active** means the checks above passed in this session. Keep the tray app running. The first full recheck of the held buffers starts after about 30 seconds. Subsequent checks run about once a minute. The app spaces out all 64 sweeps during monitoring, but you may still notice a dip in frame rate. Every five minutes it tries a 256 MiB fresh sample if the GPU has been idle and there’s enough room. Skipped samples give no evidence about memory health. A changed pattern or an error in fresh memory ends the hold. Stop if you see a glitch, a driver reset or an amber or red warning. Windows can still move the underlying memory.
+
+Sleep ends the hold. If a learned hold was active, a detected wake starts learning from scratch when idle. An interrupted scan, failed session or manual pause needs a manual restart. **Return to default** releases the buffers and pauses. The next app launch uses your card’s normal mode. Learning does not register itself at sign-in, offer a 60-minute check or automatically retry a heat stop.
 
 ## Sign-in and upgrades on the RTX 3090 Ti
 
@@ -28,9 +50,11 @@ An Off choice made in 3.4 or later persists across upgrades. Earlier versions le
 
 ## Reading the hold dashboard
 
-During a 3090 Ti scan, **Overview** shows elapsed time and overall progress. The two bars track discovery and verification. The overall count covers 136 sweeps. The counter in the ring starts again for the verification round. Individual sweeps take different amounts of time. Right-click the tray icon and choose **Notify when ready** for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
+In **Learn & hold**, the map shows **Suspect** and **Reserve** buffers in selection order. A gap can separate two groups. Hover numbers count the items in the selection. The report shows their original discovery numbers. **Controls** shows matching 1 MiB regions, suspect buffers and fault groups.
 
-The map shows the 128 selected buffers in allocation order. Hover to see a buffer number and its role. Each tile represents 16 MiB. **Main**, **Second** and **Extra** mark observed errors. **Reserve** marks the other selected buffers. A tile can contain more than one faulty 1 MiB region. A buffer number is meaningful only within its session. The map keeps earlier observations, even when a later probe is quiet.
+During a default 3090 Ti scan, **Overview** shows elapsed time and overall progress. The two bars track discovery and verification. The overall count covers 136 sweeps. The counter in the ring starts again for the verification round. Individual sweeps take different amounts of time. Right-click the tray icon and choose **Notify when ready** for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.
+
+In the default 3090 Ti mode the map shows 128 selected buffers in allocation order. Hover to see a buffer number and its role. Each tile represents 16 MiB. **Main**, **Second** and **Extra** mark observed errors. **Reserve** marks the other selected buffers. A tile can contain more than one faulty 1 MiB region. A buffer number is meaningful only within its session. The map keeps earlier observations, even when a later probe is quiet.
 
 **Controls** shows the most recent main and secondary counts and the highest number of unexpected 1 MiB regions seen together. The short graph beside GPU core shows recent readings. A missing memory temperature sensor displays as N/A. Use Tab, Shift+Tab, Enter or Space for keyboard controls and the left and right arrows to switch tabs. Press F1 for the status guide.
 
@@ -38,7 +62,7 @@ The map shows the 128 selected buffers in allocation order. Hover to see a buffe
 
 ## What runs automatically
 
-These steps apply only to the 24 GB RTX 3090 Ti.
+These steps describe the default hold on a 24 GB RTX 3090 Ti. For the optional mode on any eligible card, see [automatic fault-pattern learning](#automatic-fault-pattern-learning).
 
 - **Discovery** uses the first 68 sweeps to look for a repeatable group of errors. The main pattern needs at least three strongly failing buffers within a 13-buffer window.
 - **Selection** normally keeps 128 consecutive 16 MiB buffers, from 28 before the first strong match through 99 after it. The secondary prediction covers positions 53 to 56 after that match. The selected buffers total 2 GiB, plus driver and application overhead.
@@ -60,7 +84,7 @@ These steps apply only to the 24 GB RTX 3090 Ti.
 
 VRAM Live requests silent Windows tray notifications for heat warnings and releases. Windows may suppress them. Automatic alerts leave the foreground window alone. VRAM Live cannot stop other apps or guarantee a warning before temperatures reach a cutoff. **Controls** keeps the last heat stop visible until the app exits.
 
-During normal 3090 Ti monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. The replacement waits for 60 seconds of cool readings with at least 22,912 MiB free, less than 25% GPU load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
+During default 3090 Ti monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. The replacement waits for 60 seconds of cool readings with at least 22,912 MiB free, less than 25% GPU load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
 
 Pause cancels recovery. A second heat stop cannot keep the app in a retry loop. Heat during discovery, verification or an extended test, fresh allocation errors and sensor failures do not trigger this recovery. A memory sensor that was never available leaves a gap in monitoring. Losing a previously available reading stops the check.
 
@@ -72,7 +96,9 @@ The Windows worker checks the shell's activity state and the foreground window's
 
 Choose **View report** for a local HTML snapshot. Refresh an already open report to see new snapshots. In **Scan only**, look for the amount tested, sweeps and mismatches.
 
-For a **3090 Ti hold**, use **Discovery summary** to compare the failing buffers with the usual selection. A chunk index reflects the order of allocations in one scan. A mismatch count can include repeated failures at the same location. For a completed pair, **Repeated margin errors** compares the extra 1 MiB regions seen at discovery with those that failed again under load and with the held buffers alone.
+For **Learn & hold**, compare **Selected memory** with **Affected buffers**. Open **Discovery errors by region** to see how often each region failed in each half. Under **Repeat checks**, look for missing matches or unexpected regions. A report records a moment in the session. Open **Overview** for the live status.
+
+For a **default 3090 Ti hold**, use **Discovery summary** to compare the failing buffers with the usual selection. A chunk index reflects the order of allocations in one scan. A mismatch count can include repeated failures at the same location. For a completed pair, **Repeated margin errors** compares the extra 1 MiB regions seen at discovery with those that failed again under load and with the held buffers alone.
 
 **Session history** shows peak temperature readings and, when present, the first, highest and last counts of unexpected regions inside the hold. **Temperature & faults** aligns temperatures with secondary and unexpected fault counts by probe. Probe durations and sweep counts vary. A correlation cannot prove that heat caused an error.
 
@@ -80,7 +106,7 @@ For a **3090 Ti hold**, use **Discovery summary** to compare the failing buffers
 
 CSV files record scan chunks, error masks, held probes, temperature samples and verification results. External OCCT and game results are separate. The app does not upload logs. Reports can contain timestamps and diagnostic messages. Review them before sharing. Keep personal results out of version control.
 
-For an independent comparison on the 3090 Ti, wait until scanning has finished and review the status first. Record external test settings, duration, error count and tray status. If the hold is unverified or the main pattern has changed, stop external tests and inspect the report. A clean sample cannot cover every physical memory location.
+For an independent comparison, wait until scanning has finished and review the status first. Record external test settings, duration, error count and tray status. If the hold is unverified or the main pattern has changed, stop external tests and inspect the report. A clean sample cannot cover every physical memory location.
 
 ## Where to inspect the code
 
@@ -89,7 +115,8 @@ For an independent comparison on the 3090 Ti, wait until scanning has finished a
 | What changes at Windows sign-in? | [Upgrade and sign-in rules](../internal/startup/startup.go), [Windows settings](../internal/startup/preferences_windows.go), [tray actions](../cmd/vram-live/main_windows.go) |
 | Which device is opened? | [Windows CUDA and NVML calls](../internal/worker/device_windows.go) |
 | What gets written and checked? | [Scan engine](../internal/worker/engine.go), [CUDA kernel](../internal/worker/gpu/mem.cu) |
-| Which buffers stay allocated? | [Selection and evidence checks](../internal/worker/gate.go) |
+| How does learning choose buffers? | [Selection and evidence checks](../internal/worker/learn.go), [live verification](../internal/worker/learning_session.go) |
+| How does the default 3090 Ti hold choose buffers? | [Selection and evidence checks](../internal/worker/gate.go) |
 | What if errors reappear? | [Fresh samples](../internal/worker/fresh.go), [worker](../internal/worker/worker.go), [replay tests](../internal/worker/replay_test.go) |
 | What happens on sleep or restart? | [Supervisor](../cmd/vram-live/supervisor.go), [session management](../internal/worker/session.go) |
 | How does heat recovery work? | [Temperature limits and cooldown](../internal/worker/temperature.go), [tray recovery](../cmd/vram-live/temperature.go), [Windows activity checks](../internal/desktop/activity_windows.go) |

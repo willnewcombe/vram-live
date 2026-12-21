@@ -249,7 +249,7 @@ func TestStartupDecodeString(t *testing.T) {
 }
 
 func TestStartupRememberedUpgrade(t *testing.T) {
-	for _, version := range []string{"34", "35"} {
+	for _, version := range []string{"34", "35", "36"} {
 		t.Run(version, func(t *testing.T) {
 			for _, slot := range append([]string{freshSlot}, oldSlots[:]...) {
 				m := &startupStore{values: map[string]string{slot: `"C:\Apps\VRAM-Live` + version + `.exe" --login`, choiceField: "on|" + slot}}

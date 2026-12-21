@@ -30,6 +30,7 @@ type gpu interface {
 	temp() int
 }
 type block struct {
+	trace            learningTrace
 	ptr              uintptr
 	id, round, index int
 	hits, checks     int
@@ -40,6 +41,8 @@ type block struct {
 }
 type observation struct{ count, mask, bins, first uint32 }
 type test struct {
+	learned                learnedPlan
+	loadedTrace            []learningTrace
 	diagnosticComplete     bool
 	diagnosticFailures     int
 	selectionFailed        bool
@@ -292,6 +295,9 @@ func (s *test) scanRound(n int) bool {
 	if s.telemetry.ScanOnly && (n != 1 || len(s.held) > 0 || int(t/mib) != s.telemetry.TotalMiB) {
 		fail("Unexpected diagnostic allocation state.")
 	}
+	if s.telemetry.Learning {
+		s.checkLearningRound(n, t)
+	}
 	if f < scanReserve || f > t || t > 25*1024*mib {
 		fail("Unexpected memory budget")
 	}
@@ -319,7 +325,13 @@ func (s *test) scanRound(n int) bool {
 	}
 	s.history = append(s.history, ds)
 	fmt.Printf("\nRound %d | %.2f GiB | %d chunks | %d MiB already held\n", n, float64(len(ds))/64, len(ds), len(s.held)*16)
-	if free, _ := s.mem(); free < scanReserve || len(ds) < s.telemetry.minimumBlocks() || len(ds)*100 < len(s.history[0])*90 {
+	minimum := s.telemetry.minimumBlocks()
+	if s.telemetry.Learning && n == 2 {
+		// Up to a tenth of discovery is still owned. The same 90% coverage
+		// rule applies even if discovery was right at the minimum sample.
+		minimum = (len(s.history[0])*9 + 9) / 10
+	}
+	if free, _ := s.mem(); free < scanReserve || len(ds) < minimum || len(ds)*100 < len(s.history[0])*90 {
 		fail("Inadequate free memory for comparable coverage. Close other apps.")
 	}
 	// Use the same native write/verify batch for retained and new buffers.
@@ -330,6 +342,9 @@ func (s *test) scanRound(n int) bool {
 		fail("Combined GPU batch exceeds metadata capacity")
 	}
 	s.full = make([]uint32, len(s.held))
+	if s.telemetry.Learning {
+		s.loadedTrace = make([]learningTrace, len(s.held))
+	}
 
 	var total int64
 	s.loadedWords = 0
@@ -356,6 +371,9 @@ func (s *test) scanRound(n int) bool {
 			combined := s.native(batch, p, 0)
 			out = combined[:len(ds)]
 			for i, o := range combined[len(ds):] {
+				if s.telemetry.Learning {
+					s.loadedTrace[i].add(p, o)
+				}
 				s.full[i] |= o.bins
 				s.loadedWords += int64(o.count)
 				if o.count > 0 {
@@ -364,6 +382,9 @@ func (s *test) scanRound(n int) bool {
 				}
 			}
 			for i, o := range out {
+				if s.telemetry.Learning && n == 1 {
+					ds[i].trace.add(p, o)
+				}
 				if o.count > 0 {
 					ds[i].gpuHits |= uint64(1) << p
 				}
@@ -383,6 +404,10 @@ func (s *test) scanRound(n int) bool {
 		}
 	}
 	fmt.Println()
+	if s.telemetry.Learning && n == 1 {
+		s.selectLearned(ds)
+		return false
+	}
 	// A diagnostic finishes here, even if the result looks exactly like
 	// the 3090 Ti fingerprint. No plan selection or background probing.
 	if s.telemetry.ScanOnly {
@@ -423,6 +448,9 @@ func (s *test) scanRound(n int) bool {
 	}
 	p, err := derivePlan(ds)
 	s.selectionFailed = err != nil
+	if s.selectionFailed {
+		signalUI("learn-option", "")
+	}
 	must(err)
 	s.selection = p
 	for i, d := range ds {

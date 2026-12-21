@@ -15,7 +15,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.6 beta"
+const appTitle = "VRAM Live 3.7 beta"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -76,7 +76,7 @@ func application() {
 		return
 	}
 	started := false
-	c := controller{automatic: login, startJob: launchWorker, startAutomatic: launchAutomatic, startCooling: launchCooling}
+	c := controller{automatic: login, startJob: launchWorker, startLearning: launchLearning, startAutomatic: launchAutomatic, startCooling: launchCooling}
 	err := runTray(func(kind string, id int) trayView {
 		started = true
 		if kind == "command" {
@@ -92,6 +92,10 @@ func application() {
 				if c.display(signIn.Enabled(), false).CanRescan {
 					kind = "rescan"
 				}
+			case learnID:
+				kind = "learn"
+			case returnDefaultID:
+				kind = "default"
 			case 3:
 				if err := openResults(); err != nil {
 					c.notice = err.Error()
@@ -126,7 +130,7 @@ func application() {
 					}
 				}
 			case 10:
-				if c.holdProfile() {
+				if c.holdProfile() || c.learning() {
 					kind = "notify-ready"
 				}
 			case 9:

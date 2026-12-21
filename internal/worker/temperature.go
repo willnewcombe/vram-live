@@ -64,7 +64,7 @@ func (s *test) temperatures() (int, string) {
 	memory := s.telemetry.MemoryC
 	if core >= CoreLimitC || memory >= MemoryLimitC {
 		// Scan failures and other outstanding errors need deliberate review.
-		recoverable := s.live && s.extraStart.IsZero() && !s.caution && !s.testingFresh
+		recoverable := !s.telemetry.Learning && s.live && s.extraStart.IsZero() && !s.caution && !s.testingFresh
 		s.caution = true
 		panic(thermalTrip{core, memory, recoverable})
 	}

@@ -56,7 +56,7 @@ var (
 const (
 	windowStyle      = 0x00c00000 | 0x00080000 | 0x00020000 // caption, system menu, minimise button
 	dashboardMessage = 0x8000 + 24
-	shellClass       = "VRAMLiveTrayV36Window"
+	shellClass       = "VRAMLiveTrayV37Window"
 )
 
 func dpiMode() {
@@ -70,7 +70,7 @@ func (d *dashboard) init(t *trayShell, inst uintptr) error {
 	d.tab = tabOverview
 	icon, _, _ := trayUser.NewProc("LoadIconW").Call(inst, 101)
 	arrow, _, _ := trayUser.NewProc("LoadCursorW").Call(0, 32512)
-	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel36"), Icon: icon, SmallIcon: icon, Cursor: arrow}
+	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel37"), Icon: icon, SmallIcon: icon, Cursor: arrow}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	atom, _, e := trayUser.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc)))
 	if atom == 0 {
@@ -241,6 +241,10 @@ func (d *dashboard) invoke(id int) {
 				if d.focus != 0 {
 					d.focus = d.tab
 				}
+				d.refresh()
+			case learnID, returnDefaultID:
+				d.tab, d.focus, d.hover = tabOverview, 0, 0
+				d.shell.event("command", id)
 				d.refresh()
 			case 99:
 				trayPost.Call(d.shell.hwnd, 0x10, 0, 0)

@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.6 beta
+# Troubleshooting VRAM Live 3.7 beta
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -9,10 +9,10 @@
 A broken texture, a flicker or a DirectX crash is a symptom. VRAM Live can answer a narrower question. **Did a buffer return the same values the test wrote?** It cannot identify the cause of a particular crash.
 
 1. Save your work. Close games, OCCT, benchmarks and fullscreen apps. [Check your GPU and get the Windows ZIP](../README.md#will-it-work-on-my-pc).
-2. Extract the ZIP. Open **VRAM-Live36.exe** and wait for the automatic test when the GPU is idle. Keep other GPU apps closed. Press **F1** for the status guide.
+2. Extract the ZIP. Open **VRAM-Live37.exe** and wait for the automatic test when the GPU is idle. Keep other GPU apps closed. Press **F1** for the status guide.
 3. Open **View report**. Check the amount tested, how many sweeps finished and whether any values came back wrong. Keep the report private. If you need help, a short description of the result is enough.
 
-**Scan only** runs once on eligible desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. It ends after one round of 68 sweeps. The 3090 Ti can continue into the [hold experiment](how-it-works.md#what-runs-automatically) if the first round finds a specific pattern.
+**Scan only** runs once by default on eligible desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. It ends after one round of 68 sweeps. The 3090 Ti can continue into the [hold experiment](how-it-works.md#what-runs-automatically) if the first round finds a specific pattern. After eligible results on either path, [Learn & hold](status-guide.md#learn-and-hold) can look for repeatable errors on your own card.
 
 ## What do the error counts mean?
 
@@ -30,29 +30,51 @@ Two tests may receive different allocations, write different patterns or spend d
 
 ## Why can't I reserve faulty VRAM on my card?
 
-A video memory test only needs to compare values. Picking which allocations to retain also needs evidence that the same errors recur in a recognisable group. The 2 GiB selection rules come from one 24 GB RTX 3090 Ti. Applying that layout to an unrelated GPU could leave the actual errors outside the hold. Even another 3090 Ti can fail in a different pattern.
+**Scan only** releases its memory at the end of the test. [Check your GPU model](../README.md#will-it-work-on-my-pc). To try the workaround, close games and other GPU tests and select **Controls → Learn & hold**. You can also right-click the tray icon. This starts a new scan. The app has to find the pattern again, even if a previous scan or OCCT recorded thousands of errors.
 
-**Scan only** ends with a report. It never shows a teal hold, reserves memory for gaming or keeps testing in the background. [Read the scan results guide](status-guide.md#scan-only).
+The option appears after **Errors detected** in a completed Scan only test. On the 24 GB RTX 3090 Ti, you can also choose it after the default scan finds errors it cannot fit to the original pattern, or while a **Partial match**, **Both patterns matched** or **Shifted hold** is active. **Switching releases your current hold.** Keep a working hold if you want to continue that session.
+
+If the scan was clean, interrupted or stopped by heat, or if errors appeared in fresh memory, read the report. The app cannot use these results to start learning. Avoid rescanning just to force a match.
+
+## Why did learning stop?
+
+Check **Overview** and **View report**. A red **No valid hold** means the workaround is off. Common causes include the following.
+
+| Result | What happened |
+| --- | --- |
+| No repeatable errors | The new test may have received different memory. This cannot clear a previous error. |
+| Inconsistent evidence | At least one area failed too rarely, only in one part of the scan or with a different pattern during verification. |
+| Too little room or too many groups | The app could not include all failures plus neighbouring buffers within its limits. It refuses to leave an observed error out. |
+| Fresh memory failed | Memory outside the hold returned bad data. Stop GPU work and review the result. |
+| Pattern changed during play | The repeated checks could no longer confirm the same errors. Stop the game even if it still looks fine. |
+
+The [matching rules](how-it-works.md#automatic-fault-pattern-learning) explain the repeat counts and memory budget. If you see repeated errors at manufacturer settings, check your warranty or ask a repair specialist. Keep important work off this GPU.
+
+## Will it remember the bad areas next time?
+
+Windows and the driver can move the memory. A buffer number from a report is meaningful only during that scan. VRAM Live learns a new pattern each time. It never uses old reports to reserve memory.
+
+**Rescan when idle** starts learning from scratch while you’re in Learn & hold. **Controls → Return to default** releases any hold and pauses. Choose **Resume scan** for your usual mode. The next app launch also uses your card’s default.
 
 ## Can I play with a partial match?
 
-**On the RTX 3090 Ti only, you can try cautiously when the icon is teal.** Keep VRAM Live running. The main error pattern repeated and the app has reserved the predicted second region. It could not confirm the second pattern. In 3.2 this was the amber “Second pattern uncertain” state.
+**Partial match applies only to the default RTX 3090 Ti mode.** You can try cautiously when the icon is teal. Keep VRAM Live running. The main error pattern repeated and the app has reserved the predicted second region. It could not confirm the second pattern. In 3.2 this was the amber “Second pattern uncertain” state.
 
-Both teal states keep 2 GiB allocated. If you see **Both patterns matched**, the second pattern also repeated in a full check. Neither result guarantees a stable game. The extra 60-minute check is optional.
+Both default 3090 Ti teal states keep 2 GiB allocated. If you see **Both patterns matched**, the second pattern also repeated in a full check. Neither result guarantees a stable game. The extra 60-minute check is optional.
 
 ## Why did the hold disappear during a game?
 
 Open **Overview**. If it shows **Hold released**, the app is cooling down with no active hold. If you see **No valid hold**, read the reason before starting another scan. A new blue scan or teal hold may already have replaced the previous session.
 
-1. Check **Controls** for the last heat stop. It stays visible until you exit VRAM Live.
+1. Read **Overview**. In the original 3090 Ti mode, check **Controls** for the last heat stop.
 2. Choose **Controls → Open results folder** and open `Report.html` in the dated folder that covers your game. A fresh scan creates its own folder.
-3. Check **Session history** for temperature peaks and the first, peak and last observations of unexpected regions. Check **Temperature & faults** for individual probes. Timing alone cannot establish the cause of a crash.
+3. In Learn & hold, look for the last successful check and the reason for stopping. In the default 3090 Ti mode, check **Session history** for temperature peaks and the first, peak and last observations of unexpected regions. Check **Temperature & faults** for individual probes. Timing alone cannot establish the cause of a crash.
 
 VRAM Live requests silent Windows notifications without bringing the dashboard forward. Windows may suppress them during a game. The app never pauses the game for you.
 
 ## What does amber mean?
 
-Stop GPU work and read **Overview**.
+Stop GPU work and read **Overview**. The temperature warning applies in all modes. The other amber headings apply to the original 3090 Ti mode.
 
 | Dashboard heading | What to do |
 | --- | --- |
@@ -65,23 +87,23 @@ For **New errors inside hold**, the recheck needs 30 seconds below 25% GPU load 
 
 ## Why did selection stop or move?
 
-VRAM Live normally reserves 128 buffers around a repeatable pattern. An extra failing buffer outside that range used to end the scan immediately. Since 3.5 the app can shift the range if the extra errors repeat or sit next to one that repeats, and all the evidence fits with room on both sides. The hold still uses 2 GiB. **Shifted hold** stays amber. Even if all the extra errors repeat inside those buffers, VRAM Live cannot tell where Windows will place a game's memory.
+The default 3090 Ti mode normally reserves 128 buffers around a repeatable pattern. An extra failing buffer outside that range used to end the scan immediately. Since 3.5 the app can shift the range if the extra errors repeat or sit next to one that repeats, and all the evidence fits with room on both sides. The hold still uses 2 GiB. **Shifted hold** stays amber. Even if all the extra errors repeat inside those buffers, VRAM Live cannot tell where Windows will place a game's memory.
 
 A red **No valid hold** means the app has no usable hold. Check the reason on **Overview**. If the selection failed, **Discovery summary** in the report can show which chunks failed and how far apart they were. Zero full checks is expected when the first round ends before verification. Chunk numbers only make sense within the same scan. [Selection rules](how-it-works.md#what-runs-automatically)
 
 ## Can I get a notification when the scan finishes?
 
-The ready notification is for a 3090 Ti hold only. During that scan, right-click its tray icon and choose **Notify when ready**. This requests one silent notification when the hold turns teal. Windows may hide the notification. Left-click the tray icon to check the latest status. Amber or red means stop GPU work.
+During Learn & hold or a default 3090 Ti hold scan, right-click the tray icon and choose **Notify when ready**. This requests one silent notification when the hold turns teal. Windows may hide the notification. Left-click the tray icon to check the latest status. Amber or red means stop GPU work.
 
 ## How can I try the notification?
 
-Right-click the tray icon and choose **Test silent notification in 10 seconds**. Switch to another window. The test uses the same silent Windows notification as alerts and leaves that window in focus. It never runs a GPU test. Windows can hide notifications, particularly in fullscreen mode. The preview is discarded if the PC sleeps or a real alert arrives first. Check **Controls** after a session for the last heat stop.
+Right-click the tray icon and choose **Test silent notification in 10 seconds**. Switch to another window. The test uses the same silent Windows notification as alerts and leaves that window in focus. It never runs a GPU test. Windows can hide notifications, particularly in fullscreen mode. The preview is discarded if the PC sleeps or a real alert arrives first. In the original 3090 Ti mode, check **Controls** after a session for the last heat stop.
 
 ## What happens after a heat stop?
 
 At **80 °C core** or **96 °C memory**, VRAM Live stops its GPU work and releases any hold. A memory reading of **N/A** means the app cannot monitor the memory temperature. Core monitoring still applies.
 
-Scan only ends without automatic recovery. After an eligible heat stop during normal 3090 Ti monitoring, VRAM Live can try **one fresh scan**. Close games, OCCT and fullscreen apps, return to the desktop and leave the PC alone. The app waits for all these conditions to hold continuously for 60 seconds.
+Scan only and Learn & hold stop without automatic recovery. After an eligible heat stop during default 3090 Ti monitoring, VRAM Live can try **one fresh scan**. Close games, OCCT and fullscreen apps, return to the desktop and leave the PC alone. The app waits for all these conditions to hold continuously for 60 seconds.
 
 - GPU core at or below **65 °C**.
 - Memory at or below **80 °C** when the sensor is available.
@@ -94,9 +116,9 @@ Windows must also report at least **60 seconds since the last user input** befor
 
 ## Why is it stuck on “Waiting for an idle GPU”?
 
-Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or presentations and return to the desktop. In **Scan only**, check the free-memory requirement shown for your card. A 3090 Ti hold scan needs **four consecutive readings** with at least **22,912 MiB** free (shown as **22.38 GiB**), GPU load **below 25%** and no detected fullscreen activity. One busy reading restarts the count.
+Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or presentations and return to the desktop. In **Scan only** and **Learn & hold**, check the free-memory requirement shown for your card. A default 3090 Ti hold scan needs **four consecutive readings** with at least **22,912 MiB** free (shown as **22.38 GiB**), GPU load **below 25%** and no detected fullscreen activity. One busy reading restarts the count.
 
-Fullscreen detection is a best effort. A windowed or background game can go unnoticed. Keep games closed once scanning begins. On the 3090 Ti, discovery and verification each have 68 sweeps, so the counter starts again at 1 for verification. Check overall progress and elapsed time on **Overview**.
+Fullscreen detection is a best effort. A windowed or background game can go unnoticed. Keep games closed once scanning begins. In either hold mode, discovery and verification each have 68 sweeps, so the counter starts again at 1 for verification. Check overall progress and elapsed time on **Overview**.
 
 ## Why did a fresh memory error turn the icon red?
 
@@ -104,13 +126,13 @@ An error **inside** the hold occurred in a buffer already reserved by the app. A
 
 ## OCCT found VRAM errors on my RTX 3090 Ti. Can I block the bad memory?
 
-VRAM Live looks for a pattern seen on one 24 GB RTX 3090 Ti. Windows and the driver can move the underlying memory. The app cannot disable a faulty chip, repair the card or guarantee that a game will avoid the fault.
+The default scan looks for a pattern seen on one 24 GB RTX 3090 Ti. **Learn & hold** can look for a different pattern on your card. Windows and the driver can move the underlying memory. The app cannot disable a faulty chip, repair the card or guarantee that a game will avoid the fault.
 
 Even another 3090 Ti may show **No baseline errors reproduced** or **No reproducible main cluster**. Both mean the app could not establish a hold. Neither rules out the errors OCCT found. Keep OCCT closed during scans and rechecks. Record its results separately, including the settings, duration, error count and tray status.
 
 ## Why does my DirectX game still glitch when the icon is teal?
 
-Close the game. VRAM Live tests its own CUDA allocations. It cannot see which memory a DirectX game received. Even if every fresh sample came back clean, a game can still encounter corruption. Note the time and look at the session history in the report.
+Close the game. VRAM Live tests its own CUDA allocations. It cannot see which memory a DirectX game received. Even if every fresh sample came back clean, a game can still encounter corruption. Note the time and compare it with **Repeat checks** in a learning report or **Session history** in a default 3090 Ti report.
 
 ## What if I changed my graphics card?
 
@@ -119,8 +141,8 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 ## How do I upgrade?
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip) and extract `VRAM-Live36-windows-amd64.zip` to a permanent local folder. Open `VRAM-Live36.exe` from there.
-3. **Scan only** users can stop here. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry from 3.0 through 3.5 in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip) and extract `VRAM-Live37-windows-amd64.zip` to a permanent local folder. Open `VRAM-Live37.exe` from there.
+3. **Scan only** users can stop here. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry from 3.0 through 3.6 in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 
 **Prefer to open it manually?** Switch off sign-in once in **Controls**. The app remembers Off from 3.4 onwards. Versions through 3.3 left no record of an Off choice, so automatic startup may turn on once during upgrade.
 
@@ -131,17 +153,17 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 **Using a 3090 Ti?** First check the tray, including the hidden icons. Signing in starts the app quietly. A blue icon means it is waiting or scanning.
 
 - **Check the switch in Controls.** If it is Off and you want automatic startup, turn it on. Read the message under the switch if it cannot be enabled. The message **On after the first GPU checks** means registration is still pending. If the GPU checks failed, review **Overview** before trying again.
-- **Check the file.** Keep the original `VRAM-Live36.exe` name. Extract it to a short path on a fixed local drive. Run it from that folder. Temporary locations can prevent startup registration.
+- **Check the file.** Keep the original `VRAM-Live37.exe` name. Extract it to a short path on a fixed local drive. Run it from that folder. Temporary locations can prevent startup registration.
 - **Check Windows Settings → Apps → Startup.** Windows can disable an item independently. The name may still include an older version number after an upgrade.
 - **If there is a conflict**, VRAM Live leaves unrecognised or multiple entries alone. Keep the old folder until you have checked the message. Avoid deleting unfamiliar startup items. You can still run the app manually.
 
 ## How do I uninstall?
 
-In **Scan only**, choose **Controls → Exit VRAM Live**. On the 3090 Ti, turn off **Controls → Start at Windows sign-in** and choose **Exit & release memory**. Then delete the extracted folder. The saved Off choice and your [local reports](#where-are-my-logs-and-what-should-i-share) remain on your PC.
+If you’re in **Learn & hold**, choose **Controls → Return to default** first. In **Scan only**, choose **Controls → Exit VRAM Live**. On the 3090 Ti, turn off **Controls → Start at Windows sign-in** and choose **Exit & release memory**. Then delete the extracted folder. The saved Off choice and your [local reports](#where-are-my-logs-and-what-should-i-share) remain on your PC.
 
 ## Does the hold survive sleep or closing the window?
 
-Sleep ends the session. In **Scan only**, start another test manually if you need one. On the 3090 Ti, after a detected wake, the normal scan starts again once the GPU is idle. A manual pause survives sleep. Choose **Resume scan** to restart. Sleep or pause cancels the optional 60-minute check.
+Sleep ends the session. In **Scan only**, start another test manually if you need one. After a detected wake, the default 3090 Ti hold starts over when the GPU is idle. An active learned hold starts learning from scratch when idle. A paused, failed or interrupted learning attempt needs a manual restart. A manual pause survives sleep. Choose **Resume scan** to restart. Sleep or pause cancels the optional 60-minute check.
 
 Closing the dashboard keeps the tray app running. To release an active hold, choose **Pause & release** on **Overview** or **Exit & release memory** under **Controls**.
 

@@ -12,6 +12,8 @@ func (d displayState) guideAdvice() (string, string) {
 		return "Stop GPU work and let the card cool.", "Check Overview again before you start a game."
 	}
 	switch d.visualCode() {
+	case "learned":
+		return "Try gaming cautiously. Leave VRAM Live running.", "Stop on glitches or warnings. Windows can move memory."
 	case "held":
 		return "You can try gaming cautiously. Leave VRAM Live running.", "Both error patterns repeated in the last full check."
 	case "partial":
@@ -38,6 +40,9 @@ func (d displayState) guideAdvice() (string, string) {
 	case "sleep":
 		return "Sleep ended the hold. Wait for a fresh result after wake.", "The scan starts again when the GPU is idle."
 	case "scan":
+		if d.Stats.Learning {
+			return "Keep games closed until both rounds finish.", "Wait for the app to verify the pattern on this card."
+		}
 		if !d.normalScan() {
 			return "Keep games closed until the optional check ends.", "Pause & release cancels the check and ends the hold."
 		}
@@ -76,7 +81,10 @@ func (p *panel) guide(d displayState) {
 		{"Red", "Stop GPU work. There is no valid hold.", coral},
 		{"Grey", "No hold. Resume or wait for a scan after wake.", muted},
 	}
-	if d.scanOnly() {
+	if d.Stats.Learning {
+		question = "What did the app learn?"
+		answer = "It checks for repeated errors and tries to reserve those buffers. Windows can still move them. No addresses are saved for reuse."
+	} else if d.scanOnly() {
 		title, question = "Reading a diagnostic scan", "Does this fix the card?"
 		answer = "No. The scan compares data written to VRAM with what it reads back. It releases the memory when it finishes."
 		rows = []guideRow{

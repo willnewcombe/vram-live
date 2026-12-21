@@ -23,6 +23,7 @@ Start at [the Windows entry point](cmd/vram-live/main_windows.go). The same exec
 | Dashboard, status or notifications | `cmd/vram-live/` · [Panel](cmd/vram-live/panel.go), [guide](cmd/vram-live/guide.go), [tray](cmd/vram-live/tray_windows.go), [supervisor](cmd/vram-live/supervisor.go) |
 | GPU checks and monitoring | `internal/worker/` · [Scan](internal/worker/engine.go), [hold selection](internal/worker/gate.go), [monitoring](internal/worker/worker.go), [CUDA kernel](internal/worker/gpu/mem.cu) |
 | Scan only | [Diagnostic dashboard](cmd/vram-live/diagnostic_panel.go), [diagnostic report](internal/worker/report_diagnostic.go) |
+| Automatic fault-pattern learning | [Selection and verification](internal/worker/learn.go), [session](internal/worker/learning_session.go), [tray](cmd/vram-live/learning.go), [report](internal/worker/report_learning.go) |
 | Session reports | [HTML](internal/worker/report.go), [history](internal/worker/report_history.go), [styles](internal/worker/report.css) |
 | Windows behaviour | [Idle and fullscreen checks](internal/desktop/activity_windows.go), [startup rules](internal/startup/startup.go), [sign-in settings](internal/startup/preferences_windows.go) |
 | Setup and support | `docs/` · [Download page](docs/index.html), [status guide](docs/status-guide.md), [troubleshooting](docs/troubleshooting.md) |
@@ -30,14 +31,14 @@ Start at [the Windows entry point](cmd/vram-live/main_windows.go). The same exec
 
 ## Change the code
 
-VRAM Live targets Windows 11 x64 with one CUDA-visible desktop GeForce RTX 30 or 40 series GPU, 8 to 24 GB of VRAM and compute capability 8.6 or 8.9. Most eligible cards use **Scan only**. Only the RTX 3090 Ti 24 GB can attempt the hold. Its matching rules come from one card. Even another 3090 Ti can fail differently. Read [how the checks work](docs/how-it-works.md) before changing them.
+VRAM Live targets Windows 11 x64 with one CUDA-visible desktop GeForce RTX 30 or 40 series GPU, 8 to 24 GB of VRAM and compute capability 8.6 or 8.9. Most eligible cards use **Scan only**. All eligible cards can attempt **Learn & hold** after qualifying evidence. Only the RTX 3090 Ti 24 GB uses the original hold by default. Its matching rules come from one card. Even another 3090 Ti can fail differently. Read [how the checks work](docs/how-it-works.md) before changing them.
 
 To reproduce a published executable, use the source and toolchain for its exact tag. The layout below was introduced after [v3.5.0-beta.1](https://github.com/willnewcombe/vram-live/tree/v3.5.0-beta.1). A build from the current branch will have a different hash. To verify that release, follow its [original build instructions](https://github.com/willnewcombe/vram-live/blob/v3.5.0-beta.1/CONTRIBUTING.md) and [checksums](https://github.com/willnewcombe/vram-live/blob/v3.5.0-beta.1/SHA256SUMS).
 
 Run these commands from the repository root with Go 1.23.6. On Windows x64, build in PowerShell. Opening the Windows executable starts a large scan when idle. It can also register at sign-in on the 3090 Ti. Read the [first run instructions](README.md#first-run) before launching it.
 
 ```powershell
-go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live36.exe ./cmd/vram-live
+go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live37.exe ./cmd/vram-live
 ```
 
 On Linux, run the simulator tests and build the Windows executable without a GPU.
@@ -48,7 +49,7 @@ export GOFLAGS=-buildvcs=false
 GOOS=windows GOARCH=amd64 go vet ./...
 go vet -tags simulation ./...
 VRAM_INTEGRATION=1 go test -count=1 -tags simulation ./...
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live36.exe ./cmd/vram-live
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live37.exe ./cmd/vram-live
 ```
 
 Simulation cannot verify native Windows sign-in behaviour, physical memory placement, notifications, foreground focus or real sleep and wake events. Report native Windows checks separately. Use synthetic readings for temperature and fault tests. Never try to overheat a GPU to reproduce a warning.
@@ -56,6 +57,8 @@ Simulation cannot verify native Windows sign-in behaviour, physical memory place
 For compatibility changes, test each mode separately. Cover unsupported hardware, laptop models, multiple CUDA devices, memory limits and the distinction between a 3090 and a 3090 Ti. In Scan only, verify that errors, clean results and stopped tests are distinct, that memory is released, and that no hold, startup registration or automatic wake scan occurs. Record native hardware observations separately from simulation results.
 
 For selection changes, keep the 2 GiB cap. Include a conventional selection, a shifted selection, a lone outlier, a range too wide to hold and a fresh allocation error. Verify that an unexpected margin error keeps the session unverified even after a clean check. Keep dashboard, tray, report and guide wording consistent.
+
+For learning changes, test repeated single-bit errors, disjoint groups, missing margins, weak regions, changing bit masks, errors on fresh allocations and a lost hold after sleep. Verify that learning is opt-in, that it cannot update sign-in and that a new session starts without any old addresses.
 
 For startup changes, test a first launch, a normal upgrade, a saved Off choice, a stale path, a temporary folder and conflicting entries. Include an upgrade where an older entry name already points to a newer executable. When changing the executable name, keep earlier filenames in the recognised list in [startup.go](internal/startup/startup.go) and test inherited startup names. Use synthetic paths and keep unrelated startup items intact. Check that an unsupported GPU cannot trigger automatic registration.
 

@@ -1,4 +1,4 @@
-VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.7 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
 1. Check your GPU
 
@@ -8,7 +8,10 @@ VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    Laptop GPUs are outside this beta.
 
    RTX 3090 Ti 24 GB     Two rounds with an experimental 2 GiB hold
-   Other eligible cards  One test and a local report. No memory hold.
+   Other eligible cards  One test and a local report by default.
+
+   Learn & hold can try to keep games away from faulty memory on any
+   eligible card. It is an optional experiment. See step 4 below.
 
 2. Prepare and open the app
 
@@ -19,8 +22,8 @@ VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    Upgrading on the 3090 Ti? Exit the old tray app. Leave its sign-in
    setting alone. This version can update one recognised startup entry.
 
-   Right-click VRAM-Live36-windows-amd64.zip and choose Extract All.
-   Choose a permanent local folder. Open VRAM-Live36.exe there. This
+   Right-click VRAM-Live37-windows-amd64.zip and choose Extract All.
+   Choose a permanent local folder. Open VRAM-Live37.exe there. This
    beta is unsigned. Windows may warn you. No installer is required.
 
    The test begins automatically when the GPU is idle. Keep games and
@@ -66,7 +69,33 @@ VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    checks. Controls remembers Off from 3.4 onwards. Earlier versions
    did not record Off. Windows can also disable startup independently.
 
-4. Reports, heat and removal
+4. Learn & hold (optional)
+
+   On other eligible cards, choose Learn & hold after Errors detected.
+   On a 3090 Ti, look under Controls after a pattern mismatch or during
+   a hold. If your default hold works, you can keep it. Switching modes
+   releases it immediately. Close games and other GPU apps first.
+
+   A new scan looks for errors that return on your card. The app keeps
+   affected buffers plus a margin, up to 2 GiB. It checks for the same
+   errors under load and again on their own. It also tests fresh memory.
+   A weak, changed or scattered pattern can stop the attempt.
+
+   Wait for teal "Learned hold active" before trying a game cautiously.
+   Leave the tray app running. Stop if you see glitches, a driver reset,
+   amber or red. Windows can move memory. A hold cannot guarantee that
+   your game will avoid a fault or repair the card.
+
+   The pattern lasts for this session only. After an active learned
+   hold, waking the PC starts a new learning scan when idle. Paused,
+   interrupted or failed learning needs a manual restart. Choosing
+   Return to default releases memory and pauses. Choose Resume scan
+   to start the normal test. Learning does not change sign-in settings.
+
+   This beta has been tested with simulated GPUs. Native Windows and
+   real GPU behaviour still need independent testing.
+
+5. Reports, heat and removal
 
    Choose View report or open %LOCALAPPDATA%\VRAM-Live\Results.
    Keep reports, ZIPs and personal paths private. Avoid critical work
@@ -81,7 +110,7 @@ VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/release/SHA256SUMS

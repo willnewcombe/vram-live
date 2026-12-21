@@ -5,6 +5,7 @@ package worker
 import (
 	"math/bits"
 	"os"
+	"strings"
 )
 
 // Scaled deterministic test double. It models the driver, not real GPU timing.
@@ -32,6 +33,11 @@ func (g *board) free(p uintptr) {
 	if g.m[p] == nil {
 		panic("double release")
 	}
+	// The first free from a large batch separates discovery from the
+	// fresh allocation. The earlier one-buffer self-check does not count.
+	if g.learningCard() && len(g.m) > 100 {
+		g.round = 1
+	}
 	delete(g.m, p)
 	g.low = min(g.low, p)
 }
@@ -45,6 +51,10 @@ func (g *board) write(p uintptr, a []uint32) {
 	copy(g.m[p], a)
 	if p != g.results() {
 		g.change(p)
+		if g.cfg == "learn-weak" && p == 153 {
+			// Host-only errors alongside the strong GPU faults.
+			g.m[p][1] ^= 1
+		}
 	}
 }
 func (g *board) read(p uintptr, a []uint32) {
@@ -53,19 +63,21 @@ func (g *board) read(p uintptr, a []uint32) {
 	}
 	copy(a, g.m[p])
 }
+func (g *board) learningCard() bool { return strings.HasPrefix(g.cfg, "learn-") }
+
 func (g *board) mem() (uint64, uint64) {
 	total := 24576
-	if g.cfg == "scanonly" {
+	if g.cfg == "scanonly" || g.learningCard() {
 		total = 8192
 	}
 	return uint64(total-1024-16*len(g.m)) * mib, uint64(total) * mib
 }
 func (g *board) profile() (Stats, error) {
 	_, total := g.mem()
-	switch g.cfg {
-	case "scanonly":
+	switch {
+	case g.cfg == "scanonly" || g.learningCard():
 		return deviceStats("NVIDIA GeForce RTX 4060", 8, 9, total)
-	case "scanbad":
+	case g.cfg == "scanbad":
 		return deviceStats("NVIDIA GeForce RTX 3090", 8, 6, total)
 	}
 	return deviceStats("NVIDIA GeForce RTX 3090 Ti", 8, 6, total)
@@ -93,6 +105,28 @@ func (g *board) close() {
 	}
 }
 func (g *board) change(p uintptr) {
+	if g.learningCard() {
+		// Two independent faults farther apart than the entire old hold.
+		// The 8 GiB mock gets 319 discovery buffers and keeps 31. The
+		// larger batch includes fresh allocations and retained buffers.
+		loaded := g.round > 0 && len(g.m) > 100
+		alone := g.round > 0 && len(g.m) <= 100
+		switch {
+		case p == 47 && !(loaded && g.cfg == "learn-loaded-lost"):
+			g.m[p][18] ^= 4
+		case p == 249:
+			if alone && g.cfg == "learn-alone-mask" {
+				g.m[p][42] ^= 2
+			} else {
+				g.m[p][42] ^= 1
+			}
+		case p == 250 && alone && g.cfg == "learn-reserve":
+			g.m[p][12] ^= 1
+		case p == 4 && loaded && g.cfg == "learn-fresh":
+			g.m[p][12] ^= 1
+		}
+		return
+	}
 	switch g.cfg {
 	case "scanbad", "fault", "late", "loaded", "escaped", "newheld", "inside", "shifted", "shiftedescape":
 		if (g.cfg == "shifted" || g.cfg == "shiftedescape") && (p == 492 || p == 493) {
