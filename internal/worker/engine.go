@@ -179,12 +179,16 @@ func (s *test) host(ds []*block, pass int) []observation {
 	obs := make([]observation, len(ds))
 	for i := range ds {
 		d := ds[order(len(ds), i, pass)]
+		// Reading back includes regenerating and comparing the data.
+		// Give the longer read step a larger share of this sweep.
+		s.telemetry.PartPermille = 400 * i / len(ds)
 		s.check()
 		fill(s.a, d, pass)
 		s.write(d.ptr, s.a)
 	}
 	time.Sleep(320 * time.Millisecond)
 	for i, d := range ds {
+		s.telemetry.PartPermille = 400 + 600*i/len(ds)
 		s.check()
 		fill(s.a, d, pass)
 		s.read(d.ptr, s.b)
@@ -382,6 +386,7 @@ func (s *test) scanRound(n int) bool {
 				signalUI("scan", fmt.Sprintf("Extended check  /  %d min elapsed  /  sweep %d of %d", int(time.Since(s.extraStart).Minutes()), pass+1, Passes))
 			}
 		}
+		started := time.Now()
 		if pass < 4 {
 			out = s.host(ds, p)
 		} else {
@@ -408,6 +413,7 @@ func (s *test) scanRound(n int) bool {
 			}
 		}
 		s.record(ds, out, label, p)
+		s.finishSweep(n, pass, time.Since(started))
 		for _, o := range out {
 			total += int64(o.count)
 		}

@@ -60,7 +60,7 @@ func learningReportFixture(t *testing.T) *test {
 func TestReportLearnedHold(t *testing.T) {
 	s := learningReportFixture(t)
 	must(os.WriteFile(filepath.Join(s.dir, "monitor.csv"), []byte("2030-06-21T14:08:35Z,Learned <script>,2,2,2,2,0,57,0,0,N/A,0,128,64,2.000\n"), 0600))
-	page := renderSession(t, s, learnedActive, "3.10 beta", "RTX 4060", "Learn &amp; hold", `class="mast good"`,
+	page := renderSession(t, s, learnedActive, "3.11 beta", "RTX 4060", "Learn &amp; hold", `class="mast good"`,
 		"Learned hold active at this check", "Only try gaming cautiously", "5120 MiB", "512 MiB", "2 groups",
 		"2 affected 1 MiB regions", "32 × 16 MiB", "<td>246</td><td>3</td><td>32</td><td>32</td>",
 		"Learned &lt;script&gt;", "2 / 2", "No errors in the completed fresh scan", "57 °C", "288 of 288 buffers fully checked")

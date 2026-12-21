@@ -3,9 +3,43 @@
 package worker
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
+
+type progressBoard struct {
+	*board
+	worker *test
+	parts  []int
+}
+
+func (g *progressBoard) write(p uintptr, data []uint32) {
+	g.parts = append(g.parts, g.worker.telemetry.PartPermille)
+	g.board.write(p, data)
+}
+
+func (g *progressBoard) read(p uintptr, data []uint32) {
+	g.parts = append(g.parts, g.worker.telemetry.PartPermille)
+	g.board.read(p, data)
+}
+
+func TestHostProgress(t *testing.T) {
+	g := &progressBoard{board: openGPU()}
+	g.cfg = "clean"
+	defer g.close()
+	s := &test{gpu: g, start: time.Now(), a: make([]uint32, g.words), b: make([]uint32, g.words)}
+	g.worker = s
+	ds := make([]*block, 4)
+	for i := range ds {
+		ds[i] = &block{ptr: g.get(), round: 1, index: i}
+		defer g.free(ds[i].ptr)
+	}
+	s.host(ds, 1)
+	if !slices.Equal(g.parts, []int{0, 100, 200, 300, 400, 550, 700, 850}) {
+		t.Fatal("unexpected write and read progress on a reversed sweep", g.parts)
+	}
+}
 
 func TestLogReconstruction(t *testing.T) {
 	// Different values for patterns 5, 7 and 9 in the supplied run.

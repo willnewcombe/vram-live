@@ -71,6 +71,7 @@ func testLearningProcess(t *testing.T, sim string) {
 	_, err = io.WriteString(in, "VRAM3 learn\n")
 	must(err)
 	var last Stats
+	var idleChecks int
 	var verdict string
 	stream := bufio.NewScanner(out)
 	for stream.Scan() {
@@ -88,6 +89,15 @@ func testLearningProcess(t *testing.T, sim string) {
 			last, ok = ReadStats(detail)
 			if !ok || last.ScanOnly || !last.Learning || last.Model != model || last.TotalMiB != capacity {
 				t.Fatalf("invalid learning telemetry: %s", detail)
+			}
+			if last.Session == "" && last.IdleChecks > 0 {
+				idleChecks++
+				if last.IdleChecks != idleChecks {
+					t.Fatal("missing quiet GPU sample", idleChecks, last.IdleChecks)
+				}
+			}
+			if last.Session != "" && (idleChecks != 3 || last.IdleChecks != 0) {
+				t.Fatal("scan started with incorrect readiness history", idleChecks, last)
 			}
 			if !wantHold && last.LearnedResult() {
 				t.Fatal("premature positive on a failed test", last)
@@ -122,6 +132,17 @@ func testLearningProcess(t *testing.T, sim string) {
 				t.Fatal("unexpected learning verdict or hold budget", last)
 			}
 			if wantHold {
+				if last.PartPermille != 0 || last.ExtendedSeconds != 0 || last.ElapsedSeconds <= 0 ||
+					last.DeviceDone != [2]int{nativePasses, nativePasses} {
+					t.Fatal("incomplete timing on hold", last)
+				}
+				for r, durations := range last.HostMS {
+					for _, ms := range durations {
+						if ms <= 0 || last.DeviceMS[r] <= 0 {
+							t.Fatal("missing sweep timing", last)
+						}
+					}
+				}
 				report, err := os.ReadFile(filepath.Join(root, "VRAM-Live", "Results", last.Session, "Report.html"))
 				must(err)
 				if !strings.Contains(string(report), "Learned hold active at this check") {
