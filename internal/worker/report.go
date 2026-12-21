@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.7 | Session report</title><style>`
+<title>VRAM Live 3.8 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,7 +29,7 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.7 beta</small></div>`
+</svg>VRAM Live <small>3.8 beta</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
