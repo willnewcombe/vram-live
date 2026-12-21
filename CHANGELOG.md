@@ -1,5 +1,11 @@
 # VRAM Live changes
 
+## [3.10 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.10.0-beta.1)
+
+- **Update and restart** now appears when a manual or automatic download is ready. Close games first. VRAM Live ends the current scan or hold, updates in place and reopens. The default scan starts when the GPU is idle.
+- **Still playing?** Leave it queued. Downloads never force a restart. The update can still install when you exit.
+- **[Coming from 3.8 or 3.9?](docs/troubleshooting.md#how-do-i-upgrade)** Exit from the tray and reopen the same `VRAM-Live.exe` once to finish upgrading. The new button is available for your next update.
+
 ## [3.9 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1)
 
 - **[Heat pause](docs/troubleshooting.md#what-is-a-heat-pause)** keeps suspect memory reserved at 80 °C core during both the original 3090 Ti hold and Learn & hold. Testing pauses, temperature checks continue and the dashboard turns amber. Stop GPU work and leave VRAM Live open.

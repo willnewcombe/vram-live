@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -32,7 +33,7 @@ var runningCopy = sync.OnceValues(func() (string, image) {
 		return "", image{}
 	}
 	defer unlock()
-	f, err := openImage(path, false)
+	f, err := openRunningImage(path, time.Sleep)
 	if err != nil {
 		return "", image{}
 	}
@@ -43,6 +44,20 @@ var runningCopy = sync.OnceValues(func() (string, image) {
 	}
 	return path, id
 })
+
+// The previous tray holds the replacement open without FILE_SHARE_DELETE
+// until ShellExecute returns. Give it a moment to release that handle before
+// caching the eligibility check. Install and rollback still fail immediately.
+func openRunningImage(path string, wait func(time.Duration)) (*os.File, error) {
+	const sharingViolation = syscall.Errno(32) // ERROR_SHARING_VIOLATION
+	for retries := 0; ; retries++ {
+		f, err := openImage(path, false)
+		if err != sharingViolation || retries == 10 {
+			return f, err
+		}
+		wait(50 * time.Millisecond)
+	}
+}
 
 // CanInstall is a read-only preflight. Access can still change later.
 func CanInstall() bool {

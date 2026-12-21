@@ -54,7 +54,11 @@ An Off choice made in 3.4 or later persists across upgrades. Earlier versions le
 
 1. VRAM Live reads [release metadata](../release/vram-live.json) from the project's `main` branch over HTTPS. For a newer beta, it compares the release details with the copy at that Git tag and the published `SHA256SUMS.txt` file.
 2. The app checks the Windows ZIP and the executable inside it against their SHA-256 hashes. A mismatch stops the update. These checks depend on GitHub and the publisher’s `willnewcombe/vram-live` repository. Someone who controls the repository and releases could change both the files and the hashes. The app has no independent publisher signature.
-3. **Ready for next launch** means the verified app is waiting in memory. The updater leaves the running scan or hold alone. On exit, it replaces only `VRAM-Live.exe` and keeps the previous executable as a backup. Your original quick start and checksum files still describe the version you extracted.
+3. **Ready for next launch** means the verified app is waiting in memory. Your scan or hold continues. You can leave the update queued for installation on exit or, from 3.10, choose **Update and restart**.
+
+**Update and restart** ends the current test or hold and reopens VRAM Live from the same folder. Close games first. The app checks for a game or fullscreen app in the foreground, but it can miss a running game. Automatic downloads never trigger a restart. After restarting, the app starts a fresh scan in the card’s default mode when idle.
+
+Both options replace only `VRAM-Live.exe` and keep the previous executable as a backup. Your original quick start and checksum files still describe the version you extracted.
 
 The app saves your update choice and pending release information under `HKEY_CURRENT_USER\Software\VRAMLive` in the `Updates` value. If Windows shuts down before a ready update installs, VRAM Live can check that release again and download a fresh copy on the next launch. This one retry also applies to a manual download. If verification fails, the old version can still start. [Upgrade and recovery help](troubleshooting.md#how-do-i-upgrade).
 

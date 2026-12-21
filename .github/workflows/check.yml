@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          # Only tagged builds need the original updater's commit.
+          # Only tagged builds need the historical updater commits.
           fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && '0' || '1' }}
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
@@ -61,17 +61,28 @@ jobs:
           cache: false
       - name: Exercise a disposable running image on Windows
         run: go test -count=1 -v ./internal/updater
-      - name: Install the published beta with the original 3.8 Windows updater and roll back
+      - name: Test Update and restart with a disposable Windows program
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -count=1 -v -run '^TestWindowsUpdateRestart$' ./cmd/vram-live | tee restart.log
+          grep -q '^--- PASS: TestWindowsUpdateRestart ' restart.log
+      - name: Install the published beta with the 3.9 and 3.8 Windows updaters and roll back
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
           VRAM_UPGRADE_TARGET: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          prior="$(mktemp -d)"
-          git archive 35cd23ce1cf70e9943440b9525dc4017960e6153 go.mod internal/updater | tar -xf - -C "$prior"
-          cp internal/updater/install_windows_test.go "$prior/internal/updater/"
-          mkdir "$prior/release"
-          cp release/vram-live.json "$prior/release/"
-          cd "$prior"
-          go test -count=1 -v -run '^TestWindowsPublishedUpgrade$' ./internal/updater
+          check_upgrade() (
+            prior="$(mktemp -d)"
+            git archive "$2" go.mod internal/updater | tar -xf - -C "$prior"
+            cp internal/updater/install_windows_test.go "$prior/internal/updater/"
+            mkdir "$prior/release"
+            cp release/vram-live.json "$prior/release/"
+            cd "$prior"
+            VRAM_UPGRADE_FROM="$1" go test -count=1 -v -run '^TestWindowsPublishedUpgrade$' ./internal/updater | tee upgrade.log
+            grep -q '^--- PASS: TestWindowsPublishedUpgrade ' upgrade.log
+          )
+          check_upgrade v3.9.0-beta.1 f7ac27b7c2955aeffaff629414c4d2f89bbf0199
+          check_upgrade v3.8.0-beta.1 35cd23ce1cf70e9943440b9525dc4017960e6153

@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.9 beta"
+const appTitle = "VRAM Live 3.10 beta"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -89,10 +89,18 @@ func application() {
 	c := controller{automatic: login, startJob: launchWorker, startLearning: launchLearning, startAutomatic: launchAutomatic, startCooling: launchCooling}
 	err := runTray(func(kind string, id int) trayView {
 		started = true
+		if changes.view.Restarting && kind != "tick" && !(kind == "command" && id == restartUpdatesID) {
+			changes.cancelRestart()
+		}
+		if kind == "shutdown-pending" {
+			return c.menu(&signIn, changes.view)
+		}
 		if kind == "command" {
 			switch id {
 			case toggleUpdatesID, checkUpdatesID, installUpdatesID:
 				changes.command(id, time.Now())
+			case restartUpdatesID:
+				changes.requestRestart(&c, time.Now())
 			case updateReleasesID:
 				// The only browser action is a deliberate click in Updates.
 				if !openUpdateLink("https://github.com/willnewcombe/vram-live/releases", false) {
@@ -158,6 +166,15 @@ func application() {
 		c.dispatch(kind, now)
 		if kind == "tick" && !c.asleep {
 			changes.tick(now)
+			if changes.view.Restarting {
+				rollback = changes.advanceRestart(&c, now)
+				if rollback != nil || changes.unsafePath {
+					// An explicit restart opens the dashboard even if the
+					// previous instance originally started at sign-in.
+					login = false
+					return trayView{Colour: "quit"}
+				}
+			}
 		}
 		if kind == "stop" && c.task != nil {
 			select {
@@ -177,23 +194,17 @@ func application() {
 			}
 		}
 		c.startupHint = signIn.Hint()
-		return c.menu(&signIn, changes.view)
+		return c.menu(&signIn, changes.display(&c))
 	}, login, prepare)
-	// runTray has now relinquished the singleton mutex. Only a recovery
-	// at startup can reach this point with a replacement to start.
+	// Worker cleanup and the single-instance mutex must both precede
+	// launching the newly installed image. Use the same verified handoff
+	// for an explicit restart and recovery from an interrupted shutdown.
 	if rollback != nil {
-		if startReplacement(path, changes.release, login) {
-			return
-		}
-		if restoreErr := rollback(); restoreErr != nil {
-			err = restoreErr
-		} else {
-			err = fmt.Errorf("Windows could not open the new version. Your previous app was restored. Open it again when ready.")
-		}
+		err = changes.reopen(path, login, rollback, startReplacement)
 	} else if changes.unsafePath {
-		err = fmt.Errorf("Could not restore VRAM Live. Check the backup in the app folder or extract a fresh ZIP.")
+		err = updater.ErrRestore
 	}
-	if err != nil && !started && !login && !desktop.GameBusy() {
+	if err != nil && (!started || rollback != nil || changes.unsafePath) && !login && !desktop.GameBusy() {
 		showV3(appTitle, fmt.Sprint(err))
 	}
 }
