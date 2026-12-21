@@ -8,7 +8,9 @@ If your games crash, textures flicker or coloured squares appear on screen, part
 
 This free Windows 11 beta supports eligible **desktop NVIDIA GeForce RTX 30 and 40 series** cards. Windows can move the memory, so games can still hit a fault.
 
-[**Download VRAM Live 3.8 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+[**Download VRAM Live 3.9 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+
+**Already on 3.8?** Choose **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. Once it says **Ready for next launch**, finish playing, exit from the tray and reopen the same `VRAM-Live.exe`. [Upgrade help](docs/troubleshooting.md#how-do-i-upgrade)
 
 I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
@@ -24,7 +26,7 @@ Press **Ctrl + Shift + Esc** and open **Performance → GPU** in Task Manager. L
 | **RTX 30 or 40 series, 8 to 24 GB** except the RTX 3090 Ti | **Scan only.** One round of 68 checks, then a local report. All test memory is released. | If you see **Errors detected**, try **Learn & hold**. |
 | **RTX 3090 Ti, 24 GB** | **Original hold.** If the errors match a pattern seen on one 3090 Ti, the app sets aside 2 GiB and tests fresh memory. | If your card fails differently, you can try **Learn & hold** instead. |
 
-You need Windows 11 x64, one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. No CUDA Toolkit, administrator access or GitHub account needed. This beta excludes laptops, other generations and multi-CUDA-GPU setups. The new learning mode has been tested in simulation only. [Request support for another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md).
+You need Windows 11 x64, one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. No CUDA Toolkit, administrator access or GitHub account needed. This beta excludes laptops, other generations and multi-CUDA-GPU setups. Learn & hold and the new heat pause have simulation coverage only. [Request support for another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md).
 
 <details>
 <summary>Which desktop GeForce models does this build recognise?</summary>
@@ -41,7 +43,7 @@ The app checks the [model, architecture and memory size](internal/worker/profile
 ## First run
 
 1. **Save your work and close games, OCCT and other GPU apps.** Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
-2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1), choose **VRAM-Live38-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1), choose **VRAM-Live39-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
 3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a permanent local folder you can write to. Open **VRAM-Live.exe** there. Keep that filename for updates and sign-in. This beta is unsigned. Windows may warn you.
 4. **Wait for the scan.** It starts when GPU activity settles and can use up to 85% of VRAM. Keep games closed. Press **F1** for help with the current status. **X** hides the dashboard. Click its icon beside the Windows clock to reopen it.
 5. Choose **View report** for the local results. Check **Overview** for the current status. If you’re on a 3090 Ti and you already have a teal hold, you can [skip learning](#can-i-play-now).
@@ -66,9 +68,12 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 | **Teal** · Learned hold active | The errors repeated in the held buffers. The fresh sample had no errors. Try cautiously. |
 | **Teal** · Partial match (3090 Ti default) | Try cautiously. The main pattern repeated. The second region is reserved but unconfirmed. |
 | **Teal** · Both patterns matched (3090 Ti default) | Try cautiously. Both patterns repeated in a full check. |
-| **Amber** · Heat, changed errors or a shifted hold | Stop GPU work. Read **Overview**. The app can still be holding memory while the result is unverified. |
+| **Amber** · Heat pause or Heat recheck | Stop GPU work and leave VRAM Live open. It keeps the suspect memory reserved and [checks it again after cooling](docs/troubleshooting.md#what-is-a-heat-pause). Wait for teal. |
+| **Amber** · Near temperature limit, changed errors or a shifted hold | Stop GPU work. Read **Overview**. Extra errors keep the session unverified. |
 | **Red** · No valid hold or hold released | Stop GPU work. Read **Overview** and choose **View report** if available. |
 | **Grey** · Paused or suspended | Choose **Resume scan** after a manual pause. An active learned hold starts over after a detected wake. |
+
+**New in 3.9** · If the GPU core reaches 80 °C during an active hold, VRAM Live pauses testing and keeps the reservation. The hold stays unverified until a full recheck passes. At 85 °C core or 96 °C memory, it releases the hold. Scans and extended checks still stop at 80 °C core.
 
 [**Read the status guide**](docs/status-guide.md) for the exact messages, what changed and what to do next. During either hold scan, right-click the tray icon and choose **Notify when ready** for one silent alert at teal. Automatic alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions.
 
@@ -80,7 +85,7 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 
 ## Keep VRAM Live up to date
 
-**Coming from 3.7 or earlier?** [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade). From 3.8, open **Updates** in the dashboard or tray. Automatic updates start **Off**, independently of Windows sign-in.
+**Coming from 3.7 or earlier?** [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade). In 3.8 and later, open **Updates** in the dashboard or tray. Automatic updates start **Off**, independently of Windows sign-in.
 
 - **Automatic** · Switch on **Automatic updates** to check GitHub on launch and every 24 hours while the app runs. VRAM Live downloads and verifies newer betas in the background.
 - **Manual** · Leave the switch off. Choose **Check now**, review the release notes and select **Download for next launch** when you want the update.
@@ -101,10 +106,10 @@ Graphics artifacts, DirectX device errors such as `0x887A0005` or `0x887A0006`, 
 Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live38-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live39-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.8 checksums](https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
+Compare the result with the ZIP line in the [3.9 checksums](https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 
