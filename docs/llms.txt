@@ -1,4 +1,4 @@
-# VRAM Live 3.11 beta
+# VRAM Live 3.11 beta 2
 
 > VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. The optional Learn & hold mode finds repeatable VRAM errors on your own desktop NVIDIA GeForce RTX 30 or 40 series card. It reserves suspect allocations and a margin while you play. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
 
@@ -16,13 +16,15 @@ One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, c
 
 **Controls → Show dashboard after wake** defaults to On. For an automatic rescan, Overview can open once without taking focus. It waits while the desktop is locked or a game or fullscreen app is detected. Turning this off leaves automatic rescans unchanged. Waking up gives the GPU 12 seconds to settle before idle checks.
 
+**Time to result** includes any remaining wake delay, four quiet readings over about six seconds and the last comparable scan duration in this app session. A busy reading resets the count and hides this estimate. Overview distinguishes high GPU use, a VRAM shortfall, both, or an unavailable desktop. The default 3090 Ti scan needs 22,912 MiB free, GPU use below 25% and no detected fullscreen activity.
+
 Only consider trying a game cautiously at teal with the app running. Stop on visual corruption, driver resets, amber or red warnings. Avoid critical work on faulty hardware. Mismatch counts can include repeated errors in the same region. No scan identifies a particular faulty chip or proves the cause of a crash.
 
 ## Windows download and setup
 
-On 3.10, choose Updates → Check now → Download for next launch. Once ready, close games and choose Update and restart. In 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once.
+On 3.8 or later, choose Updates → Check now → Download for next launch. Once ready, close games. On 3.11 beta 1 or 3.10, choose Update and restart. In 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once. Confirm `v3.11.0-beta.2` under Updates → Installed.
 
-For manual installation, use the Windows ZIP under Assets for v3.11.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live311-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
+For manual installation, use the Windows ZIP under Assets for v3.11.0-beta.2. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live311-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
 
 On the 3090 Ti, automatic startup defaults to On after the first GPU and sensor checks. Leave its switch alone when upgrading on that GPU. The app can update one recognised startup entry and remembers Off from 3.4 onwards. Windows can also disable startup separately. Turn it off before changing GPUs. Scan only requires manual launch.
 
@@ -37,8 +39,8 @@ Updates rely on this project's GitHub account and HTTPS. The updater compares re
 ## Start here
 
 - [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
-- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
-- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/release/SHA256SUMS)
+- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/release/SHA256SUMS)
 - [Setup](https://github.com/willnewcombe/vram-live/blob/main/README.md#first-run)
 - [Status guide](https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
 - [Quick start](https://github.com/willnewcombe/vram-live/blob/main/release/START-HERE.txt)

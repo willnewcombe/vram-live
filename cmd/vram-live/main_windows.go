@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.11 beta"
+const appTitle = "VRAM Live 3.11 beta 2"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {

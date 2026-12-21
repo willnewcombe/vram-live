@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
@@ -254,7 +255,12 @@ func (p *panel) overview(d displayState) {
 	if d.showProgress() {
 		progress = d.Progress.percent * 68 / 100
 		if d.Status.code == "wait" {
-			progress = a.IdleChecks * 17
+			progress = a.IdleChecks * 68 / worker.IdleReadings
+			if !a.Idle.DesktopBusy && a.Idle.LoadPercent >= worker.IdleLoadLimit {
+				progress = a.Idle.LoadPercent * 68 / 100
+			}
+		} else if d.Progress.wake {
+			progress = 68 - d.Progress.seconds*68/int(wakeDelay/time.Second)
 		}
 	}
 	p.ring(434, 140, accent, number, unit, progress)

@@ -249,6 +249,10 @@ func TestProcess(t *testing.T) {
 	if !c.deviceReady || c.readyRequested || !strings.Contains(c.notice, "Partial match") {
 		t.Fatal("missing preflight or requested readiness notification", c.deviceReady, c.readyRequested, c.notice)
 	}
+	previous := c.timings[0]
+	if previous.seconds < 1 || previous.model != "RTX 3090 Ti" || c.reportSession == "" {
+		t.Fatal("missing completed 3090 Ti scan timing or report", previous)
+	}
 	// Confirm that a sleeping card releases the first process before a fresh one.
 	old := c.task
 	c.dispatch("sleep", time.Now())
@@ -257,8 +261,20 @@ func TestProcess(t *testing.T) {
 	case <-time.After(12 * time.Second):
 		t.Fatal("orphaned worker")
 	}
-	c.dispatch("wake", time.Now())
-	c.dispatch("wake", time.Now())
+	now := time.Now()
+	c.dispatch("wake", now)
+	c.dispatch("wake", now)
+	waking := c.display(false, c.reportSession != "")
+	if !waking.Progress.wake || waking.Progress.untilResult != estimatedTime(12+6+previous.seconds) ||
+		waking.Report || waking.Stats.HeldMiB != 0 || waking.Stats.Tiles != "" || waking.Notify {
+		t.Fatal("wake must reuse timing only", waking)
+	}
+	waitFor("wait", 20*time.Second)
+	// Observe actual worker readings across the pipe before the rescan.
+	waitFor("scan", 20*time.Second)
+	if d := c.display(false, false); d.Progress.eta == "" || d.Progress.eta == "Estimating time" || d.Progress.untilResult != "" {
+		t.Fatal("missing previous timing during wake rescan", d.Progress)
+	}
 	waitFor("partial", 55*time.Second)
 	if c.task == old {
 		t.Fatal("reused previous context")

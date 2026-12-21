@@ -79,7 +79,7 @@ Keep the change focused. For a bug fix, a small test with synthetic inputs helps
 
 ## Prepare a Windows release
 
-1. Set `CurrentTag` in [feed.go](internal/updater/feed.go) and the tag in `release/vram-live.json` to the same newer beta version. Use the format `v3.11.0-beta.1`. Keep the ZIP name versioned and the executable name fixed at `VRAM-Live.exe`. Review the app, guides and changelog together.
+1. Set `CurrentTag` in [feed.go](internal/updater/feed.go) and the tag in `release/vram-live.json` to the same newer beta version. Use the format `v3.11.0-beta.2`. Keep the ZIP name versioned and the executable name fixed at `VRAM-Live.exe`. Review the app, guides and changelog together.
 2. Build the Windows executable in the project root. Run `python scripts/package_release.py` with Python 3. The script writes a ZIP and `SHA256SUMS.txt` to `dist` and checks the contents without launching the app. The ZIP contains only the executable, quick start, both licence notices and internal checksums. ZIP compression can vary across toolchains.
 3. Review the ZIP and executable hashes in `dist/SHA256SUMS.txt`. Copy both hashes to `release/SHA256SUMS` and `release/vram-live.json`. Keep the embedded resource hashes in `release/SHA256SUMS`. Use the same package for publication.
 4. Run `python scripts/check_release.py` to check the Windows links, guide and checksums. Pass the proposed tag as an argument to compare the build with the recorded executable hash. Keep `docs/index.html`, its structured download data and the absolute URLs in `docs/llms.txt` in sync with the README. Export the social preview with `inkscape docs/overview.svg --export-width=1200 --export-filename=docs/preview.png`.

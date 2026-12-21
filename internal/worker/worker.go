@@ -15,6 +15,12 @@ type restartNeeded string
 
 const Prefix = "VRAM3|"
 
+const (
+	IdleLoadLimit = 25
+	IdleReadings  = 4
+	IdleInterval  = 2 * time.Second
+)
+
 func signalUI(kind, msg string) {
 	msg = strings.NewReplacer("\r", " ", "\n", " ", "|", "/").Replace(msg)
 	fmt.Println("\n" + Prefix + kind + "|" + msg)
@@ -28,18 +34,25 @@ func ResultsBase() string {
 	}
 	return filepath.Join(root, "VRAM-Live", "Results")
 }
-func (s *test) isIdle() (bool, string) {
+
+func (a Stats) scanRequiredMiB() int {
+	if a.ScanOnly || a.Learning {
+		return (a.minimumBlocks()*size + scanReserve) / mib
+	}
+	return 22912
+}
+
+func (s *test) isIdle() (bool, IdleReading) {
 	free, total := s.mem()
 	if free > total || (!s.telemetry.ScanOnly && !s.telemetry.Learning && total < 22*1024*mib) || total > 25*1024*mib {
 		fail("Unexpected GPU memory capacity.")
 	}
 	load := s.gpu.(interface{ load() int }).load()
-	need := uint64(22912 * mib)
+	need := uint64(s.telemetry.scanRequiredMiB() * mib)
 	if s.telemetry.Learning {
 		if s.telemetry.ScanOnly || int(total/mib) != s.telemetry.TotalMiB {
 			fail("GPU capacity changed while learning.")
 		}
-		need = uint64(s.telemetry.minimumBlocks()*size + scanReserve)
 		if s.live {
 			// Regular idle samples leave at least 4 GiB free on every card.
 			need = max(4096*mib+256*mib, total*75/100-uint64(len(s.held))*size)
@@ -48,11 +61,36 @@ func (s *test) isIdle() (bool, string) {
 		if s.live || s.telemetry.TotalMiB < 7680 || int(total/mib) != s.telemetry.TotalMiB {
 			fail("Unexpected diagnostic capacity.")
 		}
-		need = uint64(s.telemetry.minimumBlocks()*size + scanReserve)
 	} else if s.live {
 		need = 18 * 1024 * mib
 	}
-	return free >= need && load < 25, fmt.Sprintf("%.2f GiB free, GPU %d%%. Need %.2f GiB free and GPU below 25%%.", float64(free)/(1024*mib), load, float64(need)/(1024*mib))
+	// Display the same sample that determined readiness. Keep the actual
+	// comparison in bytes, including for live probes with fractional MiB.
+	if !s.live {
+		s.telemetry.FreeMiB = int(free / mib)
+	}
+	return free >= need && load < IdleLoadLimit, IdleReading{LoadPercent: load, RequiredMiB: int((need + mib - 1) / mib)}
+}
+
+// IdleDetail explains the latest pre-scan sample, or returns an empty string
+// before the first reading and after the worker leaves the idle gate.
+func (a Stats) IdleDetail() string {
+	r := a.Idle
+	short := r.RequiredMiB - a.FreeMiB
+	switch {
+	case r.RequiredMiB == 0:
+		return ""
+	case r.DesktopBusy:
+		return "Waiting for the desktop. Close games and full-screen apps."
+	case short > 0 && r.LoadPercent >= IdleLoadLimit:
+		return fmt.Sprintf("Free %d MiB more VRAM and reduce GPU use from %d%% to below %d%%.", short, r.LoadPercent, IdleLoadLimit)
+	case short > 0:
+		return fmt.Sprintf("Free %d MiB more VRAM. Close games and other GPU apps.", short)
+	case r.LoadPercent >= IdleLoadLimit:
+		return fmt.Sprintf("GPU use is %d%%. Waiting for it to drop below %d%%.", r.LoadPercent, IdleLoadLimit)
+	default:
+		return fmt.Sprintf("%d of %d quiet readings. Keep games closed.", a.IdleChecks, IdleReadings)
+	}
 }
 
 // Pending heavy scans never take a large allocation while the GPU looks busy.
@@ -61,36 +99,35 @@ func (s *test) waitForIdle() {
 	signalUI("wait", "Checking available VRAM and GPU activity")
 	announced := false
 	good := 0
-	for good < 4 {
+	for good < IdleReadings {
 		s.sample()
-		idle, detail := s.isIdle()
+		idle, reading := s.isIdle()
 		if !announced && !s.telemetry.ScanOnly && !s.telemetry.Learning {
 			// The tray now knows GPU identification, sensors and capacity
 			// checks succeeded. This is not a successful memory test.
 			signalUI("device-ready", "")
 			announced = true
 		}
-		if desktop.GameBusy() {
-			idle, detail = false, "Waiting for the desktop. Close games and full-screen apps."
-		}
-		if idle {
+		reading.DesktopBusy = desktop.GameBusy()
+		if idle && !reading.DesktopBusy {
 			good++
 		} else {
 			good = 0
 		}
-		if good == 4 {
+		if good == IdleReadings {
 			// Send the reset with the first scan update, so the dashboard
 			// never briefly shows a busy GPU after a successful check.
 			s.telemetry.IdleChecks = 0
+			s.telemetry.Idle = IdleReading{}
 			return
 		}
-		s.telemetry.IdleChecks = good
+		s.telemetry.IdleChecks, s.telemetry.Idle = good, reading
 		s.sendStats()
-		signalUI("wait", detail)
+		signalUI("wait", s.telemetry.IdleDetail())
 		select {
 		case <-s.stop:
 			fail("Stopped while waiting for GPU")
-		case <-time.After(2 * time.Second):
+		case <-time.After(IdleInterval):
 		}
 	}
 }

@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.11 beta
+# Troubleshooting VRAM Live 3.11 beta 2
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -125,13 +125,17 @@ Windows must also report at least **60 seconds since the last user input** befor
 
 ## Why is it stuck on “Waiting for an idle GPU”?
 
-Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or presentations and return to the desktop. In **Scan only** and **Learn & hold**, check the free-memory requirement shown for your card. A default 3090 Ti hold scan needs **four consecutive readings** with at least **22,912 MiB** free (shown as **22.38 GiB**), GPU load **below 25%** and no detected fullscreen activity. One busy reading restarts the count.
+Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or presentations and return to the desktop. In **Scan only** and **Learn & hold**, check the free-memory requirement shown for your card. A default 3090 Ti hold scan needs **four consecutive readings** with at least **22,912 MiB** free (about **22.38 GiB**), GPU load **below 25%** and no detected fullscreen activity. One busy reading restarts the count.
 
-**Overview → GPU activity** shows how many quiet readings the app has seen. The four marks count readings before the scan. A windowed or background game can go unnoticed. Keep games closed once scanning begins.
+**Overview** distinguishes high GPU use, low free VRAM and a desktop that’s still unavailable. **GPU is busy** means you already have enough free memory. **More VRAM needed** shows how many MiB to free. **GPU and VRAM busy** means both need attention.
+
+The four marks count quiet readings before the scan. VRAM Live checks immediately, then every two seconds. With no interruptions that takes about six seconds. A windowed or background game can go unnoticed. Keep games closed once scanning begins.
 
 ## How long until I can play?
 
 **Overview → Overall progress** covers the whole scan. **Scan only** runs one round of 68 sweeps. A hold scan has three steps on one bar. It looks for errors, tests fresh memory alongside any suspect buffers, then checks those buffers on their own. The separate 60-minute check on the 3090 Ti is optional.
+
+**Time to result** uses the last comparable scan in this app session. After sleep, it adds the remaining wake delay and the time to finish four quiet readings. For example, if the last scan took 2 min 11 s, the initial estimate is about 2 min 30 s with a 12-second delay and six seconds of checks. A busy GPU, low memory or an unavailable desktop can extend the wait. The estimate disappears while a check is blocked.
 
 **Estimating time** is normal until the first long check finishes. VRAM Live uses this scan’s progress and can reuse timings from a completed scan with the same GPU model, memory size and mode. Different steps take different amounts of time, so the estimate can change. Exiting the tray app clears the timing history.
 
@@ -157,19 +161,19 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
-**On 3.8 or later?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
+**On 3.8 or later, including 3.11 beta 1?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
 
 | Installed version | What to do when ready |
 | --- | --- |
 | **3.8 or 3.9** | Right-click the tray icon and exit to install. Reopen the same `VRAM-Live.exe` once. **X** only hides the dashboard. |
 | **3.10 or later** | Choose **Update and restart** to install now and reopen VRAM Live in place. To install later, leave the update queued until you exit. |
 
-Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for the new version. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
+Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for `v3.11.0-beta.2`. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
 
-**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails.
+**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. Both 3.11 betas use the same ZIP filename, so check the new download against the beta 2 checksums.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 
