@@ -51,7 +51,7 @@ def check():
         require(version in read(name), f"{name} needs a version update")
     for name in ["README.md", "docs/status-guide.md", "release/START-HERE.txt"]:
         body = read(name).lower()
-        for word in ["scan only", "teal", "amber", "red", "blue", "grey", "shifted", "f1"]:
+        for word in ["scan only", "teal", "amber", "red", "blue", "grey", "shifted", "f1", "learn & hold"]:
             require(word in body, f"{name} is missing status guidance for {word}")
     for name in ["README.md", "llms.txt", *root.glob("docs/*.md")]:
         for link in re.findall(r"\]\(([^ )]+)\)", read(name)):
