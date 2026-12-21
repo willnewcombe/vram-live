@@ -1,0 +1,87 @@
+VRAM Live 3.6 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+
+1. Check your GPU
+
+   You need one desktop GeForce RTX 30 or 40 series card visible to
+   CUDA, 8 to 24 GB of VRAM and an NVIDIA driver with CUDA and NVML.
+   The app checks the model, capacity and compute capability (8.6 or 8.9).
+   Laptop GPUs are outside this beta.
+
+   RTX 3090 Ti 24 GB     Two rounds with an experimental 2 GiB hold
+   Other eligible cards  One test and a local report. No memory hold.
+
+2. Prepare and open the app
+
+   Back up important files. Save your work and close games, OCCT and
+   other GPU apps. Keep cooling clear and stay nearby. The scan can use
+   most available VRAM. Stop if you see glitches or a driver reset.
+
+   Upgrading on the 3090 Ti? Exit the old tray app. Leave its sign-in
+   setting alone. This version can update one recognised startup entry.
+
+   Right-click VRAM-Live36-windows-amd64.zip and choose Extract All.
+   Choose a permanent local folder. Open VRAM-Live36.exe there. This
+   beta is unsigned. Windows may warn you. No installer is required.
+
+   The test begins automatically when the GPU is idle. Keep games and
+   other tests closed. Press F1 for the Status guide. X hides the app.
+   Click its tray icon near the Windows clock to see Overview again.
+
+3. Read your result
+
+   SCAN ONLY
+   Wait for 68 sweeps. Choose View report. The test ends and releases
+   its memory. No ongoing monitoring, startup or automatic wake scan.
+
+   Blue   No errors observed. This sample found no mismatches.
+          Other tests, apps or parts of memory may still fail.
+   Red    Errors detected. Stop GPU work. Review the report.
+          Scan stopped means the test could not finish. Read the reason.
+
+   The result cannot certify a healthy GPU or identify a faulty chip.
+   To quit, choose Controls > Exit VRAM Live.
+
+   RTX 3090 Ti 24 GB ONLY
+   The first round looks for a specific pattern from one card. If the
+   pattern fits, the second round tests new memory while 2 GiB stays
+   allocated. Each round has 68 sweeps. The 60-minute check is optional.
+
+   Blue   Waiting or scanning. Keep games closed.
+   Teal   Hold active. You can try gaming cautiously. A partial match
+          means the second region is reserved but unconfirmed.
+   Amber  Stop GPU work. Read Overview for heat or changed errors.
+          A shifted hold includes extra faults and stays unverified.
+   Red    No valid hold. Stop GPU work and check the report.
+   Grey   Paused or suspended.
+
+   Windows can move the memory. A hold cannot repair hardware, block
+   a physical address or guarantee a stable game. Leave the tray app
+   running to keep the hold. Rescan when idle releases it immediately.
+
+   Sleep ends a hold. A detected wake starts a new scan when idle unless
+   paused. The tray menu offers Notify when ready for one silent alert
+   if the scan reaches teal. Windows can hide notifications.
+
+   Start at Windows sign-in defaults to On after initial GPU and sensor
+   checks. Controls remembers Off from 3.4 onwards. Earlier versions
+   did not record Off. Windows can also disable startup independently.
+
+4. Reports, heat and removal
+
+   Choose View report or open %LOCALAPPDATA%\VRAM-Live\Results.
+   Keep reports, ZIPs and personal paths private. Avoid critical work
+   on a GPU with known errors.
+
+   The test stops at 80 C core or 96 C memory when available. N/A means
+   no memory temperature reading. Only a heat stop during normal 3090 Ti
+   monitoring can trigger one fresh scan after a cool, idle minute.
+
+   To remove the app, turn off Start at Windows sign-in where available.
+   Exit from the tray and delete the extracted folder. Local reports
+   remain until you delete them.
+
+Status guide
+https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/docs/status-guide.md
+
+Windows ZIP checksums
+https://github.com/willnewcombe/vram-live/blob/v3.6.0-beta.1/release/SHA256SUMS
