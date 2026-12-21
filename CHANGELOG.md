@@ -1,5 +1,12 @@
 # VRAM Live changes
 
+## [3.9 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1)
+
+- **[Heat pause](docs/troubleshooting.md#what-is-a-heat-pause)** keeps suspect memory reserved at 80 °C core during both the original 3090 Ti hold and Learn & hold. Testing pauses, temperature checks continue and the dashboard turns amber. Stop GPU work and leave VRAM Live open.
+- **Heat recheck** tests the same buffers after 30 continuous seconds at or below 75 °C core and below 92 °C memory when available. Wait for teal. Earlier warnings about extra faults still apply.
+- At 85 °C core during monitoring or 96 °C memory at any stage, the app releases the hold. Scans, initial verification and the optional 60-minute check still stop at 80 °C core.
+- **[Upgrade from 3.8](docs/troubleshooting.md#how-do-i-upgrade)** in **Updates**. Choose **Check now** then **Download for next launch**, or enable **Automatic updates**. Once ready, exit from the tray after playing and reopen the same `VRAM-Live.exe`.
+
 ## [3.8 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1)
 
 - **[Updates](README.md#keep-vram-live-up-to-date)** lets you check for new betas from the dashboard or tray. Automatic updates start Off. Switch them on for checks at launch and every 24 hours while the app is open.

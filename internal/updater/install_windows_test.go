@@ -17,18 +17,53 @@ import (
 	"time"
 )
 
-// Only a disposable copy of the Go test program ever executes. The child
-// waits on a pipe while Windows keeps the original image mapped. The parent
-// swaps in synthetic bytes, verifies the Internet zone, then restores the
-// original test image. No driver, network or installed application is used.
+const child = "VRAM_DISPOSABLE_INSTALL_TEST"
+
 func TestWindowsRunningImage(t *testing.T) {
-	const child = "VRAM_DISPOSABLE_INSTALL_TEST"
 	if os.Getenv(child) == "child" {
 		fmt.Fprintln(os.Stdout, "mapped")
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		return
 	}
+	data := syntheticPE()
+	testWindowsSwap(t, syntheticRelease(data), data)
+}
 
+// Tag CI builds this test against the original 3.8 updater, including its
+// production Check and Download entry points. Only the test and expected
+// manifest come from the new checkout. The downloaded app is never run.
+func TestWindowsPublishedUpgrade(t *testing.T) {
+	target := os.Getenv("VRAM_UPGRADE_TARGET")
+	if target == "" {
+		t.Skip("release workflow only")
+	}
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "release", "vram-live.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := decodeManifest(manifest)
+	if err != nil || CurrentTag != "v3.8.0-beta.1" || want.Tag != target || !newer(target, CurrentTag) {
+		t.Fatal("wrong updater or release", CurrentTag, want.Tag, target, err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	got, err := Check(ctx)
+	if err != nil || got != want {
+		t.Fatal("public update differs from the tagged release", got.Tag, err)
+	}
+	data, err := Download(ctx, got)
+	if err != nil || !VerifyExecutable(got, data) {
+		t.Fatal("download verification failed", err)
+	}
+	testWindowsSwap(t, got, data)
+	t.Log("Installed and rolled back", CurrentTag, "to", got.Tag, len(data), "bytes", hashOf(data))
+}
+
+// Only a disposable copy of the Go test program ever executes. The child
+// waits on a pipe while Windows keeps its original image mapped. The parent
+// swaps in the test bytes, verifies the Internet zone and restores the child.
+func testWindowsSwap(t *testing.T, release Release, newData []byte) {
+	t.Helper()
 	sandbox := t.TempDir()
 	if permanentFolder(sandbox) {
 		t.Fatal("production accepted a temp folder")
@@ -129,8 +164,7 @@ func TestWindowsRunningImage(t *testing.T) {
 		t.Fatal("fingerprint", err)
 	}
 
-	newData := syntheticPE()
-	undo, err := ops.swap(path, old, syntheticRelease(newData), newData)
+	undo, err := ops.swap(path, old, release, newData)
 	if err != nil {
 		t.Fatal("install", err)
 	}

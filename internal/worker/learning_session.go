@@ -91,6 +91,9 @@ func (s *test) learnedProbe() []learningTrace {
 			s.rest(100 * time.Millisecond)
 		}
 		for j, o := range s.native(s.held, pass, 0) {
+			if s.live && (o.bins&^s.held[j].bins != 0 || o.mask&^s.held[j].mask != 0) {
+				fail("Fault pattern changed in a learned buffer.")
+			}
 			traces[j].add(pass, o)
 		}
 	}
@@ -98,6 +101,10 @@ func (s *test) learnedProbe() []learningTrace {
 }
 
 func (s *test) compareLearned(details *os.File, phase string, traces []learningTrace) error {
+	// A complete failed comparison takes priority over a coincident soft pause.
+	if s.live {
+		must(s.learned.verify(s.held, traces))
+	}
 	now := time.Now()
 	s.timing(now)
 	core, memory := s.temperatures()
@@ -165,53 +172,41 @@ func (s *test) verifyLearned(details *os.File) {
 func (s *test) publishLearned() {
 	s.stage = "Hold"
 	s.check()
+	s.announceLearned()
+}
+
+func (s *test) announceLearned() {
 	a := s.snapshot(time.Now())
 	if !s.live || s.decision.mode != learnedActive || !a.LearnedResult() {
 		fail("Learned evidence incomplete.")
 	}
 	s.report(learnedActive)
 	s.pack()
-	s.check()
 	s.sendStats()
 	signalUI("learned", fmt.Sprintf("%d MiB held. %s repeated. Stop if you see glitches.", a.HeldMiB, CountLabel(a.Total, "region")))
 }
 
 // Only the retained buffers are rewritten during a game. New allocations
 // are restricted to the same idle and fullscreen checks as the default hold.
-func (s *test) watchLearned(details, fresh *os.File) {
-	s.publishLearned()
-	var w watchSchedule
-	w.resume(time.Now())
-	tick := time.NewTicker(2 * time.Second)
-	defer tick.Stop()
-	for {
-		select {
-		case <-s.stop:
-			return
-		case <-s.request:
-			signalUI("note", "Extended checks are unavailable in Learn & hold.")
-		case <-tick.C:
-		}
-		s.check()
-		idle, _ := s.isIdle()
-		now := time.Now()
-		w.idle(now, idle && !desktop.GameBusy())
-		changed := false
-		if !now.Before(w.nextCheck) {
-			s.stage = "Checking learned hold"
-			must(s.compareLearned(details, "Learned full", s.learnedProbe()))
-			s.liveProbes++
-			w.nextCheck = now.Add(time.Minute)
-			changed = true
-		}
-		if !now.Before(w.nextFresh) {
-			idle, _ = s.isIdle()
-			s.checkFresh(fresh, idle && w.quiet(now, 20*time.Second), false)
-			w.nextFresh = time.Now().Add(freshPeriod)
-			changed = true
-		}
-		if changed {
-			s.publishLearned()
-		}
+func (s *test) pollLearned(w *watchSchedule, details, fresh *os.File) {
+	idle, _ := s.isIdle()
+	now := time.Now()
+	w.idle(now, idle && !desktop.GameBusy())
+	changed := false
+	if !now.Before(w.nextCheck) {
+		s.stage = "Checking learned hold"
+		must(s.compareLearned(details, "Learned full", s.learnedProbe()))
+		s.liveProbes++
+		w.nextCheck = now.Add(time.Minute)
+		changed = true
+	}
+	if !now.Before(w.nextFresh) {
+		idle, _ = s.isIdle()
+		s.checkFresh(fresh, idle && w.quiet(now, 20*time.Second), false)
+		w.nextFresh = time.Now().Add(freshPeriod)
+		changed = true
+	}
+	if changed {
+		s.publishLearned()
 	}
 }

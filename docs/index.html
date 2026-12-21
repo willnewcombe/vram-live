@@ -11,8 +11,8 @@
 <meta property="og:description" content="VRAM Live learns which parts of your graphics memory keep returning bad data and tries to keep them out of your games. Free Windows 11 beta for supported desktop RTX 30 and 40 series cards.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://willnewcombe.github.io/vram-live/">
-<meta property="og:image" content="https://willnewcombe.github.io/vram-live/preview.png?v=3.8">
-<meta property="og:image:alt" content="VRAM Live 3.8 beta with an example learned hold across two groups of errors">
+<meta property="og:image" content="https://willnewcombe.github.io/vram-live/preview.png?v=3.9">
+<meta property="og:image:alt" content="VRAM Live 3.9 beta with an example learned hold across two groups of errors">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/plain" title="VRAM Live project guide" href="llms.txt">
 <script type="application/ld+json">
@@ -25,10 +25,10 @@
   "operatingSystem": "Windows 11 x64",
   "softwareRequirements": "One CUDA-visible desktop NVIDIA GeForce RTX 30 or 40 Series GPU with 8 to 24 GB VRAM, compute capability 8.6 or 8.9 and a driver with CUDA and NVML",
   "softwareHelp": {"@type": "CreativeWork", "url": "https://willnewcombe.github.io/vram-live/#status"},
-  "softwareVersion": "3.8.0-beta.1",
+  "softwareVersion": "3.9.0-beta.1",
   "isAccessibleForFree": true,
   "license": "https://github.com/willnewcombe/vram-live/blob/main/LICENSE",
-  "downloadUrl": "https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip",
+  "downloadUrl": "https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip",
   "description": "VRAM Live tries to keep faulty video memory out of games on supported desktop RTX 30 and 40 series cards. The optional Learn & hold mode checks for repeatable errors and reserves up to 2 GiB around the suspect areas if verification succeeds. Windows can still move memory.",
   "image": "https://willnewcombe.github.io/vram-live/preview.png",
   "offers": {
@@ -180,14 +180,14 @@ nav{gap:10px;flex-wrap:wrap;font-size:13px}
 <p>VRAM Live tries to <b>reserve that memory before your game can use it.</b> With <b>Learn &amp; hold</b>, it looks for areas that fail repeatedly on your card. If the checks pass, it keeps them occupied while you play.</p>
 <p class="scope">The workaround needs a repeatable fault. Windows can move the memory, so a game can still crash.</p>
 <div class="row">
-<a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip">
+<a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip">
 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
 Download for Windows 11</a>
 <a href="#compatibility" class="smallLink">Is my card supported?</a>
 </div>
-<small>Free · 3.8 beta · x64 ZIP · Unsigned · <a href="https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS">Checksums</a></small>
+<small>Free · 3.9 beta · x64 ZIP · Unsigned · <a href="https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS">Checksums</a> · <a href="#updates">Update from 3.8</a></small>
 </div>
-<div class="visual"><div class="demo"><img src="overview.svg?v=3.8" width="1200" height="532" alt="Example learned hold with six suspect buffers in two groups and another 122 buffers in reserve."></div><small>Example · 6 buffers with errors and 122 held as a margin.</small></div>
+<div class="visual"><div class="demo"><img src="overview.svg?v=3.9" width="1200" height="532" alt="Example learned hold with six suspect buffers in two groups and another 122 buffers in reserve."></div><small>Example · 6 buffers with errors and 122 held as a margin.</small></div>
 </div>
 <aside><b>Before you test</b> · Save your work and close games. A scan can trigger a crash on an unstable system. The app cannot repair VRAM or guarantee a game will avoid a fault. Back up important files and avoid critical work on a faulty card.</aside>
 <section id="compatibility">
@@ -219,7 +219,7 @@ Download for Windows 11</a>
 <li><h3>Open the app</h3>Close OCCT and other GPU apps. Open <code>VRAM-Live.exe</code>. Windows may warn you because this beta is unsigned. The scan starts when your GPU is idle.</li>
 <li><h3>Check the tray</h3>Stay nearby and keep cooling clear. The scan can use most of your VRAM. Click the icon beside the Windows clock for <b>Overview</b>. Choose <b>Controls → Learn &amp; hold</b> when available. Press <kbd>F1</kbd> for help.</li>
 </ol>
-<p class="note"><b>New in 3.8</b> · Open <b>Updates</b> to check for new betas or turn on automatic updates. You can finish your game before installing. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">Upgrade instructions</a></p>
+<p class="note"><b>Already on 3.8?</b> Choose <b>Updates → Check now → Download for next launch</b> or enable <b>Automatic updates</b>. Once ready, exit from the tray after playing and reopen the same app. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">Upgrade instructions</a></p>
 <p class="note"><b>RTX 3090 Ti only</b> · Automatic startup at sign-in is on by default after the initial device and sensor checks. Switch it off under <b>Controls</b> in the default mode. Learning and updates leave that choice alone.</p>
 </section>
 <section id="status">
@@ -245,7 +245,9 @@ Download for Windows 11</a>
 <p>In the default 3090 Ti mode, <b>Partial match</b> means the main pattern repeated. The second region is reserved but unconfirmed. <b>Both patterns matched</b> means both patterns repeated during a full check.</p>
 <p>Leave VRAM Live running in the tray. No result guarantees stability. Stop on any glitch or amber or red warning.</p></article>
 <article class="answer amber" id="degraded"><h3>Stop games and other GPU work</h3>
-<p><b>Near temperature limit?</b> Let the card cool. <b>Main pattern changed?</b> Wait for a new status. For <b>New errors inside hold</b> or <b>Shifted hold</b>, keep the GPU idle and open <b>View report</b>.</p>
+<p><b>Near temperature limit?</b> Let the card cool. During an active hold, <b>Heat pause</b> keeps the memory reserved at 80 °C core and suspends testing. Leave VRAM Live open.</p>
+<p><b>Heat recheck</b> tests the same buffers after 30 seconds at or below 75 °C core and below 92 °C memory when available. Wait for teal. <a href="#heat">When does the hold end?</a></p>
+<p><b>Main pattern changed?</b> Wait for a new status. For <b>New errors inside hold</b> or <b>Shifted hold</b>, keep the GPU idle and open <b>View report</b>.</p>
 <p>A shifted hold in the default 3090 Ti mode stays unverified even if a later check finds no errors in fresh memory.</p></article>
 <article class="answer red" id="stopped"><h3>Stop GPU work and check the report</h3>
 <p>Read the reason in <b>Overview</b>. <b>Errors detected</b> means a value changed. <b>Scan stopped</b> means the check did not finish. Review the report if available.</p>
@@ -253,7 +255,7 @@ Download for Windows 11</a>
 <p><b>Default 3090 Ti mode</b> · Hold released after overheating? Let the card cool and leave it idle. One automatic retry may be available. For <b>No valid hold</b>, check the explanation in Overview and open <b>View report</b> if available.</p>
 <p>Repeated rescans until you get teal can hide a problem.</p></article>
 <article class="answer grey" id="off"><h3>Monitoring is off</h3>
-<p>Sleep ends a hold. An active learned hold starts learning again on a detected wake. An interrupted, paused or failed learning attempt needs manual action. <b>Scan only</b> also needs a manual restart. Choose <b>Resume scan</b> after a manual pause.</p></article>
+<p>Sleep ends a hold. An active learned hold starts learning again on a detected wake. An interrupted, manually paused or failed learning attempt needs manual action. <b>Scan only</b> also needs a manual restart. Choose <b>Resume scan</b> after a manual pause.</p></article>
 </fieldset>
 <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md">Read the full guide by status message ↗</a>
 </section>
@@ -275,11 +277,14 @@ Download for Windows 11</a>
 <details><summary>Does this fix bad VRAM or disable faulty memory?</summary>
 <p>No. The app keeps selected buffers in use. Windows can still move the physical memory behind them. Stop if a game glitches, even when the app shows teal.</p></details>
 <details><summary>Do I need to leave it running while I play?</summary>
-<p>Yes, for either hold. Only try a game cautiously when <b>Overview</b> shows teal. Exit, pause, rescan or sleep ends that hold. A detected wake starts a new scan for an active learned hold. To leave learning mode, choose <b>Controls → Return to default</b>. The app pauses until you choose <b>Resume scan</b>. <b>Scan only</b> finishes with a report and holds no memory.</p></details>
+<p>Yes, for either hold. Only try a game cautiously when <b>Overview</b> shows teal. Exiting, choosing <b>Pause &amp; release</b>, rescanning or putting the PC to sleep ends that hold. A detected wake starts a new scan for an active learned hold. To leave learning mode, choose <b>Controls → Return to default</b>. The app pauses until you choose <b>Resume scan</b>. <b>Scan only</b> finishes with a report and holds no memory.</p></details>
+<details id="heat"><summary>Does VRAM Live release the hold at 80 °C?</summary>
+<p>In 3.9, an active hold keeps the memory reserved at 80 °C core. The app pauses testing and keeps checking temperatures. Stop GPU work and leave the app open for the automatic recheck. The hold is unverified while amber.</p>
+<p>At 85 °C core during monitoring or 96 °C memory at any stage, the app releases its memory. Initial scans, verification and the optional 60-minute check still stop at 80 °C core. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#heat-warnings-and-recovery">Heat warnings and recovery</a></p></details>
 <details><summary>What should I download from GitHub?</summary>
-<p>The <a href="https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip">Windows ZIP</a> contains the ready-to-run app. Skip the source code downloads. You can <a href="https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS">compare the SHA-256 checksum</a> before running it.</p></details>
+<p>The <a href="https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip">Windows ZIP</a> contains the ready-to-run app. Skip the source code downloads. You can <a href="https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS">compare the SHA-256 checksum</a> before running it.</p></details>
 <details id="updates"><summary>How do I update VRAM Live?</summary>
-<p>On 3.7 or earlier, <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">upgrade manually once</a>. From 3.8, choose <b>Updates → Check now</b> and then <b>Download for next launch</b>. For future betas, switch on <b>Automatic updates</b> to check GitHub at launch and every 24 hours while the app runs. This setting starts Off.</p>
+<p>On 3.7 or earlier, <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">upgrade manually once</a>. On 3.8 or later, choose <b>Updates → Check now</b> and then <b>Download for next launch</b>. For future betas, switch on <b>Automatic updates</b> to check GitHub at launch and every 24 hours while the app runs. This setting starts Off.</p>
 <p>When you see <b>Ready for next launch</b>, finish your game first. Exit from the tray and open the same <code>VRAM-Live.exe</code> next time. The X only hides the window. VRAM Live checks the download against GitHub’s published hashes. Betas are unsigned. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#how-updates-work">Update checks and privacy</a></p></details>
 </section>
 <section class="help" id="support">
@@ -291,6 +296,6 @@ Download for Windows 11</a>
 </div>
 </section>
 </main>
-<footer><span>VRAM Live · Open source · <a href="https://github.com/willnewcombe/vram-live/blob/main/LICENSE">MIT licence</a></span><a href="https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1">Release notes</a><a href="#download">Back to download ↑</a></footer>
+<footer><span>VRAM Live · Open source · <a href="https://github.com/willnewcombe/vram-live/blob/main/LICENSE">MIT licence</a></span><a href="https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1">Release notes</a><a href="#download">Back to download ↑</a></footer>
 </body>
 </html>

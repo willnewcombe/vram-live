@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.8 beta
+# Troubleshooting VRAM Live 3.9 beta
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -64,21 +64,22 @@ Both default 3090 Ti teal states keep 2 GiB allocated. If you see **Both pattern
 
 ## Why did the hold disappear during a game?
 
-Open **Overview**. If it shows **Hold released**, the app is cooling down with no active hold. If you see **No valid hold**, read the reason before starting another scan. A new blue scan or teal hold may already have replaced the previous session.
+Open **Overview**. **[Heat pause](#what-is-a-heat-pause)** or **Heat recheck** means the memory is still reserved but unverified. If it shows **Hold released**, the app is cooling down with no active hold. If you see **No valid hold**, read the reason before starting another scan. A new blue scan or teal hold may already have replaced the previous session.
 
 1. Read **Overview**. In the original 3090 Ti mode, check **Controls** for the last heat stop.
-2. Choose **Controls → Open results folder** and open `Report.html` in the dated folder that covers your game. A fresh scan creates its own folder.
+2. Choose **Controls → Open results folder** and open `Report.html` in the dated folder that covers your game. After a heat pause, compare **Heat pauses** with **Completed checks after cooling**. A fresh scan creates its own folder.
 3. In Learn & hold, look for the last successful check and the reason for stopping. In the default 3090 Ti mode, check **Session history** for temperature peaks and the first, peak and last observations of unexpected regions. Check **Temperature & faults** for individual probes. Timing alone cannot establish the cause of a crash.
 
 VRAM Live requests silent Windows notifications without bringing the dashboard forward. Windows may suppress them during a game. The app never pauses the game for you.
 
 ## What does amber mean?
 
-Stop GPU work and read **Overview**. The temperature warning applies in all modes. The other amber headings apply to the original 3090 Ti mode.
+Stop GPU work and read **Overview**. All modes can show a temperature warning. Both hold modes can pause to cool. The other amber headings apply to the original 3090 Ti mode.
 
 | Dashboard heading | What to do |
 | --- | --- |
 | **Near temperature limit** | Let the card cool. The app warns at 78 °C core or 92 °C memory. |
+| **Heat pause** or **Heat recheck** | Keep VRAM Live open and wait. The buffers stay reserved. [See the cooldown rules](#what-is-a-heat-pause). |
 | **Shifted hold** | The app selected a different range to include extra errors found in discovery. Check the report. This session stays unverified. |
 | **New errors inside hold** | Leave the app running and the GPU idle for an automatic recheck. The memory stays reserved while the main pattern holds. |
 | **Main pattern changed** | Wait while the app checks whether the original errors still repeat. |
@@ -99,9 +100,17 @@ During Learn & hold or a default 3090 Ti hold scan, right-click the tray icon an
 
 Right-click the tray icon and choose **Test silent notification in 10 seconds**. Switch to another window. The test uses the same silent Windows notification as alerts and leaves that window in focus. It never runs a GPU test. Windows can hide notifications, particularly in fullscreen mode. The preview is discarded if the PC sleeps or a real alert arrives first. In the original 3090 Ti mode, check **Controls** after a session for the last heat stop.
 
+## What is a heat pause?
+
+**Stop GPU work and leave VRAM Live open.** In 3.9, if the GPU core reaches 80 °C during an active hold, the app pauses memory tests. Both the default 3090 Ti hold and Learn & hold keep the suspect buffers reserved. The app continues reading temperatures. The amber status means the hold is unverified.
+
+**Why is it still paused?** The core must stay at or below **75 °C** and memory below **92 °C** if available for **30 continuous seconds**. A warmer reading restarts the countdown. You can use the desktop while waiting.
+
+**Heat recheck** automatically tests the same buffers again. Fresh memory samples still wait for an idle GPU. Wait for teal before trying a game. Earlier extra errors or a shifted hold can keep the session amber. A manual **Pause & release**, a rescan, sleep or exiting the tray app ends the reservation.
+
 ## What happens after a heat stop?
 
-At **80 °C core** or **96 °C memory**, VRAM Live stops its GPU work and releases any hold. A memory reading of **N/A** means the app cannot monitor the memory temperature. Core monitoring still applies.
+A heat stop releases the memory. During live monitoring, including a heat pause, the stop thresholds are **85 °C core** or **96 °C memory**. Scan only, discovery, initial verification and the 60-minute check still stop at **80 °C core** or **96 °C memory**. A memory reading of **N/A** means the app cannot monitor the memory temperature. Core monitoring still applies.
 
 Scan only and Learn & hold stop without automatic recovery. After an eligible heat stop during default 3090 Ti monitoring, VRAM Live can try **one fresh scan**. Close games, OCCT and fullscreen apps, return to the desktop and leave the PC alone. The app waits for all these conditions to hold continuously for 60 seconds.
 
@@ -140,14 +149,18 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
-**Already using 3.8 or later?** Open **Updates** from the dashboard or tray. Switch on **Automatic updates** for future betas, or use **Check now** and then **Download for next launch**. When you see **Ready for next launch**, finish your game before exiting from the tray. The update waits for you. Clicking **X** hides the dashboard and keeps the app running.
+**Updating from 3.8?** You can use the existing app.
+
+1. Open **Updates**. Select **Check now → Download for next launch**, or turn on **Automatic updates** to check and download in the background.
+2. Once you see **Ready for next launch**, finish your game. Right-click the tray icon and exit to install. **X** only hides the dashboard.
+3. With games and other GPU tests closed, reopen the same `VRAM-Live.exe`. Look for **Installed** in **Updates** and check the version. A fresh scan starts when the GPU is idle.
 
 **On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live38-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
-3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry from 3.0 through 3.7 in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
-4. **All cards** · Open **Updates**. Automatic updates start Off. Your choice here is independent of Windows sign-in.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live39-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
+4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 
 **Prefer to open it manually?** Switch off sign-in once in **Controls**. The app remembers Off from 3.4 onwards. Versions through 3.3 left no record of an Off choice, so automatic startup may turn on once during upgrade.
 
@@ -183,7 +196,7 @@ If you’re in **Learn & hold**, choose **Controls → Return to default** first
 
 ## Does the hold survive sleep or closing the window?
 
-Sleep ends the session. In **Scan only**, start another test manually if you need one. After a detected wake, the default 3090 Ti hold starts over when the GPU is idle. An active learned hold starts learning from scratch when idle. A paused, failed or interrupted learning attempt needs a manual restart. A manual pause survives sleep. Choose **Resume scan** to restart. Sleep or pause cancels the optional 60-minute check.
+Sleep ends the session. In **Scan only**, start another test manually if you need one. After a detected wake, the default 3090 Ti hold starts over when the GPU is idle. An active learned hold starts learning from scratch when idle. A manually paused, failed or interrupted learning attempt needs a manual restart. A manual pause survives sleep. Choose **Resume scan** to restart. Sleep or pause cancels the optional 60-minute check.
 
 Closing the dashboard keeps the tray app running. To release an active hold, choose **Pause & release** on **Overview** or **Exit & release memory** under **Controls**.
 

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,11 +61,125 @@ func thermalFixture() (*controller, *int, time.Time) {
 	c.reportSession = "20010101-123456.789"
 	return c, n, now
 }
+
+func sendReading(c *controller, now time.Time, a worker.Stats) {
+	b, e := json.Marshal(a)
+	must(e)
+	c.accept(update{"stats", string(b)}, now)
+}
+
+func activeHold(learn bool) (*controller, time.Time) {
+	if learn {
+		now := time.Now()
+		c, _ := learningFixture(now)
+		learnedStatus(c, now)
+		return c, now
+	}
+	c, _, now := thermalFixture()
+	c.deviceReady = true
+	c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, Session: c.reportSession, CoreC: 64,
+		HeldMiB: 2048, Stage: "Hold", Round: 2, Sweep: worker.Passes, Pairs: 1, Probes: 4,
+		Tiles: strings.Repeat("ms..", 32), LastProbe: "12:34:56"}
+	return c, now
+}
+
+func TestHeatPause(t *testing.T) {
+	for _, mode := range []string{"partial", "learned"} {
+		t.Run(mode, func(t *testing.T) {
+			c, now := activeHold(mode == "learned")
+			job, a := c.task, c.stats
+			c.readyRequested = true
+			c.accept(update{"heat-pause", "Stop GPU work."}, now)
+			if c.readyRequested || !strings.Contains(c.notice, "Stop GPU work") ||
+				c.display(false, true).visualCode() != "heat-pause" {
+				t.Fatal("pause did not immediately replace success", c.status)
+			}
+			c.notice = ""
+			a.HeatPaused, a.Stage, a.CoreC, a.MemoryC = true, "Heat pause", 80, 91
+			sendReading(c, now, a)
+			d := c.display(false, true)
+			p := makePanel(d, tabOverview, 0, 0)
+			if d.stateStyle().colour != "amber" || !panelHasText(p, "Heat pause", ink) ||
+				!panelHasText(p, "80 °C", amber) || d.Stats.HeldMiB != a.HeldMiB ||
+				!p.hasMap || p.tileCount != len(a.Tiles) || p.hit(35, 542) != 1 || p.hit(200, 542) != 2 {
+				t.Fatal("lost pause display, allocation or controls", d)
+			}
+			for _, stage := range []string{"Heat recheck", "Heat pause", "Heat recheck"} {
+				a.Stage, a.CoreC = stage, 75
+				sendReading(c, now, a)
+				d = c.display(false, true)
+				advice, _ := d.guideAdvice()
+				if d.stateStyle().heading != stage || d.stateStyle().colour != "amber" ||
+					!strings.Contains(advice, "Stop GPU work") || d.CanLearn || d.CanCheck || c.canRequestReady() {
+					t.Fatal("premature success", d)
+				}
+			}
+			a.HeatPaused, a.Stage, a.LastProbe = false, "Hold", "12:36:45"
+			a.Probes++
+			sendReading(c, now, a)
+			if c.display(false, true).stateStyle().colour != "amber" {
+				t.Fatal("stats alone should not restore success", c.status)
+			}
+			c.accept(update{mode, "Rechecked"}, now)
+			if c.status.code != mode || c.display(false, true).stateStyle().colour != "teal" ||
+				c.task != job || job.stopping || c.cooling || c.thermalUsed || c.notice != "" {
+				t.Fatal("silent recovery failed", c.status, c.notice)
+			}
+		})
+	}
+}
+
+func TestHeatPausePreservesEarlierWarnings(t *testing.T) {
+	c, now := activeHold(false)
+	a := c.stats
+	c.accept(update{"unverified", "Extra errors"}, now)
+	c.accept(update{"heat-pause", "Stop GPU work."}, now)
+	a.Stage, a.HeatPaused, a.CoreC = "Heat pause", true, 80
+	sendReading(c, now, a)
+	a.Stage, a.HeatPaused, a.CoreC = "Hold", false, 72
+	a.Probes++
+	sendReading(c, now, a)
+	c.accept(update{"partial", "Rechecked"}, now)
+	d := c.display(false, true)
+	if d.visualCode() != "unverified" || d.stateStyle().colour != "amber" || d.Stats.HeldMiB != 2048 {
+		t.Fatal("cooling erased an earlier warning", c.status)
+	}
+}
+
+func TestHeatPauseGuards(t *testing.T) {
+	for _, event := range []string{"stale", "missing probe", "changed selection", "heat-stop", "thermal", "pause", "rescan", "stop"} {
+		t.Run(event, func(t *testing.T) {
+			c, now := activeHold(event == "changed selection" || event == "heat-stop")
+			job, a := c.task, c.stats
+			c.accept(update{"heat-pause", ""}, now)
+			a.Stage, a.HeatPaused, a.CoreC = "Heat pause", true, 82
+			sendReading(c, now, a)
+			switch event {
+			case "stale":
+				c.accept(update{"partial", "stale"}, now)
+			case "missing probe":
+				a.Stage, a.HeatPaused, a.CoreC = "Hold", false, 70
+				sendReading(c, now, a)
+			case "changed selection":
+				a.Tiles = a.Tiles[1:] + "."
+				sendReading(c, now, a)
+			case "heat-stop", "thermal":
+				c.accept(update{event, "85 0"}, now)
+			default:
+				c.dispatch(event, now)
+			}
+			if !job.stopping || c.display(false, true).Stats.HeldMiB != 0 || c.cooling != (event == "thermal") {
+				t.Fatal("stale memory or unexpected recovery", c.status)
+			}
+		})
+	}
+}
+
 func TestReleaseAndRecoverOnce(t *testing.T) {
 	c, starts, now := thermalFixture()
 	old := c.task
 	c.accept(update{"unverified", "new errors"}, now)
-	c.accept(update{"thermal", "80 0"}, now)
+	c.accept(update{"thermal", "85 0"}, now)
 	if !old.stopping || !c.cooling || !strings.Contains(c.notice, "Hold released") || c.display(false, true).Stats.HeldMiB != 0 {
 		t.Fatal(c.status, c.notice)
 	}
@@ -99,7 +214,7 @@ func TestReleaseAndRecoverOnce(t *testing.T) {
 }
 func TestPauseAndWakeWhileCooling(t *testing.T) {
 	c, starts, now := thermalFixture()
-	c.accept(update{"thermal", "80 88"}, now)
+	c.accept(update{"thermal", "85 88"}, now)
 	close(c.task.done)
 	c.dispatch("pause", now)
 	c.dispatch("sleep", now)
@@ -177,7 +292,8 @@ func TestCoolingProcessCanStop(t *testing.T) {
 
 // Exercise both sides of the worker pipe and the real cooldown timer. This
 // uses only the Linux test double. The marker exists under t.TempDir().
-func TestProcessThermalRecovery(t *testing.T) {
+func startThermalProcess(t *testing.T, variable string) (*controller, string, func(string, time.Duration)) {
+	t.Helper()
 	if os.Getenv("VRAM_INTEGRATION") != "1" {
 		t.Skip("set VRAM_INTEGRATION=1")
 	}
@@ -185,10 +301,19 @@ func TestProcessThermalRecovery(t *testing.T) {
 	marker := filepath.Join(root, "simulated-trip")
 	t.Setenv("LOCALAPPDATA", root)
 	t.Setenv("SIM", "loaded")
-	t.Setenv("VRAM_SIMULATED_TRIP", marker)
+	t.Setenv(variable, marker)
 	c := controller{startJob: launchWorker, startCooling: launchCooling}
 	c.dispatch("start", time.Now())
-	defer func() { c.dispatch("stop", time.Now()) }()
+	t.Cleanup(func() {
+		c.dispatch("stop", time.Now())
+		if c.task != nil {
+			select {
+			case <-c.task.done:
+			case <-time.After(12 * time.Second):
+				t.Error("worker did not stop")
+			}
+		}
+	})
 	await := func(code string, limit time.Duration) {
 		t.Helper()
 		end := time.Now().Add(limit)
@@ -205,11 +330,36 @@ func TestProcessThermalRecovery(t *testing.T) {
 		t.Fatal(code, c.status)
 	}
 	await("partial", 45*time.Second)
+	return &c, marker, await
+}
+
+func TestProcessHeatPause(t *testing.T) {
+	c, marker, await := startThermalProcess(t, "VRAM_SIMULATED_PAUSE")
+	original, initial := c.task, c.stats
+	must(os.WriteFile(marker, nil, 0600))
+	await("heat-pause", 12*time.Second)
+	d := c.display(false, true)
+	if d.Stats.HeldMiB != 2048 || d.Stats.Tiles != initial.Tiles || d.stateStyle().colour != "amber" ||
+		c.task != original || original.stopping || c.cooling || c.thermalUsed || d.CanCheck {
+		t.Fatal("lost hold during heat pause", c.status)
+	}
+	start := time.Now()
+	must(os.Remove(marker))
+	await("partial", 50*time.Second)
+	if time.Since(start) < worker.HoldCoolInterval || c.task != original || original.stopping ||
+		c.reportSession != initial.Session || c.stats.HeldMiB != initial.HeldMiB || c.stats.Tiles != initial.Tiles ||
+		c.stats.HeatPaused || c.stats.Probes <= initial.Probes || !c.canCheck() {
+		t.Fatal("expected a fresh probe on the same held buffers", c.status, c.stats)
+	}
+}
+
+func TestProcessThermalRecovery(t *testing.T) {
+	c, marker, await := startThermalProcess(t, "VRAM_SIMULATED_TRIP")
 	first := c.reportSession
 	original := c.task
 	must(os.WriteFile(marker, nil, 0600))
 	await("cooling", 12*time.Second)
-	if c.display(false, true).Stats.HeldMiB != 0 || !strings.Contains(c.lastStop, "80 °C core") {
+	if c.display(false, true).Stats.HeldMiB != 0 || !strings.Contains(c.lastStop, "85 °C core") {
 		t.Fatal(c.lastStop)
 	}
 	stoppedReport, e := os.ReadFile(filepath.Join(worker.ResultsBase(), first, "Report.html"))
@@ -229,7 +379,7 @@ func TestProcessThermalRecovery(t *testing.T) {
 	}
 	must(os.WriteFile(marker, nil, 0600))
 	await("failed", 12*time.Second)
-	if !strings.Contains(c.status.detail, "80 °C core") || c.cooling || !c.due.IsZero() {
+	if !strings.Contains(c.status.detail, "85 °C core") || c.cooling || !c.due.IsZero() {
 		t.Fatal(c.status)
 	}
 }

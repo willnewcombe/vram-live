@@ -85,6 +85,9 @@ func shortlist(ds []*block) []int {
 }
 func (s *test) logProbe(details *os.File, phase string, seen []uint32, words int64, sweeps int) checkResult {
 	r := assess(s.selection, s.held, seen)
+	if r.outside != 0 {
+		s.caution = true
+	}
 	now := time.Now()
 	s.timing(now)
 	stamp := now.Format(time.RFC3339)
@@ -112,6 +115,16 @@ func (s *test) logProbe(details *os.File, phase string, seen []uint32, words int
 func (s *test) probe(details *os.File, phase string, all bool) checkResult {
 	seen := make([]uint32, len(s.held))
 	var words int64
+	// Preserve evidence already read if a temperature interrupt cancels a
+	// later sweep. A partial probe can add a warning, never confirm a match.
+	defer func() {
+		if v := recover(); v != nil {
+			if _, paused := v.(pauseForHeat); paused {
+				s.rememberHeld(seen)
+			}
+			panic(v)
+		}
+	}()
 	sweep := func(i int) {
 		for j, o := range s.native(s.held, i, 0) {
 			seen[j] |= o.bins
@@ -131,6 +144,9 @@ func (s *test) probe(details *os.File, phase string, all bool) checkResult {
 		words = 0
 	}
 	for i := 0; i < nativePasses; i++ {
+		if s.telemetry.HeatPaused && i != 0 {
+			s.rest(100 * time.Millisecond)
+		}
 		sweep(i)
 	}
 	return s.logProbe(details, phase+" full", seen, words, nativePasses)
@@ -218,7 +234,7 @@ func (s *test) execute() {
 	s.rest(3 * time.Second)
 	if s.telemetry.Learning {
 		s.verifyLearned(details)
-		s.watchLearned(details, fresh)
+		s.watch(details, fresh)
 		return
 	}
 	s.verifyPair(2, details)

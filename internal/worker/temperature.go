@@ -8,27 +8,34 @@ import (
 )
 
 const (
-	CoreLimitC     = 80
-	MemoryLimitC   = 96
-	CoreWarningC   = 78
-	MemoryWarningC = 92
-	coolCoreC      = 65
-	coolMemoryC    = 80
-	CoolInterval   = 60 * time.Second
+	CoreLimitC       = 80
+	HoldLimitC       = 85
+	HoldResumeC      = 75
+	HoldCoolInterval = 30 * time.Second
+	MemoryLimitC     = 96
+	CoreWarningC     = 78
+	MemoryWarningC   = 92
+	coolCoreC        = 65
+	coolMemoryC      = 80
+	CoolInterval     = 60 * time.Second
 )
 
 // Only a typed trip from a live monitoring session can schedule recovery.
 // The worker exits, taking its allocations with it, before the next one starts.
 type thermalTrip struct {
-	core, memory int
-	eligible     bool
+	core, memory      int
+	eligible, holding bool
 }
 
 func (t thermalTrip) Error() string {
 	if t.memory >= MemoryLimitC {
 		return fmt.Sprintf("VRAM reached %d C (%d C limit).", t.memory, MemoryLimitC)
 	}
-	return fmt.Sprintf("GPU core reached %d C (%d C limit). Stop external tests.", t.core, CoreLimitC)
+	limit := CoreLimitC
+	if t.holding {
+		limit = HoldLimitC
+	}
+	return fmt.Sprintf("GPU core reached %d C (%d C limit). Stop external tests.", t.core, limit)
 }
 
 // Read while cooling without performing test work. An absent sensor is
@@ -62,11 +69,16 @@ func (s *test) readSensors() (int, string) {
 func (s *test) temperatures() (int, string) {
 	core, mem := s.readSensors()
 	memory := s.telemetry.MemoryC
-	if core >= CoreLimitC || memory >= MemoryLimitC {
-		// Scan failures and other outstanding errors need deliberate review.
+	// Only the watch loop can retain a verified allocation set. Discovery,
+	// verification and the optional extended stress test keep their limits.
+	holding := s.live && s.monitoring && s.extraStart.IsZero() && !s.caution
+	if memory >= MemoryLimitC || core >= HoldLimitC || !holding && core >= CoreLimitC {
 		recoverable := !s.telemetry.Learning && s.live && s.extraStart.IsZero() && !s.caution && !s.testingFresh
 		s.caution = true
-		panic(thermalTrip{core, memory, recoverable})
+		panic(thermalTrip{core, memory, recoverable, holding})
+	}
+	if holding && core >= CoreLimitC && (!s.telemetry.HeatPaused || s.stage != "Heat pause") {
+		panic(pauseForHeat{})
 	}
 	return core, mem
 }

@@ -91,7 +91,7 @@ func (c *controller) learningEvent(u update) bool {
 	}
 	switch u.code {
 	case "learned":
-		if (c.status.code != "scan" && c.status.code != "learned") || !c.stats.LearnedResult() || c.stats.Stage != "Hold" {
+		if (c.status.code != "scan" && c.status.code != "learned" && c.status.code != "heat-pause") || !c.stats.LearnedResult() || c.stats.Stage != "Hold" {
 			c.failClosed("Incomplete learning evidence. Stop GPU work.")
 			return true
 		}
@@ -122,14 +122,17 @@ func (c *controller) validLearnUpdate(v worker.Stats) bool {
 		(old.Session != "" && v.Session != old.Session) {
 		return false
 	}
-	if c.status.code != "learned" {
+	if c.status.code != "learned" && c.status.code != "heat-pause" {
 		return true
 	}
-	return v.LearnedResult() && v.Tiles == old.Tiles && v.Total == old.Total && v.Clusters == old.Clusters &&
+	// The frozen selection must survive cooling. Paused stats can never
+	// establish success, even if every region matched before the pause.
+	valid := v.LearnedResult() || v.HeatPaused && v.Primary == v.Total
+	return valid && v.Tiles == old.Tiles && v.Total == old.Total && v.Clusters == old.Clusters &&
 		v.TestedMiB == old.TestedMiB && v.Probes >= old.Probes
 }
 
-// Only a live, verified hold can opt back into learning after sleep.
+// A live hold, including one paused for heat, learns anew after sleep.
 // Drain pending failures before deciding. A scan interrupted by sleep must
 // wait for a deliberate resume. An earlier failure remains visible.
 func (c *controller) suspendLearning(now time.Time) {
@@ -148,7 +151,7 @@ func (c *controller) suspendLearning(now time.Time) {
 			c.failClosed("Learning stopped unexpectedly. Review before rescanning.")
 			return
 		}
-		if c.status.code == "learned" && c.stats.LearnedResult() && !c.hot {
+		if c.status.code == "heat-pause" || c.status.code == "learned" && c.stats.LearnedResult() && !c.hot {
 			return
 		}
 	}

@@ -13,7 +13,7 @@ import (
 func (s *test) learnedSnapshotOK(rounds []roundSummary) bool {
 	a := s.snapshot(time.Now())
 	p := s.learned
-	if !s.live || s.caution || s.unverified || s.selectionFailed ||
+	if !s.live || a.HeatPaused || s.caution || s.unverified || s.selectionFailed ||
 		s.decision.mode != learnedActive || !a.LearnedResult() ||
 		len(s.held) != len(p.indices) || len(s.owners) != len(s.held) ||
 		a.Clusters != p.clusters || a.Total != p.regions || a.Faulty != p.faulty ||
@@ -47,6 +47,7 @@ func (s *test) writeLearningReport(h *bytes.Buffer, status string, rounds []roun
 	}
 	ended := !s.live && len(s.owners) == 0
 	verified := s.learnedSnapshotOK(rounds)
+	heatTitle, heatAdvice := s.heatSnapshot()
 	thermal := strings.HasPrefix(status, "GPU core reached ") || strings.HasPrefix(status, "VRAM reached ")
 	colour, title := "fail", "No valid learned hold"
 	advice := "Stop games and GPU tests. Review the results before retrying."
@@ -67,6 +68,8 @@ func (s *test) writeLearningReport(h *bytes.Buffer, status string, rounds []roun
 	case ended && s.verifications == 1 && status == "Hold released. Session ended.":
 		colour, title = "end", "Session ended"
 		advice = "This hold has ended. A new session must find and verify its own pattern."
+	case heatTitle != "":
+		colour, title, advice = "warn", heatTitle, heatAdvice
 	case !ended && NearLimit(s.telemetry.CoreC, s.telemetry.MemoryC):
 		colour, title = "warn", "Near temperature limit"
 		advice = "Stop GPU work and let the card cool."
@@ -89,6 +92,7 @@ func (s *test) writeLearningReport(h *bytes.Buffer, status string, rounds []roun
 	}
 	printTo(h, `<dl class="metrics"><div><dt>Fully checked in discovery</dt><dd>%d MiB</dd></div><div><dt>Affected buffers</dt><dd>%d</dd></div><div><dt>Selected memory</dt><dd>%d MiB</dd></div><div><dt>Periodic probes</dt><dd>%d</dd></div></dl>`,
 		discovery.complete*size/mib, discovery.bad, len(s.held)*size/mib, s.liveProbes)
+	s.writeHeatSummary(h)
 	if ended {
 		h.WriteString(`<p class="meta"><strong>Historical snapshot.</strong> This session released its memory. The numbers and maps describe past observations only.</p>`)
 	} else {

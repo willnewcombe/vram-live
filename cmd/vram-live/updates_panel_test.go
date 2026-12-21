@@ -11,7 +11,7 @@ import (
 )
 
 func TestUpdatesPanelActions(t *testing.T) {
-	const newer = "v3.9.0-beta.1"
+	const newer = "v3.10.0-beta.1"
 	for _, tc := range []struct {
 		name                string
 		view                updateView
@@ -81,7 +81,7 @@ func TestUpdatesLeaveGPUStatusIntact(t *testing.T) {
 		d := c.display(false, false)
 		d.Hot = true
 		before := d.stateStyle()
-		d.Updates = updateView{Ready: true, Version: "v3.9.0-beta.1"}
+		d.Updates = updateView{Ready: true, Version: "v3.10.0-beta.1"}
 		p := makePanel(d, tabUpdates, tabUpdates, 0)
 		if d.stateStyle() != before || !panelHasText(p, "Stop GPU work", amber) || !panelHasText(p, "Ready for next launch", ink) {
 			t.Fatal("lost a thermal warning or changed the GPU verdict")
@@ -97,6 +97,34 @@ func TestUpdatesLeaveGPUStatusIntact(t *testing.T) {
 		}
 		if count != 1 {
 			t.Fatal("expected a single tray shortcut")
+		}
+	}
+}
+
+// A pending update can be ready before the card is cool enough for a recheck.
+// The heat warning must survive even after the temperature itself falls.
+func TestUpdatesWhileHeatPaused(t *testing.T) {
+	for _, learn := range []bool{false, true} {
+		c, now := activeHold(learn)
+		job, a := c.task, c.stats
+		c.accept(update{"heat-pause", "Stop GPU work."}, now)
+		a.HeatPaused, a.Stage, a.CoreC = true, "Heat pause", 80
+		sendReading(c, now, a)
+		backend := exampleUpdates("on")
+		var updates appUpdates
+		updates.open(backend.backend(), exampleApp, true, now)
+		collectUpdate(t, &updates, now)
+		for _, stage := range []string{"Heat pause", "Heat recheck"} {
+			a.Stage, a.CoreC, a.MemoryC = stage, 73, 80
+			sendReading(c, now, a)
+			d := c.display(false, true)
+			d.Updates = updates.view
+			p := makePanel(d, tabUpdates, 0, 0)
+			if c.task != job || job.stopping || d.Stats.HeldMiB != a.HeldMiB || backend.installs != 0 ||
+				d.stateStyle().heading != stage || d.stateStyle().colour != "amber" ||
+				!panelHasText(p, "Stop GPU work", amber) || !panelHasText(p, "Ready for next launch", ink) {
+				t.Fatal("update disturbed a suspended hold or concealed its warning", d)
+			}
 		}
 	}
 }

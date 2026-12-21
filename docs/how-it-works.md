@@ -36,7 +36,7 @@ For example, a sample of 800 buffers gives an 80-buffer budget (1,280 MiB). If o
 
 ### While you play
 
-A teal **Learned hold active** means the checks above passed in this session. Keep the tray app running. The first full recheck of the held buffers starts after about 30 seconds. Subsequent checks run about once a minute. The app spaces out all 64 sweeps during monitoring, but you may still notice a dip in frame rate. Every five minutes it tries a 256 MiB fresh sample if the GPU has been idle and there’s enough room. Skipped samples give no evidence about memory health. A changed pattern or an error in fresh memory ends the hold. Stop if you see a glitch, a driver reset or an amber or red warning. Windows can still move the underlying memory.
+A teal **Learned hold active** means the checks above passed in this session. Keep the tray app running. The first full recheck of the held buffers starts after about 30 seconds. Subsequent checks run about once a minute. The app spaces out all 64 sweeps during monitoring, but you may still notice a dip in frame rate. Every five minutes it tries a 256 MiB fresh sample if the GPU has been idle and there’s enough room. Skipped samples give no evidence about memory health. A changed pattern or an error in fresh memory ends the hold. [Heat pause](#heat-warnings-and-recovery) keeps the buffers reserved while the card cools. Stop if you see a glitch, a driver reset or an amber or red warning. Windows can still move the underlying memory.
 
 Sleep ends the hold. If a learned hold was active, a detected wake starts learning from scratch when idle. An interrupted scan, failed session or manual pause needs a manual restart. **Return to default** releases the buffers and pauses. The next app launch uses your card’s normal mode. Learning does not register itself at sign-in, offer a 60-minute check or automatically retry a heat stop.
 
@@ -82,27 +82,35 @@ These steps describe the default hold on a 24 GB RTX 3090 Ti. For the optional m
 - **Verification** checks a large fresh set alongside the selected buffers, then probes the selection on its own. The main pattern must recur in every original main buffer and match at least 75% of its failing 1 MiB regions. Confirming the second pattern requires a shared failing region in both full probes.
 - **Monitoring** starts a held probe after about 30 seconds, then normally every minute. A weak result gets another check sooner. The worker tries an extra 256 MiB fresh sample every five minutes when idle. Held probes can affect performance during a game.
 - **New errors inside the hold** trigger an amber warning. After 30 seconds below 25% GPU load with at least 18 GiB free and no detected fullscreen activity, the worker samples 1 GiB of fresh memory with eight sweeps, then runs 64 sweeps on the retained buffers. It keeps the warning even if the recheck passes. Up to three attempts are allowed, at least five minutes apart, with one completed automatic recheck per session.
-- **Errors outside the hold** in a fresh allocation end the session. Invalid evidence, lost monitoring and temperature limits also invalidate it. A lost main pattern or monitoring gap can trigger one automatic retry when idle. A hard failure needs a deliberate rescan or a new wake cycle.
+- **Errors outside the hold** in a fresh allocation end the session. Invalid evidence, lost monitoring and a hard temperature stop also invalidate it. A lost main pattern or monitoring gap can trigger one automatic retry when idle. A hard failure needs a deliberate rescan or a new wake cycle.
 - **Sleep** invalidates the previous assessment. After a detected wake the app waits briefly, then repeats the normal scan when idle. Check the dashboard after wake.
 
 **Rescan when idle** releases the current hold immediately and waits to create a new one. **Pause & release** cancels any test. **Run 60-minute check** asks once before repeating full comparisons on the same hold. Close games and other tests first and stay nearby. It may finish after the hour as the last comparison completes. Pause or sleep cancels it.
 
 ## Heat warnings and recovery
 
-| Sensor | Warn | Stop and release | Cool enough to retry |
-| --- | --- | --- | --- |
-| GPU core | 78 °C | 80 °C | 65 °C or lower |
-| Memory, when available | 92 °C | 96 °C | 80 °C or lower |
+These are VRAM Live’s own thresholds. A temperature warning alone cannot tell you why a card failed.
+
+| Sensor | Warning | Stop a scan or extended check | Pause an active hold’s tests | Release an active hold |
+| --- | --- | --- | --- | --- |
+| GPU core | 78 °C | 80 °C | 80 °C | 85 °C |
+| Memory, when available | 92 °C | 96 °C | No separate pause | 96 °C |
+
+**During live monitoring**, either hold mode can enter **Heat pause**. The app stops testing memory, keeps the same buffers allocated and continues to read temperatures. The hold is amber and unverified. Stop games and other GPU work. Windows can still move the memory. **Pause & release** is a separate manual action that gives up the buffers.
+
+**Heat recheck** begins after 30 continuous seconds at or below 75 °C core and below 92 °C memory when available. A warmer reading restarts that timer. This check covers the held buffers only. It can run without waiting for an idle desktop. Fresh memory tests still wait for idle conditions. A successful recheck cannot clear earlier extra errors or confirm a previously unconfirmed second pattern. Check **Overview** and wait for teal before trying a game.
+
+**A heat stop** ends the session and releases its memory. It can happen during a heat pause if the core reaches 85 °C or memory reaches 96 °C. Scan only, discovery, initial verification and the optional 60-minute check still stop at 80 °C core or 96 °C memory.
 
 VRAM Live requests silent Windows tray notifications for heat warnings and releases. Windows may suppress them. Automatic alerts leave the foreground window alone. VRAM Live cannot stop other apps or guarantee a warning before temperatures reach a cutoff. **Controls** keeps the last heat stop visible until the app exits.
 
-During default 3090 Ti monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. The replacement waits for 60 seconds of cool readings with at least 22,912 MiB free, less than 25% GPU load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
+During default 3090 Ti monitoring a heat stop can start [one cooldown and fresh scan](troubleshooting.md#what-happens-after-a-heat-stop). The previous worker exits and releases its allocations. For 60 seconds, the core must stay at or below 65 °C and memory at or below 80 °C when available. The GPU must also have at least 22,912 MiB free, less than 25% load and no detected fullscreen activity. Starting the scan also requires 60 seconds without user input. The new session rediscovers the pattern from scratch.
 
 Pause cancels recovery. A second heat stop cannot keep the app in a retry loop. Heat during discovery, verification or an extended test, fresh allocation errors and sensor failures do not trigger this recovery. A memory sensor that was never available leaves a gap in monitoring. Losing a previously available reading stops the check.
 
 ## How the app checks for games
 
-The Windows worker checks the shell's activity state and the foreground window's size locally. It defers scans and fresh samples when it detects fullscreen activity. For heat recovery it also asks Windows how long it has been since the last input. These checks use no game or keyboard hooks and record no keystrokes or window titles. A windowed or background game can escape detection. A fullscreen video or presentation can also delay a scan. Keep GPU apps closed during scans.
+The Windows worker checks the shell's activity state and the foreground window's size locally. It defers scans and fresh samples when it detects fullscreen activity. For a fresh scan after a heat stop it also asks Windows how long it has been since the last input. These checks use no game or keyboard hooks and record no keystrokes or window titles. A windowed or background game can escape detection. A fullscreen video or presentation can also delay a scan. Keep GPU apps closed during scans.
 
 ## Check a session
 

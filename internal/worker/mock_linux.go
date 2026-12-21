@@ -86,7 +86,12 @@ func (g *board) temp() int {
 	// The simulated worker can receive a heat event after it reaches a hold.
 	if file := os.Getenv("VRAM_SIMULATED_TRIP"); file != "" {
 		if _, e := os.Stat(file); e == nil {
-			return 80
+			return HoldLimitC
+		}
+	}
+	if file := os.Getenv("VRAM_SIMULATED_PAUSE"); file != "" {
+		if _, e := os.Stat(file); e == nil {
+			return CoreLimitC
 		}
 	}
 	if g.cfg == "hot" {

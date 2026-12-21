@@ -159,6 +159,7 @@ const (
 // A manual check can interrupt the idle countdown, but cannot reset the
 // retry budget. A new worker after sleep starts with a different hold.
 type watchSchedule struct {
+	resumption                                holdGate
 	nextCheck, nextFresh, quietSince, retryAt time.Time
 	misses, attempts                          int
 }
@@ -209,7 +210,14 @@ func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
 		status = "recheck-" + status
 	}
 	now := time.Now()
-	core, memory := s.temperatures()
+	// Do not turn a confirmed fresh error into a recoverable heat event.
+	var core int
+	var memory string
+	if bad != 0 {
+		core, memory = s.readSensors()
+	} else {
+		core, memory = s.temperatures()
+	}
 	printTo(fresh, "%s,%s,%d,%d,%d,%s,%.3f\n", now.Format(time.RFC3339), status, tested, bad, core, memory, now.Sub(s.start).Seconds())
 	s.timeline.fresh(status, tested)
 	if bad != 0 {
@@ -270,8 +278,8 @@ func (s *test) revalidate(w *watchSchedule, details, fresh *os.File, now time.Ti
 	w.nextFresh = w.retryAt
 	if s.checkFresh(fresh, true, true) == 1024 {
 		s.stage = "Rechecking held memory"
-		s.liveProbes++
 		r := s.probe(details, "Recheck", true)
+		s.liveProbes++
 		s.check()
 		if s.acceptProbe(w, r) {
 			s.recheckResult = "1 GiB fresh sample clean. Main repeated. Hold still unverified."
@@ -290,62 +298,72 @@ func (s *test) revalidate(w *watchSchedule, details, fresh *os.File, now time.Ti
 }
 
 func (s *test) watch(details, fresh *os.File) {
-	s.announceHold()
+	if s.telemetry.Learning {
+		s.publishLearned()
+	} else {
+		s.announceHold()
+	}
+	s.monitoring = true
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	var w watchSchedule
 	w.resume(time.Now())
 	for {
+		extended := false
 		select {
 		case <-s.stop:
 			return
 		case <-s.request:
-			s.check()
-			s.extended(details, time.Hour)
-			s.check()
-			if w.misses == 0 {
-				s.announceHold()
-			} else {
-				signalUI("weak", "Main evidence changed. Stop GPU work.")
-			}
-			signalUI("note", s.previousExtra)
-			s.report(s.decision.mode + ". Check the tray for current status.")
-			s.pack()
-			w.resume(time.Now())
-			continue
+			extended = true
 		case <-tick.C:
 		}
-		s.stage = "Hold"
+		s.watchStep(&w, details, fresh, extended)
+	}
+}
+
+func (s *test) pollDefault(w *watchSchedule, details, fresh *os.File, extended bool) {
+	if extended {
+		s.extended(details, time.Hour)
 		s.check()
-		idle, _ := s.isIdle()
-		now := time.Now()
-		w.idle(now, idle && !desktop.GameBusy())
-		changed := false
-		if !now.Before(w.nextCheck) {
-			previous, misses := s.decision.mode, w.misses
-			s.liveProbes++
-			r := s.probe(details, "Hold", false)
-			s.check()
-			if s.acceptProbe(&w, r) {
-				s.announceHold()
-			}
-			changed = previous != s.decision.mode || misses != w.misses
-			if changed {
-				// Require a new idle interval after the first unexpected bin.
-				w.quietSince = time.Time{}
-			}
+		if w.misses == 0 {
+			s.announceHold()
+		} else {
+			signalUI("weak", "Main evidence changed. Stop GPU work.")
 		}
-		if s.revalidate(&w, details, fresh, time.Now()) {
-			changed = true
-		} else if !now.Before(w.nextFresh) {
-			s.checkFresh(fresh, w.quiet(now, 20*time.Second), false)
-			w.nextFresh = time.Now().Add(freshPeriod)
-			changed = true
+		signalUI("note", s.previousExtra)
+		s.report(s.decision.mode + ". Check the tray for current status.")
+		s.pack()
+		w.resume(time.Now())
+		return
+	}
+	idle, _ := s.isIdle()
+	now := time.Now()
+	w.idle(now, idle && !desktop.GameBusy())
+	changed := false
+	if !now.Before(w.nextCheck) {
+		previous, misses := s.decision.mode, w.misses
+		r := s.probe(details, "Hold", false)
+		s.liveProbes++
+		s.check()
+		if s.acceptProbe(w, r) {
+			s.announceHold()
 		}
+		changed = previous != s.decision.mode || misses != w.misses
 		if changed {
-			s.report(s.decision.mode + ". Experimental. See tray for current status.")
-			s.pack()
+			// Require a new idle interval after the first unexpected bin.
+			w.quietSince = time.Time{}
 		}
+	}
+	if s.revalidate(w, details, fresh, time.Now()) {
+		changed = true
+	} else if !now.Before(w.nextFresh) {
+		s.checkFresh(fresh, w.quiet(now, 20*time.Second), false)
+		w.nextFresh = time.Now().Add(freshPeriod)
+		changed = true
+	}
+	if changed {
+		s.report(s.decision.mode + ". Experimental. See tray for current status.")
+		s.pack()
 	}
 }
 
@@ -396,6 +414,7 @@ func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMe
 	defer func() {
 		v := recover()
 		s.live = false
+		s.telemetry.HeatPaused = false
 		s.telemetry.Pending = false
 		status := "Hold released. Session ended."
 		if s.telemetry.ScanOnly {

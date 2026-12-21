@@ -1,4 +1,4 @@
-# VRAM Live 3.8 status guide
+# VRAM Live 3.9 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -7,6 +7,7 @@ Click the tray icon beside the Windows clock to see **Overview**. Press **F1** f
 - **[Scan only](#scan-only)** runs by default on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. One test ends with a report.
 - **[Learn & hold](#learn-and-hold)** is optional on all supported models after eligible results. Look for a repeatable pattern on your card.
 - **[Experimental hold](#experimental-hold)** runs by default on the 24 GB RTX 3090 Ti. It checks a specific pattern seen on one card.
+- **[Heat pause](troubleshooting.md#what-is-a-heat-pause)** keeps the memory reserved while it cools. It can occur during either active hold.
 - **[Updates](#updates)** shows whether a newer version of VRAM Live is available. Check **Overview** for the status of your VRAM.
 
 ## Scan only
@@ -36,14 +37,16 @@ Close games and other GPU tests. Choose **Controls → Learn & hold** or right-c
 | **Learning your pattern** · Blue | Keep games closed. The app is looking for areas that keep returning bad data. |
 | **Testing fresh memory** · Blue | Wait. The app is checking the rest of the sample and whether the reserved buffers still show the same errors. |
 | **Learned hold active** · Teal | You can try a game cautiously. Keep the tray app running. The suspect areas repeated their errors in two checks and the fresh sample was clean. Windows can still move memory. |
-| **Near temperature limit** · Amber | Stop GPU work and let the card cool. The same temperature limits apply to all modes. |
+| **Near temperature limit** · Amber | Stop GPU work. Initial testing still stops at 80 °C core or 96 °C memory. |
+| **Heat pause** · Amber | The memory stays reserved at 80 °C core. Keep VRAM Live open and let the card cool. |
+| **Heat recheck** · Amber | The app is checking the reserved buffers again. Wait for teal. [Cooling and stop conditions](troubleshooting.md#what-is-a-heat-pause) |
 | **No valid hold** · Red | Stop GPU work. Read the reason on **Overview** and check **View report** if available. [Why did learning stop?](troubleshooting.md#why-did-learning-stop) |
 
 Right-click the tray icon while learning and choose **Notify when ready** for a single silent alert at teal. Windows can suppress notifications.
 
-**Stop on any glitch, driver reset, amber or red warning.** Learning has no partial match. The app stops if the pattern no longer matches, fresh memory fails or the card reaches a temperature cutoff.
+**Stop on any glitch, driver reset, amber or red warning.** Learning has no partial match. The app releases a learned hold if the pattern no longer matches, fresh memory fails or monitoring reaches 85 °C core or 96 °C memory.
 
-**Pause & release** ends the hold. **Rescan when idle** starts learning again from scratch. Sleep discards the hold. An active learned hold starts learning again on a detected wake when idle. If the scan was interrupted, paused or failed, start again manually after checking the reason. Check the new result before playing.
+**Pause & release** ends the hold. **Rescan when idle** starts learning again from scratch. Sleep discards the hold. An active learned hold starts learning again on a detected wake when idle. If the scan was interrupted, paused manually or failed, start again manually after checking the reason. Check the new result before playing.
 
 **Controls → Return to default** releases the memory and pauses. Choose **Resume scan** to start your card’s usual test. The next app launch always uses the default mode. Learning does not change sign-in settings and has no 60-minute check.
 
@@ -78,7 +81,9 @@ Both states keep 2 GiB allocated, plus overhead. You can close the dashboard wit
 
 | Heading | What it means | Next step |
 | --- | --- | --- |
-| **Near temperature limit** | The GPU core reached 78 °C or the memory reached 92 °C. | Let the card cool. At 80 °C core or 96 °C memory the app releases the hold. |
+| **Near temperature limit** | The GPU core reached 78 °C or the memory reached 92 °C. | Let the card cool. Scans and the 60-minute check still stop at 80 °C core or 96 °C memory. |
+| **Heat pause** | At 80 °C core during monitoring, testing pauses and 2 GiB stays reserved. Temperature checks continue. | Stop GPU work. Leave the app open. At 85 °C core or 96 °C memory the hold ends. |
+| **Heat recheck** | The app checks the held buffers after 30 seconds at or below 75 °C core and below 92 °C memory when available. | Wait for a new status. Earlier faults can keep the session amber. [Why is it still paused?](troubleshooting.md#what-is-a-heat-pause) |
 | **Main pattern changed** | A check couldn't confirm enough of the original errors. | Leave GPU apps closed while the app checks again. Look for a new status. |
 | **New errors inside hold** | The app saw unexpected errors inside its reserved buffers. | Leave VRAM Live running and the GPU idle for a recheck. Review the report. |
 | **Shifted hold** | A repeated error beyond the usual range made the app select a different group of 128 buffers. | Open **View report**. Check **Discovery summary** for the range, then **Verification pairs** for repeat counts. This is a diagnostic result. |
@@ -114,7 +119,7 @@ Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cann
 
 ## Updates
 
-Open **Updates** in the dashboard or from the tray menu. **Automatic updates** start Off. Choose **Check now** for a one-time check.
+Open **Updates** in the dashboard or from the tray menu. [Upgrading from 3.8?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
 
 | Heading | What to do |
 | --- | --- |

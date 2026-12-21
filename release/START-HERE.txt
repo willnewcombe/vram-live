@@ -1,4 +1,9 @@
-VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.9 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+
+Already on 3.8? Open Updates > Check now > Download for next launch,
+or turn on Automatic updates. When Ready for next launch appears,
+finish your game, exit VRAM Live from the tray and reopen the same
+VRAM-Live.exe. Check Updates for the installed version.
 
 1. Check your GPU
 
@@ -22,7 +27,7 @@ VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
    3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live38-windows-amd64.zip and choose Extract All.
+   Right-click VRAM-Live39-windows-amd64.zip and choose Extract All.
    Choose a permanent local folder you can write to. Open VRAM-Live.exe
    there. Keep that filename for sign-in and updates. This beta is
    unsigned. Windows may warn you. No installer is required.
@@ -63,7 +68,7 @@ VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    running to keep the hold. Rescan when idle releases it immediately.
 
    Sleep ends a hold. A detected wake starts a new scan when idle unless
-   paused. The tray menu offers Notify when ready for one silent alert
+   paused manually. The tray offers Notify when ready for a silent alert
    if the scan reaches teal. Windows can hide notifications.
 
    Start at Windows sign-in defaults to On after initial GPU and sensor
@@ -88,8 +93,8 @@ VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    your game will avoid a fault or repair the card.
 
    The pattern lasts for this session only. After an active learned
-   hold, waking the PC starts a new learning scan when idle. Paused,
-   interrupted or failed learning needs a manual restart. Choosing
+   hold, waking the PC starts a new learning scan when idle. A manual
+   pause, interrupted scan or failure needs a manual restart. Choosing
    Return to default releases memory and pauses. Choose Resume scan
    to start the normal test. Learning does not change sign-in settings.
 
@@ -119,9 +124,18 @@ VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    Keep reports, ZIPs and personal paths private. Avoid critical work
    on a GPU with known errors.
 
-   The test stops at 80 C core or 96 C memory when available. N/A means
-   no memory temperature reading. Only a heat stop during normal 3090 Ti
-   monitoring can trigger one fresh scan after a cool, idle minute.
+   Heat pause (amber) during either hold
+   At 80 C core, VRAM Live keeps the memory reserved and pauses testing.
+   Stop GPU work. Leave VRAM Live open. It still checks temperatures.
+   The hold is unverified. After 30 seconds at 75 C core or below and
+   below 92 C memory if available, the app rechecks the held buffers.
+   Wait for teal. Earlier fault warnings can keep the hold amber.
+
+   At 85 C core during monitoring, the app releases the hold. Scans,
+   initial verification and the 60-minute check still stop at 80 C.
+   A memory reading of 96 C ends any test or hold. N/A means no memory
+   temperature reading. Only an eligible heat stop in default 3090 Ti
+   monitoring can trigger one new scan after a cool, idle minute.
 
    To remove the app, cancel pending updates and switch off automatic
    updates. Turn off Start at Windows sign-in where available.
@@ -129,7 +143,7 @@ VRAM Live 3.8 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS
