@@ -68,7 +68,7 @@ func startupLocation() (string, error) {
 // changes to Windows StartupApproved, policies, services or scheduled tasks.
 func prefOpen(field string, write, create bool) (syscall.Handle, error) {
 	key := prefRunKey
-	if field == choiceField {
+	if field == choiceField || field == updatesField {
 		key = prefSettingsKey
 	} else if !knownSlot(field) {
 		return 0, errSignConflict
@@ -121,7 +121,7 @@ func (windowsLoginStore) read(field string) (string, error) {
 }
 
 func (windowsLoginStore) replace(field, expected, next string) error {
-	if field != choiceField && next != "" && !recognised(field, next) {
+	if field != choiceField && field != updatesField && next != "" && !recognised(field, next) {
 		return errSignConflict
 	}
 	h, e := prefOpen(field, true, expected == "" && next != "")
@@ -151,4 +151,14 @@ func (windowsLoginStore) replace(field, expected, next string) error {
 		return errSettings
 	}
 	return nil
+}
+
+// Updates is a separate per-user preference. Neither operation reads or
+// writes the Run key, even when this version has no sign-in support.
+func ReadUpdates() (string, error) {
+	return (windowsLoginStore{}).read(updatesField)
+}
+
+func SaveUpdates(expected, next string) error {
+	return (windowsLoginStore{}).replace(updatesField, expected, next)
 }

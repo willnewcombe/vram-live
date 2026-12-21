@@ -13,9 +13,10 @@ import (
 // name on upgrade, even when changing the executable, so the old command
 // is replaced in a single write and Windows keeps its own startup controls.
 const (
-	freshSlot   = "VRAMLive"
-	choiceField = "SignIn"
-	currentFile = "VRAM-Live37.exe"
+	freshSlot    = "VRAMLive"
+	choiceField  = "SignIn"
+	currentFile  = "VRAM-Live.exe"
+	updatesField = "Updates"
 )
 
 var oldSlots = [...]string{"VRAMLive3", "VRAMLive31", "VRAMLive32", "VRAMLive33"}
@@ -75,9 +76,9 @@ func recognised(slot, command string) bool {
 		return false
 	}
 	name := programName(path)
-	// A release can occupy any inherited slot. Add each new filename
-	// here on release and keep the earlier post-migration filenames.
-	for _, file := range [...]string{"VRAM-Live34.exe", "VRAM-Live35.exe", "VRAM-Live36.exe", currentFile} {
+	// A release can occupy any inherited slot. Keep the old versioned
+	// names for the one-time move to the stable executable name.
+	for _, file := range [...]string{"VRAM-Live34.exe", "VRAM-Live35.exe", "VRAM-Live36.exe", "VRAM-Live37.exe", currentFile} {
 		if strings.EqualFold(name, file) {
 			return true
 		}
