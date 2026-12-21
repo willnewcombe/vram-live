@@ -1,15 +1,19 @@
 # VRAM Live
 
-**Games crashing? Seeing flickering textures or coloured squares? Check your graphics card’s memory.**
+**Help your games avoid faulty VRAM.**
 
-VRAM Live is a free **NVIDIA VRAM test for Windows 11**. It writes known patterns to your GPU’s video memory, reads them back and shows where the data changed. You get a local report with the amount tested and any errors found.
+If your games crash, textures flicker or coloured squares appear on screen, part of your graphics card’s memory (VRAM) could be faulty.
 
-[**Download VRAM Live 3.6 beta for Windows x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+**VRAM Live tries to reserve that memory before your game can use it.** On an **NVIDIA GeForce RTX 3090 Ti**, it looks for a specific pattern of repeated errors. If it finds a match, it sets aside **2 GiB of VRAM** while you play, including the areas that returned bad data.
 
-I built this after games kept crashing on my RTX 3090 Ti and OCCT found VRAM errors. I wanted to know whether keeping the suspect memory busy could help. **On that model only**, VRAM Live can keep 2 GiB allocated around a repeatable fault pattern and check whether errors still show up in fresh memory.
+Windows can move that memory, so a game can still hit a fault. Other supported desktop RTX 30 and 40 series cards get a free **VRAM test and local report only**.
+
+[**Download VRAM Live 3.6 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.6.0-beta.1/VRAM-Live36-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+
+I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
 > [!WARNING]
-> Save your work before testing. An unstable PC can crash during a scan. Windows and the driver can move GPU memory, so the experimental hold cannot repair a damaged chip or guarantee a game will avoid it. Back up important files and avoid critical work on a faulty GPU.
+> Save your work before testing. An unstable PC can crash during a scan. This experimental workaround cannot repair faulty VRAM. Back up important files and avoid critical work on a faulty GPU.
 
 ## Will it work on my PC?
 
@@ -17,8 +21,8 @@ Press **Ctrl + Shift + Esc** and open **Performance → GPU** in Task Manager. L
 
 | Desktop NVIDIA GeForce GPU | What you get |
 | --- | --- |
-| **RTX 30 or 40 series, 8 to 24 GB** excluding the model below | **Scan only.** One round of 68 checks, then a local report. All test memory is released. No automatic startup or wake scans. |
-| **RTX 3090 Ti, 24 GB** | **Experimental hold.** If the first round finds a specific fault pattern, the app holds 2 GiB, runs a second round and keeps checking in the tray. The pattern comes from one card and may differ on yours. |
+| **RTX 3090 Ti, 24 GB** | **Experimental hold.** If the first round finds a specific fault pattern, the app holds 2 GiB, runs a second round and keeps checking in the tray. The second round checks for errors in fresh memory. The pattern comes from one card and may differ on yours. |
+| **RTX 30 or 40 series, 8 to 24 GB** except the RTX 3090 Ti | **Scan only.** One round of 68 checks, then a local report. All test memory is released. No automatic startup or wake scans. |
 
 You need Windows 11 x64, one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. No CUDA Toolkit, administrator access or GitHub account needed. This beta excludes laptops, other generations and multi-CUDA-GPU setups. The new models have simulation coverage only. [Request support for another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md).
 
