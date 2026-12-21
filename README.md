@@ -8,7 +8,7 @@ If your games crash, textures flicker or coloured squares appear on screen, part
 
 This free Windows 11 beta supports eligible **desktop NVIDIA GeForce RTX 30 and 40 series** cards. Windows can move the memory, so games can still hit a fault.
 
-[**Download VRAM Live 3.7 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+[**Download VRAM Live 3.8 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
 
 I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
@@ -41,8 +41,8 @@ The app checks the [model, architecture and memory size](internal/worker/profile
 ## First run
 
 1. **Save your work and close games, OCCT and other GPU apps.** Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
-2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.7.0-beta.1), choose **VRAM-Live37-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
-3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a folder you plan to keep. Open **VRAM-Live37.exe** there. This beta is unsigned. Windows may warn you.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1), choose **VRAM-Live38-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
+3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a permanent local folder you can write to. Open **VRAM-Live.exe** there. Keep that filename for updates and sign-in. This beta is unsigned. Windows may warn you.
 4. **Wait for the scan.** It starts when GPU activity settles and can use up to 85% of VRAM. Keep games closed. Press **F1** for help with the current status. **X** hides the dashboard. Click its icon beside the Windows clock to reopen it.
 5. Choose **View report** for the local results. Check **Overview** for the current status. If you’re on a 3090 Ti and you already have a teal hold, you can [skip learning](#can-i-play-now).
 
@@ -78,6 +78,17 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 
 **Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. **Rescan when idle** releases the current hold immediately. Sleep ends a hold too.
 
+## Keep VRAM Live up to date
+
+**Coming from 3.7 or earlier?** [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade). From 3.8, open **Updates** in the dashboard or tray. Automatic updates start **Off**, independently of Windows sign-in.
+
+- **Automatic** · Switch on **Automatic updates** to check GitHub on launch and every 24 hours while the app runs. VRAM Live downloads and verifies newer betas in the background.
+- **Manual** · Leave the switch off. Choose **Check now**, review the release notes and select **Download for next launch** when you want the update.
+
+When you see **Ready for next launch**, finish your game first. The update can wait. Exit VRAM Live from the tray and open the same **VRAM-Live.exe** next time. **X** only hides the dashboard.
+
+Updates rely on this project’s GitHub account. VRAM Live checks the download against published checksums. The beta is unsigned. Your reports stay local. [What gets checked and shared](docs/how-it-works.md#how-updates-work) · [Cancel or troubleshoot an update](docs/troubleshooting.md#how-do-i-cancel-an-update)
+
 ## Could bad VRAM be causing my game crashes?
 
 Graphics artifacts, DirectX device errors such as `0x887A0005` or `0x887A0006`, and driver resets can have several causes. This test checks one possibility. If the same buffer fails on multiple sweeps, the error count can grow without an equal number of distinct faults. [Troubleshoot game crashes and OCCT errors](docs/troubleshooting.md#how-do-i-test-vram-for-gpu-artifacts-or-crashing-games).
@@ -90,10 +101,10 @@ Graphics artifacts, DirectX device errors such as `0x887A0005` or `0x887A0006`, 
 Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live37-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live38-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.7 checksums](https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
+Compare the result with the ZIP line in the [3.8 checksums](https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 
