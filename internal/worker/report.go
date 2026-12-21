@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.6 | Session report</title><style>`
+<title>VRAM Live 3.7 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,7 +29,7 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.6 beta</small></div>`
+</svg>VRAM Live <small>3.7 beta</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
@@ -81,7 +81,9 @@ func (s *test) report(status string) {
 			}
 			r.words += d.errors
 			role := "test"
-			if d.kept {
+			if d.kept && s.telemetry.Learning {
+				role = learnedRole(d)
+			} else if d.kept {
 				role = s.selection.role(d.index)
 			}
 			printTo(&csv, "%d,%d,%d,%d,%d,%08x,%04x,%v,%s\n", d.round, d.index, d.checks, d.hits, d.errors, d.mask, d.bins, d.kept, role)
@@ -93,13 +95,15 @@ func (s *test) report(status string) {
 	h.WriteString(reportCSS)
 	h.WriteString(reportBrand)
 	model := s.telemetry.Model
-	if !s.telemetry.ScanOnly {
+	if !s.telemetry.ScanOnly && !s.telemetry.Learning {
 		model = "RTX 3090 Ti"
 	}
 	printTo(&h, `<div class="stamp"><b>Session snapshot &nbsp; · &nbsp; %s</b>%s &nbsp; / &nbsp; Started %s</div></header>`,
 		time.Now().Format("02 Jan 2006, 15:04:05 Z07:00"), html.EscapeString(model), s.start.Format("02 Jan 2006, 15:04:05 Z07:00"))
 	if s.telemetry.ScanOnly {
 		s.writeDiagnostic(&h, status, rounds)
+	} else if s.telemetry.Learning {
+		s.writeLearningReport(&h, status, rounds)
 	} else {
 		s.writeHoldReport(&h, status, rounds)
 	}
@@ -107,24 +111,29 @@ func (s *test) report(status string) {
 	must(writeSnapshot(filepath.Join(s.dir, "Report.html"), h.Bytes()))
 }
 
-func (s *test) writeHoldReport(h *bytes.Buffer, status string, rounds []roundSummary) {
-	probes, samples := recentProbes(s.dir), recentFresh(s.dir)
-	failedFresh := false
+func freshFailed(samples []freshRecord, rounds []roundSummary) bool {
 	for _, f := range samples {
-		failedFresh = failedFresh || f.failed()
-	}
-	for _, r := range rounds {
-		if r.number > 1 && r.bad > 0 {
-			failedFresh = true
+		if f.failed() {
+			return true
 		}
 	}
+	for _, r := range rounds {
+		if r.number > 1 && (r.bad > 0 || r.words > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *test) writeHoldReport(h *bytes.Buffer, status string, rounds []roundSummary) {
+	probes, samples := recentProbes(s.dir), recentFresh(s.dir)
 	weak := false
 	if len(probes) > 0 {
 		q := probes[len(probes)-1]
 		main := evidence{bad: q.total, seen: q.seen, bins: q.bins, matched: q.matched}
 		weak = !main.credible()
 	}
-	s.writeOverview(h, status, failedFresh, weak)
+	s.writeOverview(h, status, freshFailed(samples, rounds), weak)
 	if len(rounds) > 0 {
 		s.writeDiscovery(h, rounds[0])
 	}
@@ -204,6 +213,7 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		h.WriteString(`<p class="flag">Stop GPU work. A new buffer outside the hold returned errors, so this hold is invalid.</p>`)
 	case s.selectionFailed:
 		h.WriteString(`<p class="flag">Stop GPU work. The scan found no suitable group of buffers to reserve. Verification could not start.</p>`)
+		h.WriteString(`<p>If you want to try a different pattern, choose <strong>Controls → Learn &amp; hold</strong> after reviewing the results. This starts a separate experimental scan. Keep games closed.</p>`)
 	case s.caution:
 		h.WriteString(`<p class="flag">Stop external GPU tests. Discard this validation.</p>`)
 	case ended:
@@ -350,9 +360,9 @@ func (r roundSummary) writeMap(h *bytes.Buffer) {
 }
 
 func (r roundSummary) drawMap(h *bytes.Buffer, scanOnly bool) {
-	rows, checked := 12, "#54e5c2"
+	rows, checked := max(1, (len(r.blocks)+127)/128), "#54e5c2"
 	if scanOnly {
-		rows, checked = max(1, (len(r.blocks)+127)/128), "#6ddfff"
+		checked = "#6ddfff"
 	}
 	printTo(h, `<svg class="round" role="img" aria-label="Scan map by allocation order. %d affected out of %d buffers." viewBox="0 0 128 %d"><defs><pattern id="grid%d" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" stroke="#141f30" stroke-width=".32" fill="none"/></pattern></defs><rect width="128" height="%d" fill="#415b79"/>`, r.bad, len(r.blocks), rows, r.number, rows)
 	for i := 0; i < len(r.blocks); {

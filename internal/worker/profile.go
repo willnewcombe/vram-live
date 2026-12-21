@@ -37,7 +37,7 @@ func deviceStats(name string, major, minor int, total uint64) (Stats, error) {
 // Half of reported VRAM rounded up to a whole buffer. Keep the same 2 GiB
 // desktop reserve even on an 8 GB card. The hold needs its original coverage.
 func (a Stats) minimumBlocks() int {
-	if !a.ScanOnly {
+	if !a.ScanOnly && !a.Learning {
 		return minBlocks
 	}
 	return (a.TotalMiB + 31) / 32
@@ -46,7 +46,7 @@ func (a Stats) minimumBlocks() int {
 // A partial scan, interrupted worker or hold message must never become a
 // diagnostic verdict. Revalidate the sample bounds at the tray boundary.
 func (a Stats) DiagnosticResult(faults bool) bool {
-	return a.ScanOnly && a.Model != holdModel && architecture(a.Model) != 0 &&
+	return a.ScanOnly && !a.Learning && a.Model != holdModel && architecture(a.Model) != 0 &&
 		ValidSessionName(a.Session) && a.Round == 1 && a.Sweep == Passes && a.Stage == "Test complete" &&
 		a.TotalMiB >= 7680 && a.TotalMiB <= 24576 && a.TestedMiB%16 == 0 &&
 		a.TestedMiB >= a.minimumBlocks()*16 && a.TestedMiB+scanReserve/mib <= a.TotalMiB &&

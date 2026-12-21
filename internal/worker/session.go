@@ -21,6 +21,9 @@ func Interrupted(last, now time.Time) bool {
 func (s *test) timing(now time.Time) {
 	if Interrupted(s.last, now) {
 		s.caution = true
+		if s.telemetry.Learning {
+			fail("Monitoring interrupted. Start a new learning scan when idle.")
+		}
 		panic(restartNeeded("Monitoring interrupted. Old result invalid."))
 	}
 }

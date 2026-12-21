@@ -176,7 +176,11 @@ func (s *test) execute() {
 	s.previousExtra = "Not requested"
 	s.pairs = s.create("pairs.csv")
 	defer s.pairs.Close()
-	printTo(s.pairs, "local_time,round,fresh_MiB,main_total,main_loaded,main_light,secondary_bins_loaded,secondary_bins_light,outside,valid_loaded,valid_light,secondary_overlaps,unexpected_held_loaded,unexpected_held_light\n")
+	if s.telemetry.Learning {
+		printTo(s.pairs, "local_time,round,fresh_MiB,faulty_buffers,regions,loaded_match,held_alone_match\n")
+	} else {
+		printTo(s.pairs, "local_time,round,fresh_MiB,main_total,main_loaded,main_light,secondary_bins_loaded,secondary_bins_light,outside,valid_loaded,valid_light,secondary_overlaps,unexpected_held_loaded,unexpected_held_light\n")
+	}
 	fresh := s.create("fresh.csv")
 	defer fresh.Close()
 	printTo(fresh, "local_time,status,tested_MiB,bad_words_on_first_failing_sweep,core_C,memory_C,elapsed_seconds\n")
@@ -212,6 +216,11 @@ func (s *test) execute() {
 	}
 	s.report("Discovery finished. Verifying the fresh set.")
 	s.rest(3 * time.Second)
+	if s.telemetry.Learning {
+		s.verifyLearned(details)
+		s.watchLearned(details, fresh)
+		return
+	}
 	s.verifyPair(2, details)
 	s.live = true
 	s.holdStart = time.Now()
