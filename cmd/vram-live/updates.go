@@ -30,15 +30,15 @@ type updateResult struct {
 }
 
 type appUpdates struct {
-	unsafePath   bool
-	api          updateBackend
-	view         updateView
-	prefs, scope string
-	next         time.Time
-	inbox        <-chan updateResult
-	cancel       context.CancelFunc
-	release      updater.Release
-	data         []byte
+	unsafePath      bool
+	api             updateBackend
+	view            updateView
+	prefs, scope    string
+	next, restartAt time.Time
+	inbox           <-chan updateResult
+	cancel          context.CancelFunc
+	release         updater.Release
+	data            []byte
 }
 
 const (
@@ -206,7 +206,7 @@ func (u *appUpdates) complete(now time.Time, result updateResult) {
 		}
 		u.data = result.data
 		u.view.Ready = true
-		u.view.Detail = "Download verified. Exit from the tray after playing to install it."
+		u.view.Detail = readyDetail
 		return
 	}
 	u.release = r
@@ -241,6 +241,9 @@ func (u *appUpdates) tick(now time.Time) {
 }
 func (u *appUpdates) command(id int, now time.Time) {
 	v := u.view
+	if v.Restarting {
+		return
+	}
 	switch id {
 	case toggleUpdatesID:
 		if !v.Auto && (v.Busy || v.Blocked) {
@@ -283,17 +286,13 @@ func (u *appUpdates) command(id int, now time.Time) {
 	}
 }
 
-// Never swap the executable during a hold, on dashboard close, suspend,
-// a worker restart or an OS shutdown deadline. A receipt lets us recover
-// on the next launch. Only a deliberate tray exit can apply in this session.
+// Closing the dashboard, sleeping and OS shutdown never install or launch.
+// Ordinary explicit exit installs a staged update without reopening the app.
 func (u *appUpdates) close(cleanExit bool) {
 	u.stopRequest()
-	defer func() { u.data = nil; u.view.Ready = false }()
-	if !cleanExit || !u.view.Ready || u.prefs != u.receipt(u.release) ||
-		!updater.VerifyExecutable(u.release, u.data) || !u.unchanged() {
-		return
+	if cleanExit && u.view.Ready {
+		_, _ = u.apply()
 	}
-	if _, err := u.api.install(u.release, u.data); err == nil {
-		u.save(autoChoice(u.view.Auto))
-	}
+	u.data = nil
+	u.view.Ready, u.view.Restarting = false, false
 }

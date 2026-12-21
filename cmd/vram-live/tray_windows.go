@@ -135,7 +135,7 @@ func (t *trayShell) wakeChanged() bool {
 }
 
 type trayShell struct {
-	userExit                               bool
+	userExit, ending                       bool
 	dash                                   dashboard
 	power                                  wakeClock
 	hwnd                                   uintptr
@@ -223,7 +223,7 @@ func (t *trayShell) finish() {
 	}
 }
 func (t *trayShell) event(kind string, id int) {
-	if t.closing || !t.started {
+	if t.closing || !t.started || (t.ending && kind == "command" && id == restartUpdatesID) {
 		return
 	}
 	v := t.callback(kind, id)
@@ -300,8 +300,12 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 		trayUser.NewProc("PostQuitMessage").Call(0)
 		return 0
 	case 0x0011: // WM_QUERYENDSESSION
+		// Cancel a pending restart before the next WM_TIMER can apply it.
+		t.ending = true
+		t.event("shutdown-pending", 0)
 		return 1
 	case 0x0016: // WM_ENDSESSION
+		t.ending = w != 0
 		if w != 0 {
 			trayDestroy.Call(h)
 		}
@@ -396,7 +400,7 @@ func runTray(handle func(string, int) trayView, login bool, prepare func() bool)
 		if !older || desktop.GameBusy() {
 			return nil
 		}
-		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.9 again. Leave your sign-in choice unchanged.")
+		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.10 again. Leave your sign-in choice unchanged.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
 		return nil
 	}

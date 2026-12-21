@@ -11,24 +11,26 @@ import (
 )
 
 func TestUpdatesPanelActions(t *testing.T) {
-	const newer = "v3.10.0-beta.1"
+	const newer = "v3.11.0-beta.1"
 	for _, tc := range []struct {
-		name                string
-		view                updateView
-		canToggle, canCheck bool
-		action, traySuffix  string
+		name                            string
+		view                            updateView
+		canToggle, canCheck, canRestart bool
+		action, traySuffix              string
 	}{
-		{"manual", updateView{}, true, true, "", ""},
-		{"automatic", updateView{Auto: true}, true, true, "", ""},
-		{"checking manually", updateView{Busy: true}, false, false, "", ""},
-		{"checking automatically", updateView{Auto: true, Busy: true}, true, false, "", ""},
-		{"available", updateView{Available: true, Version: newer}, true, true, "Download for next launch", "New version available"},
-		{"downloading", updateView{Busy: true, Available: true, Version: newer}, false, false, "", ""},
-		{"manual cancel", updateView{Ready: true, Available: true, Version: newer}, true, false, "Cancel update", "Ready for next launch"},
-		{"automatic cancel", updateView{Auto: true, Ready: true, Version: newer}, true, false, "", "Ready for next launch"},
-		{"blocked", updateView{Blocked: true, Available: true, Version: newer}, false, true, "", "New version available"},
-		{"blocked but queued", updateView{Blocked: true, Ready: true, Version: newer}, false, false, "Cancel update", "Ready for next launch"},
-		{"failed", updateView{Failed: true, Version: newer}, true, true, "", ""},
+		{"manual", updateView{}, true, true, false, "", ""},
+		{"automatic", updateView{Auto: true}, true, true, false, "", ""},
+		{"checking manually", updateView{Busy: true}, false, false, false, "", ""},
+		{"checking automatically", updateView{Auto: true, Busy: true}, true, false, false, "", ""},
+		{"available", updateView{Available: true, Version: newer}, true, true, false, "Download for next launch", "New version available"},
+		{"downloading", updateView{Busy: true, Available: true, Version: newer}, false, false, false, "", ""},
+		{"manual cancel", updateView{Ready: true, Available: true, Version: newer}, true, false, true, "Cancel update", "Ready for next launch"},
+		{"automatic cancel", updateView{Auto: true, Ready: true, Version: newer}, true, false, true, "", "Ready for next launch"},
+		{"blocked", updateView{Blocked: true, Available: true, Version: newer}, false, true, false, "", "New version available"},
+		{"blocked but queued", updateView{Blocked: true, Ready: true, Version: newer}, false, false, false, "Cancel update", "Ready for next launch"},
+		{"failed", updateView{Failed: true, Version: newer}, true, true, false, "", ""},
+		{"game open", updateView{Ready: true, RestartBlocked: true, Version: newer}, true, false, false, "Cancel update", "Ready for next launch"},
+		{"automatic game open", updateView{Auto: true, Ready: true, RestartBlocked: true, Version: newer}, true, false, false, "", "Ready for next launch"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u := tc.view
@@ -37,12 +39,20 @@ func TestUpdatesPanelActions(t *testing.T) {
 			want := map[int]bool{
 				tabOverview: true, tabControls: true, tabGuide: true, tabUpdates: true,
 				guideBack: true, updateReleasesID: true, toggleUpdatesID: tc.canToggle,
-				checkUpdatesID: tc.canCheck, installUpdatesID: tc.action != "",
+				checkUpdatesID: tc.canCheck, installUpdatesID: tc.action != "", restartUpdatesID: tc.canRestart,
 			}
+			for _, l := range p.Labels {
+				if !inPanel(l.rect) {
+					t.Fatal("label outside update panel", l)
+				}
+			}
+			previous := 0
 			for _, a := range p.Actions {
-				if !want[a.ID] || p.hit(a.X+a.W/2, a.Y+a.H/2) != a.ID {
+				if !want[a.ID] || !inPanel(a.rect) || p.hit(a.X+a.W/2, a.Y+a.H/2) != a.ID ||
+					p.next(previous, false) != a.ID || previous != 0 && p.next(a.ID, true) != previous {
 					t.Fatalf("unexpected, repeated or unreachable action %+v", a)
 				}
+				previous = a.ID
 				delete(want, a.ID)
 				if a.ID == installUpdatesID && !panelHasText(p, tc.action, ink) {
 					t.Fatal("wrong update action", p.Labels)
@@ -62,6 +72,22 @@ func TestUpdatesPanelActions(t *testing.T) {
 				!panelHasText(p, hint, muted) || !panelHasText(p, "GitHub", muted) {
 				t.Fatal("missing update details")
 			}
+			if u.Ready {
+				colour := dim
+				if tc.canRestart {
+					colour = 0x08231f
+				}
+				if !panelHasText(p, "Only VRAM Live restarts", 0xcbd7e7) || !panelHasText(p, "GPU is idle", 0xcbd7e7) ||
+					!panelHasText(p, "Update and restart", colour) {
+					t.Fatal("missing restart action or scope")
+				}
+				if u.RestartBlocked && !panelHasText(p, "Close games", amber) {
+					t.Fatal("missing reason for disabled restart")
+				}
+				if !u.Blocked && !u.RestartBlocked && !panelHasText(p, "exit from the tray", ink) {
+					t.Fatal("missing deferred installation option")
+				}
+			}
 			if u.Ready && u.Auto && !panelHasText(p, "Turn off Automatic updates", ink) {
 				t.Fatal("no instructions for cancelling automatic download")
 			}
@@ -69,6 +95,44 @@ func TestUpdatesPanelActions(t *testing.T) {
 				t.Fatal("stale update notification", u.trayLabel())
 			}
 		})
+	}
+}
+
+func TestRestartActionSafety(t *testing.T) {
+	queued := updateView{Ready: true, Version: "v3.11.0-beta.1"}
+	for _, auto := range []bool{false, true} {
+		u := queued
+		u.Auto = auto
+		p := makePanel(displayState{Updates: u}, tabUpdates, restartUpdatesID, restartUpdatesID)
+		// A delayed second click on Download must not activate either
+		// restart or cancellation, even on the bottom edge of that button.
+		prior := updateView{Available: true, Version: queued.Version}
+		old := makePanel(displayState{Updates: prior}, tabUpdates, 0, 0)
+		for _, a := range old.Actions {
+			if a.ID == installUpdatesID && (p.hit(a.X, a.Y+a.H-1) != 0 || p.hit(a.X+a.W-1, a.Y+a.H-1) != 0) {
+				t.Fatal("download overlaps restart or cancel")
+			}
+		}
+		u.Restarting = true
+		u.Detail = "Waiting for the GPU worker to stop."
+		p = makePanel(displayState{Updates: u}, tabUpdates, restartUpdatesID, restartUpdatesID)
+		if u.badge() || !strings.Contains(u.trayLabel(), "Restarting") || !panelHasText(p, "Restarting VRAM Live", ink) ||
+			!panelHasText(p, u.Detail, 0xcbd7e7) || panelHasText(p, "Turn off Automatic updates", ink) {
+			t.Fatal("stale restart status")
+		}
+		for _, a := range p.Actions {
+			switch a.ID {
+			case toggleUpdatesID, checkUpdatesID, installUpdatesID, restartUpdatesID:
+				t.Fatal("still accepting commands while restarting", a)
+			}
+		}
+	}
+	for _, invalid := range []updateView{
+		{Ready: true}, {Ready: true, Busy: true, Version: queued.Version}, {Ready: true, Failed: true, Version: queued.Version},
+	} {
+		if invalid.canRestart() {
+			t.Fatal("restart enabled for invalid update", invalid)
+		}
 	}
 }
 
@@ -81,7 +145,7 @@ func TestUpdatesLeaveGPUStatusIntact(t *testing.T) {
 		d := c.display(false, false)
 		d.Hot = true
 		before := d.stateStyle()
-		d.Updates = updateView{Ready: true, Version: "v3.10.0-beta.1"}
+		d.Updates = updateView{Ready: true, Version: "v3.11.0-beta.1"}
 		p := makePanel(d, tabUpdates, tabUpdates, 0)
 		if d.stateStyle() != before || !panelHasText(p, "Stop GPU work", amber) || !panelHasText(p, "Ready for next launch", ink) {
 			t.Fatal("lost a thermal warning or changed the GPU verdict")

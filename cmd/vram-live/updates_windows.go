@@ -28,9 +28,8 @@ func openUpdateLink(target string, login bool) bool {
 	return int(result) > 32
 }
 
-// A previous Windows shutdown may have interrupted an update. During
-// this single launch handoff, re-read the installed image under a handle
-// that denies writes and renames, before asking the shell to open it.
+// Verify the installed image again for explicit restarts and interrupted
+// updates. Deny writes and renames until the Windows shell has opened it.
 func startReplacement(path string, r updater.Release, login bool) bool {
 	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
