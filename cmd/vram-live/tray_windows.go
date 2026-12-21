@@ -135,6 +135,7 @@ func (t *trayShell) wakeChanged() bool {
 }
 
 type trayShell struct {
+	userExit                               bool
 	dash                                   dashboard
 	power                                  wakeClock
 	hwnd                                   uintptr
@@ -214,7 +215,11 @@ func (t *trayShell) finish() {
 		t.installed = false
 	}
 	if t.started {
-		t.callback("stop", 0)
+		reason := 0
+		if t.userExit {
+			reason = 99
+		}
+		t.callback("stop", reason)
 	}
 }
 func (t *trayShell) event(kind string, id int) {
@@ -275,9 +280,12 @@ func (t *trayShell) menu() {
 		t.send(3, &trayNotify{})
 	}
 	if id == 99 {
+		t.userExit = true
 		trayDestroy.Call(t.hwnd)
 	} else if id == dashboardID {
 		t.dash.show()
+	} else if id == tabUpdates {
+		t.dash.showUpdates()
 	} else if id == 5 {
 		t.dash.showGuide()
 	} else if id != 0 {
@@ -347,7 +355,7 @@ func (t *trayShell) proc(h, msg, w, l uintptr) uintptr {
 	return result
 }
 
-func runTray(handle func(string, int) trayView, login bool) error {
+func runTray(handle func(string, int) trayView, login bool, prepare func() bool) error {
 	dpiMode()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -356,16 +364,19 @@ func runTray(handle func(string, int) trayView, login bool) error {
 	if mutex == 0 {
 		return fmt.Errorf("VRAM Live single instance check: %w", err)
 	}
-	defer syscall.CloseHandle(syscall.Handle(mutex))
 	caption := trayString("VRAM Live")
 	if err == syscall.ERROR_ALREADY_EXISTS {
+		// A second launch during recovery must not keep the old instance
+		// alive while waiting for a dashboard that has not opened yet.
+		syscall.CloseHandle(syscall.Handle(mutex))
+		older := false
 		if login || desktop.GameBusy() {
 			return nil
 		}
 		cls := trayString(shellClass)
 		previous := [...]string{
 			"VRAMLiveTrayV3Window", "VRAMLiveTrayV31Window", "VRAMLiveTrayV32Window",
-			"VRAMLiveTrayV33Window", "VRAMLiveTrayV34Window", "VRAMLiveTrayV35Window", "VRAMLiveTrayV36Window",
+			"VRAMLiveTrayV33Window", "VRAMLiveTrayV34Window", "VRAMLiveTrayV35Window", "VRAMLiveTrayV36Window", "VRAMLiveTrayV37Window",
 		}
 		find := trayUser.NewProc("FindWindowW")
 	locate:
@@ -376,13 +387,23 @@ func runTray(handle func(string, int) trayView, login bool) error {
 			}
 			for _, name := range previous {
 				if old, _, _ := find.Call(uintptr(unsafe.Pointer(trayString(name))), 0); old != 0 {
+					older = true
 					break locate
 				}
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.7 again. Leave your sign-in choice unchanged.")
+		if !older || desktop.GameBusy() {
+			return nil
+		}
+		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.8 again. Leave your sign-in choice unchanged.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
+		return nil
+	}
+	defer syscall.CloseHandle(syscall.Handle(mutex))
+	// An already running instance must never start a second updater. Only
+	// the owner of the tray mutex may handle a pending installation.
+	if !prepare() {
 		return nil
 	}
 	inst, _, err := trayKernel.NewProc("GetModuleHandleW").Call(0)

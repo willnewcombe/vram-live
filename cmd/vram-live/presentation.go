@@ -10,6 +10,7 @@ import (
 // UI state is built on the tray thread only. The last thermal stop is a
 // historical note. A new session never inherits the previous held map.
 type displayState struct {
+	Updates                                       updateView
 	Status                                        update
 	CanLearn, CanReturn                           bool
 	Stats                                         worker.Stats

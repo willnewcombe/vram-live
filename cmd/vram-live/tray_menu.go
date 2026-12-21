@@ -63,7 +63,8 @@ func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 	}
 	return append(items,
 		trayItem{ID: 9, Text: "Test silent notification in 10 seconds", Disabled: !c.previewAt.IsZero()},
-		trayItem{ID: 5, Text: "Status guide"}, trayItem{},
+		trayItem{ID: 5, Text: "Status guide"},
+		trayItem{ID: tabUpdates, Text: d.Updates.trayLabel()}, trayItem{},
 		trayItem{ID: 99, Text: exit},
 	)
 }
