@@ -17,6 +17,7 @@ const (
 	choiceField  = "SignIn"
 	currentFile  = "VRAM-Live.exe"
 	updatesField = "Updates"
+	wakeField    = "ShowOnWake"
 )
 
 var oldSlots = [...]string{"VRAMLive3", "VRAMLive31", "VRAMLive32", "VRAMLive33"}
@@ -35,6 +36,10 @@ var (
 type loginStore interface {
 	read(name string) (string, error)
 	replace(name, expected, next string) error
+}
+
+func preferenceField(name string) bool {
+	return name == choiceField || name == updatesField || name == wakeField
 }
 
 func knownSlot(name string) bool {
