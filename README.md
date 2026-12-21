@@ -8,9 +8,9 @@ If your games crash, textures flicker or coloured squares appear on screen, part
 
 This free Windows 11 beta supports eligible **desktop NVIDIA GeForce RTX 30 and 40 series** cards. Windows can move the memory, so games can still hit a fault.
 
-[**Download VRAM Live 3.9 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+[**Download VRAM Live 3.10 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
 
-**Already on 3.8?** Choose **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. Once it says **Ready for next launch**, finish playing, exit from the tray and reopen the same `VRAM-Live.exe`. [Upgrade help](docs/troubleshooting.md#how-do-i-upgrade)
+**On 3.8 or 3.9?** Choose **Updates → Check now → Download for next launch**. When ready, close your game, exit from the tray and reopen the same `VRAM-Live.exe` once. Your next update will have an [**Update and restart**](#keep-vram-live-up-to-date) button.
 
 I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
@@ -43,7 +43,7 @@ The app checks the [model, architecture and memory size](internal/worker/profile
 ## First run
 
 1. **Save your work and close games, OCCT and other GPU apps.** Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
-2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.9.0-beta.1/VRAM-Live39-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.9.0-beta.1), choose **VRAM-Live39-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.10.0-beta.1), choose **VRAM-Live310-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
 3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a permanent local folder you can write to. Open **VRAM-Live.exe** there. Keep that filename for updates and sign-in. This beta is unsigned. Windows may warn you.
 4. **Wait for the scan.** It starts when GPU activity settles and can use up to 85% of VRAM. Keep games closed. Press **F1** for help with the current status. **X** hides the dashboard. Click its icon beside the Windows clock to reopen it.
 5. Choose **View report** for the local results. Check **Overview** for the current status. If you’re on a 3090 Ti and you already have a teal hold, you can [skip learning](#can-i-play-now).
@@ -73,7 +73,7 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 | **Red** · No valid hold or hold released | Stop GPU work. Read **Overview** and choose **View report** if available. |
 | **Grey** · Paused or suspended | Choose **Resume scan** after a manual pause. An active learned hold starts over after a detected wake. |
 
-**New in 3.9** · If the GPU core reaches 80 °C during an active hold, VRAM Live pauses testing and keeps the reservation. The hold stays unverified until a full recheck passes. At 85 °C core or 96 °C memory, it releases the hold. Scans and extended checks still stop at 80 °C core.
+If the GPU core reaches 80 °C during an active hold, VRAM Live pauses testing and keeps the reservation. The hold stays unverified until a full recheck passes. At 85 °C core or 96 °C memory, it releases the hold. Scans and extended checks still stop at 80 °C core.
 
 [**Read the status guide**](docs/status-guide.md) for the exact messages, what changed and what to do next. During either hold scan, right-click the tray icon and choose **Notify when ready** for one silent alert at teal. Automatic alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions.
 
@@ -90,7 +90,9 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 - **Automatic** · Switch on **Automatic updates** to check GitHub on launch and every 24 hours while the app runs. VRAM Live downloads and verifies newer betas in the background.
 - **Manual** · Leave the switch off. Choose **Check now**, review the release notes and select **Download for next launch** when you want the update.
 
-When you see **Ready for next launch**, finish your game first. The update can wait. Exit VRAM Live from the tray and open the same **VRAM-Live.exe** next time. **X** only hides the dashboard.
+**Ready for next launch?** From 3.10, close games and other GPU tests, then choose **Update and restart**. Only VRAM Live restarts. It stops testing, releases any hold and reopens in the same folder. A fresh scan starts in your card’s default mode when the GPU is idle.
+
+**Still playing?** Leave the update queued. Automatic downloads never force a restart. The update installs when you exit from the tray. **X** only hides the dashboard.
 
 Updates rely on this project’s GitHub account. VRAM Live checks the download against published checksums. The beta is unsigned. Your reports stay local. [What gets checked and shared](docs/how-it-works.md#how-updates-work) · [Cancel or troubleshoot an update](docs/troubleshooting.md#how-do-i-cancel-an-update)
 
@@ -106,10 +108,10 @@ Graphics artifacts, DirectX device errors such as `0x887A0005` or `0x887A0006`, 
 Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live39-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live310-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.9 checksums](https://github.com/willnewcombe/vram-live/blob/v3.9.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
+Compare the result with the ZIP line in the [3.10 checksums](https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 
