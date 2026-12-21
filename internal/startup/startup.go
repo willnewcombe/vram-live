@@ -15,7 +15,7 @@ import (
 const (
 	freshSlot   = "VRAMLive"
 	choiceField = "SignIn"
-	currentFile = "VRAM-Live36.exe"
+	currentFile = "VRAM-Live37.exe"
 )
 
 var oldSlots = [...]string{"VRAMLive3", "VRAMLive31", "VRAMLive32", "VRAMLive33"}
@@ -77,7 +77,7 @@ func recognised(slot, command string) bool {
 	name := programName(path)
 	// A release can occupy any inherited slot. Add each new filename
 	// here on release and keep the earlier post-migration filenames.
-	for _, file := range [...]string{"VRAM-Live34.exe", "VRAM-Live35.exe", currentFile} {
+	for _, file := range [...]string{"VRAM-Live34.exe", "VRAM-Live35.exe", "VRAM-Live36.exe", currentFile} {
 		if strings.EqualFold(name, file) {
 			return true
 		}
