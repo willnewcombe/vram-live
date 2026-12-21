@@ -8,9 +8,9 @@ If your games crash, textures flicker or coloured squares appear on screen, part
 
 This free Windows 11 beta supports eligible **desktop NVIDIA GeForce RTX 30 and 40 series** cards. Windows can move the memory, so games can still hit a fault.
 
-[**Download VRAM Live 3.10 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+[**Download VRAM Live 3.11 beta for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
 
-**On 3.8 or 3.9?** Choose **Updates → Check now → Download for next launch**. When ready, close your game, exit from the tray and reopen the same `VRAM-Live.exe` once. Your next update will have an [**Update and restart**](#keep-vram-live-up-to-date) button.
+**On 3.10?** Choose **Updates → Check now → Download for next launch**. When ready, close games and choose **Update and restart**. [Upgrading an older version?](docs/troubleshooting.md#how-do-i-upgrade)
 
 I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
@@ -26,7 +26,7 @@ Press **Ctrl + Shift + Esc** and open **Performance → GPU** in Task Manager. L
 | **RTX 30 or 40 series, 8 to 24 GB** except the RTX 3090 Ti | **Scan only.** One round of 68 checks, then a local report. All test memory is released. | If you see **Errors detected**, try **Learn & hold**. |
 | **RTX 3090 Ti, 24 GB** | **Original hold.** If the errors match a pattern seen on one 3090 Ti, the app sets aside 2 GiB and tests fresh memory. | If your card fails differently, you can try **Learn & hold** instead. |
 
-You need Windows 11 x64, one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. No CUDA Toolkit, administrator access or GitHub account needed. This beta excludes laptops, other generations and multi-CUDA-GPU setups. Learn & hold and the new heat pause have simulation coverage only. [Request support for another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md).
+You need Windows 11 x64, one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. No CUDA Toolkit, administrator access or GitHub account needed. This beta excludes laptops, other generations and multi-CUDA-GPU setups. Learn & hold and the heat pause have simulation coverage only. [Request support for another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md).
 
 <details>
 <summary>Which desktop GeForce models does this build recognise?</summary>
@@ -43,9 +43,9 @@ The app checks the [model, architecture and memory size](internal/worker/profile
 ## First run
 
 1. **Save your work and close games, OCCT and other GPU apps.** Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
-2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.10.0-beta.1/VRAM-Live310-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.10.0-beta.1), choose **VRAM-Live310-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1), choose **VRAM-Live311-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
 3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a permanent local folder you can write to. Open **VRAM-Live.exe** there. Keep that filename for updates and sign-in. This beta is unsigned. Windows may warn you.
-4. **Wait for the scan.** It starts when GPU activity settles and can use up to 85% of VRAM. Keep games closed. Press **F1** for help with the current status. **X** hides the dashboard. Click its icon beside the Windows clock to reopen it.
+4. **Keep games closed.** The scan starts when GPU activity settles and can use up to 85% of VRAM. **Overview** shows what it’s waiting for, then overall progress and a [time estimate](docs/troubleshooting.md#how-long-until-i-can-play). Press **F1** for help. **X** hides the dashboard. Click its tray icon to reopen it.
 5. Choose **View report** for the local results. Check **Overview** for the current status. If you’re on a 3090 Ti and you already have a teal hold, you can [skip learning](#can-i-play-now).
 
 ## Learn a fault pattern
@@ -75,24 +75,26 @@ With either hold, wait for **teal** before cautiously trying a game. Keep VRAM L
 
 If the GPU core reaches 80 °C during an active hold, VRAM Live pauses testing and keeps the reservation. The hold stays unverified until a full recheck passes. At 85 °C core or 96 °C memory, it releases the hold. Scans and extended checks still stop at 80 °C core.
 
-[**Read the status guide**](docs/status-guide.md) for the exact messages, what changed and what to do next. During either hold scan, right-click the tray icon and choose **Notify when ready** for one silent alert at teal. Automatic alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions.
+During either hold scan, choose **Notify when ready** on **Overview** or in the tray for one silent alert at teal. Alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions. [Read the status guide](docs/status-guide.md)
+
+**After sleep**, the old hold is gone. When an automatic rescan is due, **Overview** can open once without taking focus. Turn off **Controls → Show dashboard after wake** to keep it in the tray. [Which scans restart?](docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 
 **Windows sign-in** defaults to On for the original 3090 Ti mode after the first GPU and sensor checks. Switch it off under **Controls → Start at Windows sign-in**. An Off choice saved in 3.4 or later carries across upgrades.
 
 **To leave learning mode**, use **Controls → Return to default** and then **Resume scan** for the usual test. A new launch always starts in the default mode.
 
-**Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. **Rescan when idle** releases the current hold immediately. Sleep ends a hold too.
+**Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. **Rescan when idle** releases the current hold immediately.
 
 ## Keep VRAM Live up to date
 
-**Coming from 3.7 or earlier?** [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade). In 3.8 and later, open **Updates** in the dashboard or tray. Automatic updates start **Off**, independently of Windows sign-in.
+Open **Updates** in the dashboard or tray. Automatic updates start **Off**, independently of Windows sign-in. [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade) if you’re on 3.7 or earlier.
 
 - **Automatic** · Switch on **Automatic updates** to check GitHub on launch and every 24 hours while the app runs. VRAM Live downloads and verifies newer betas in the background.
 - **Manual** · Leave the switch off. Choose **Check now**, review the release notes and select **Download for next launch** when you want the update.
 
 **Ready for next launch?** From 3.10, close games and other GPU tests, then choose **Update and restart**. Only VRAM Live restarts. It stops testing, releases any hold and reopens in the same folder. A fresh scan starts in your card’s default mode when the GPU is idle.
 
-**Still playing?** Leave the update queued. Automatic downloads never force a restart. The update installs when you exit from the tray. **X** only hides the dashboard.
+**Still playing?** Leave the update queued. Automatic downloads never force a restart. The update installs when you exit from the tray. **X** only hides the dashboard. On 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once.
 
 Updates rely on this project’s GitHub account. VRAM Live checks the download against published checksums. The beta is unsigned. Your reports stay local. [What gets checked and shared](docs/how-it-works.md#how-updates-work) · [Cancel or troubleshoot an update](docs/troubleshooting.md#how-do-i-cancel-an-update)
 
@@ -108,10 +110,10 @@ Graphics artifacts, DirectX device errors such as `0x887A0005` or `0x887A0006`, 
 Open PowerShell in the folder containing the ZIP and run this command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live310-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live311-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.10 checksums](https://github.com/willnewcombe/vram-live/blob/v3.10.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
+Compare the result with the ZIP line in the [3.11 checksums](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 

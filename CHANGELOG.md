@@ -1,5 +1,12 @@
 # VRAM Live changes
 
+## [3.11 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1)
+
+- **[One progress bar](docs/troubleshooting.md#how-long-until-i-can-play)** follows the whole scan, including fresh memory and final hold checks. Overview explains what’s delaying a scan and estimates time remaining once enough timings are available.
+- **Notify when ready** is now on Overview during either hold scan. Click once to request a silent alert if this scan reaches teal.
+- **[After wake](docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)**, Overview can open once for an automatic rescan without taking focus. Turn off **Controls → Show dashboard after wake** to keep rescans in the tray.
+- The same tests and hold rules still apply. Wait for a teal result before trying a game with a hold.
+
 ## [3.10 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.10.0-beta.1)
 
 - **Update and restart** now appears when a manual or automatic download is ready. Close games first. VRAM Live ends the current scan or hold, updates in place and reopens. The default scan starts when the GPU is idle.
