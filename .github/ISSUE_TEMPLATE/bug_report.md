@@ -20,5 +20,5 @@ List your steps in order. Did it happen once or more than once? Mention any slee
 - VRAM Live version
 - Windows version
 - Desktop GPU model, VRAM size and number of GPUs
-- Mode shown (Scan only or experimental hold) and exact status text
+- Mode shown (Scan only, Learn & hold or the default RTX 3090 Ti hold) and exact status text
 - NVIDIA driver version
