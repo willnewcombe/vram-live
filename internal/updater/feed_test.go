@@ -139,7 +139,14 @@ func fakePackage(t *testing.T, mode string) (Release, responses) {
 }
 
 func TestFeedVersions(t *testing.T) {
+	// Older clients derive the ZIP name from numeric major and minor
+	// components. The first two-digit minor must remain discoverable.
+	release := Release{Tag: "v3.10.0-beta.1"}
+	if release.zipName() != "VRAM-Live310-windows-amd64.zip" {
+		t.Fatal("wrong archive name", release.zipName())
+	}
 	for _, tc := range []struct{ from, to string }{
+		{"v3.8.0-beta.1", release.Tag}, {"v3.9.0-beta.1", release.Tag},
 		{"v3.9.0-beta.2", "v3.10.0-beta.1"}, {"v3.8.0-beta.9", "v3.8.0-beta.10"},
 		{"v3.8.0-beta.9", "v3.8.1-beta.1"}, {"v3.99.0-beta.1", "v4.0.0-beta.1"},
 	} {
@@ -314,7 +321,7 @@ func TestCurrentFeed(t *testing.T) {
 // Neither check runs the downloaded executable or updates any file.
 func smokeRelease(t *testing.T, client *http.Client, want Release) {
 	t.Helper()
-	const previous = "v3.8.0-beta.1"
+	const previous = "v3.9.0-beta.1"
 	got, err := checkFeed(context.Background(), client, previous)
 	if err != nil || got != want {
 		t.Fatal("release not available or differs from checkout", got.Tag, err)

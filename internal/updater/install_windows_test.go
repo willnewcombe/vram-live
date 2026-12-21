@@ -29,7 +29,7 @@ func TestWindowsRunningImage(t *testing.T) {
 	testWindowsSwap(t, syntheticRelease(data), data)
 }
 
-// Tag CI builds this test against the original 3.8 updater, including its
+// Tag CI builds this test against each pinned historical updater, including its
 // production Check and Download entry points. Only the test and expected
 // manifest come from the new checkout. The downloaded app is never run.
 func TestWindowsPublishedUpgrade(t *testing.T) {
@@ -42,7 +42,7 @@ func TestWindowsPublishedUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, err := decodeManifest(manifest)
-	if err != nil || CurrentTag != "v3.8.0-beta.1" || want.Tag != target || !newer(target, CurrentTag) {
+	if err != nil || CurrentTag != os.Getenv("VRAM_UPGRADE_FROM") || want.Tag != target || !newer(target, CurrentTag) {
 		t.Fatal("wrong updater or release", CurrentTag, want.Tag, target, err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
