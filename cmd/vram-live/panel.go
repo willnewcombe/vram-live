@@ -59,6 +59,7 @@ type panel struct {
 	Actions      []action
 	focus, hover int
 	hasMap       bool
+	tileCount    int
 }
 
 func (p *panel) box(x, y, w, h, r, c int) { p.Shapes = append(p.Shapes, shape{rect{x, y, w, h}, r, c}) }
@@ -68,7 +69,9 @@ func (p *panel) text(x, y, w, h, sz, weight, c, align int, t string) {
 func (p *panel) dot(x, y, diam, c int) { p.box(x, y, diam, diam, diam/2, c) }
 func (p *panel) hit(x, y int) int {
 	if p.hasMap && x >= 38 && x < 38+14*32 && y >= 368 && y < 368+16*4 {
-		return tileHover + ((y-368)/16)*32 + (x-38)/14
+		if i := ((y-368)/16)*32 + (x-38)/14; i < p.tileCount {
+			return tileHover + i
+		}
 	}
 	for _, a := range p.Actions {
 		if a.contains(x, y) {
@@ -247,12 +250,22 @@ func (p *panel) overview(d displayState) {
 	}
 	p.readings(d)
 	p.box(20, 321, 484, 161, 14, card)
+	if a.Learning && a.HeldMiB > 0 && len(a.Tiles) > 0 && len(a.Tiles) <= worker.HeldBlocks && a.HeldMiB == len(a.Tiles)*16 {
+		p.learningMap(a)
+	} else {
+		p.holdMap(d)
+	}
+	p.overviewActions(d)
+}
+
+func (p *panel) holdMap(d displayState) {
+	a := d.Stats
 	p.text(39, 333, 205, 24, 16, 600, ink, left, "Held buffers")
-	hasMap := a.HeldMiB > 0 && len(a.Tiles) == worker.HeldBlocks && d.Status.code != "cooling"
+	hasMap := !a.Learning && a.HeldMiB > 0 && len(a.Tiles) == worker.HeldBlocks && d.Status.code != "cooling"
 	caption := "No active map"
 	if hasMap {
 		caption = "128 buffers  ×  16 MiB"
-		p.hasMap = true
+		p.hasMap, p.tileCount = true, worker.HeldBlocks
 		if i := p.hover - tileHover; i >= 0 && i < worker.HeldBlocks {
 			role := map[byte]string{'m': "Main pattern", 's': "Second pattern", 'x': "Extra error", '.': "Reserved"}
 			caption = fmt.Sprintf("Buffer %d  ·  %s", a.First+i, role[a.Tiles[i]])
@@ -273,13 +286,7 @@ func (p *panel) overview(d displayState) {
 				c = 0x3b506a
 			}
 		}
-		x, y := 39+14*(i%32), 369+16*(i/32)
-		if hasMap && p.hover == tileHover+i {
-			p.box(x-1, y-1, 13, 15, 3, ink)
-			p.box(x+1, y+1, 9, 11, 2, c)
-		} else {
-			p.box(x, y, 11, 13, 3, c)
-		}
+		p.tile(i, c, hasMap && p.hover == tileHover+i)
 	}
 	if hasMap {
 		for i, group := range []struct {
@@ -300,6 +307,19 @@ func (p *panel) overview(d displayState) {
 		}
 		p.text(40, 440, 440, 24, 13, 400, muted, left, message)
 	}
+}
+func (p *panel) tile(i, colour int, hover bool) {
+	x, y := 39+14*(i%32), 369+16*(i/32)
+	if hover {
+		p.box(x-1, y-1, 13, 15, 3, ink)
+		p.box(x+1, y+1, 9, 11, 2, colour)
+	} else {
+		p.box(x, y, 11, 13, 3, colour)
+	}
+}
+
+func (p *panel) overviewActions(d displayState) {
+	a := d.Stats
 	status := "No reading yet"
 	if a.LastProbe != "" {
 		status = "Last probe   " + a.LastProbe
@@ -313,7 +333,11 @@ func (p *panel) overview(d displayState) {
 	if d.normalScan() {
 		p.scanProgress(a)
 	} else if d.Status.code == "wait" || d.Status.code == "queued" || d.Status.code == "paused" {
-		p.text(22, 491, 480, 27, 13, 500, muted, left, "Normal scan    ·    2 rounds of 68 sweeps")
+		name := "Normal scan"
+		if a.Learning {
+			name = "Learn & hold"
+		}
+		p.text(22, 491, 480, 27, 13, 500, muted, left, name+"    ·    2 rounds of 68 sweeps")
 	} else if d.Status.code == "cooling" && d.LastStop != "" {
 		p.text(22, 491, 480, 27, 13, 600, coral, left, d.LastStop)
 	} else {
@@ -327,7 +351,13 @@ func (p *panel) overview(d displayState) {
 	if d.paused() {
 		pause = "Resume scan"
 	}
-	p.button(1, 20, 530, 154, pause, d.CanPause, d.paused())
+	if d.CanLearn && d.Status.code == "failed" {
+		p.button(learnID, 20, 530, 154, "Learn & hold", true, false)
+	} else if a.Learning && d.Status.code == "failed" {
+		p.button(returnDefaultID, 20, 530, 154, "Return to default", d.CanReturn, false)
+	} else {
+		p.button(1, 20, 530, 154, pause, d.CanPause, d.paused())
+	}
 	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, d.Status.code == "failed")
 	p.button(8, 350, 530, 154, "View report", d.Report, !d.paused() && d.Status.code != "failed")
 	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
@@ -427,6 +457,10 @@ func (p *panel) controls(d displayState) {
 		p.diagnosticControls(d)
 		return
 	}
+	if d.Stats.Learning {
+		p.learningControls(d)
+		return
+	}
 	if d.Stats.Model == "" {
 		// Never advertise a startup toggle or optional tests before we
 		// have identified a supported GPU, including after preflight fails.
@@ -479,11 +513,22 @@ func (p *panel) controls(d displayState) {
 	p.text(395, 327, 87, 23, 14, 600, muted, right, wake)
 
 	p.text(21, 395, 455, 29, 19, 600, ink, left, "Tools")
-	p.text(22, 425, 475, 24, 13, 400, muted, left, "The optional test reuses this hold. Close games and OCCT first.")
-	p.button(6, 20, 461, 236, "Run 60-minute check", d.CanCheck, false)
-	p.button(3, 268, 461, 236, "Open results folder", true, false)
-	p.button(5, 20, 514, 236, "Status guide", true, false)
+	if d.CanLearn {
+		p.text(22, 425, 475, 24, 13, 400, muted, left, "Learn & hold releases any hold and starts a new experimental scan.")
+		p.button(learnID, 20, 461, 236, "Learn & hold", true, false)
+		p.button(6, 268, 461, 236, "Run 60-minute check", d.CanCheck, false)
+		p.button(3, 20, 514, 236, "Open results folder", true, false)
+	} else {
+		p.text(22, 425, 475, 24, 13, 400, muted, left, "The optional test reuses this hold. Close games and OCCT first.")
+		p.button(6, 20, 461, 236, "Run 60-minute check", d.CanCheck, false)
+		p.button(3, 268, 461, 236, "Open results folder", true, false)
+		p.button(5, 20, 514, 236, "Status guide", true, false)
+	}
 	p.button(99, 268, 514, 236, "Exit & release memory", true, false)
+	p.stopLimits(d)
+}
+
+func (p *panel) stopLimits(d displayState) {
 	if d.LastStop != "" {
 		p.box(20, 566, 484, 32, 8, 0x321e28)
 		p.text(28, 566, 468, 32, 13, 600, coral, centre, "Last stop    "+d.LastStop)

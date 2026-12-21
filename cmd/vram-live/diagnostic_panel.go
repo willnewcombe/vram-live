@@ -140,7 +140,9 @@ func (p *panel) diagnosticOverview(d displayState) {
 		}
 		p.text(22, 491, 480, 27, 13, 500, muted, left, detail)
 	}
-	if d.finishedScan() || d.Status.code == "failed" {
+	if d.CanLearn {
+		p.button(learnID, 20, 530, 154, "Learn & hold", true, false)
+	} else if d.finishedScan() || d.Status.code == "failed" {
 		p.button(5, 20, 530, 154, "Status guide", true, false)
 	} else {
 		action := "Pause"
@@ -151,7 +153,11 @@ func (p *panel) diagnosticOverview(d displayState) {
 	}
 	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, false)
 	p.button(8, 350, 530, 154, "View report", d.Report, false)
-	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Diagnostic only   ·   A scan cannot guarantee stability.")
+	foot := "Diagnostic only   ·   A scan cannot guarantee stability."
+	if d.CanLearn {
+		foot = "Learn & hold starts a new experimental scan. Close games first."
+	}
+	p.text(18, 575, 488, 30, 12, 400, muted, centre, foot)
 }
 
 func (p *panel) diagnosticControls(d displayState) {
@@ -160,11 +166,18 @@ func (p *panel) diagnosticControls(d displayState) {
 	p.text(38, 118, 448, 24, 15, 600, ink, left, "One round of 68 sweeps")
 	p.text(38, 150, 448, 45, 14, 400, muted, wrap, "A diagnostic checks a sample of VRAM and then finishes. The app does not reserve memory between tests.")
 	p.text(38, 201, 448, 28, 14, 500, blue, left, "No automatic scans at sign-in or after sleep.")
-	p.text(21, 263, 455, 29, 19, 600, ink, left, "Your results")
 	p.box(20, 304, 484, 124, 12, card)
-	p.text(38, 318, 448, 45, 14, 400, ink, wrap, "The app saves reports on this PC. Keep logs and ZIPs private. They can contain timestamps and file paths.")
-	p.text(38, 371, 448, 45, 14, 400, muted, wrap, "Closing the dashboard leaves the app in the tray. Open Overview to start another scan or check progress.")
-	p.button(8, 20, 461, 236, "View report", d.Report, false)
+	if d.CanLearn {
+		p.text(21, 263, 455, 29, 19, 600, ink, left, "Experimental workaround")
+		p.text(38, 318, 448, 45, 14, 400, ink, wrap, "Learn & hold starts a fresh scan. If errors repeat, it tries to keep games away from the suspect memory.")
+		p.text(38, 371, 448, 45, 14, 400, muted, wrap, "Close games first. An active hold restarts learning after sleep. Crashes are still possible.")
+		p.button(learnID, 20, 461, 236, "Learn & hold", true, false)
+	} else {
+		p.text(21, 263, 455, 29, 19, 600, ink, left, "Your results")
+		p.text(38, 318, 448, 45, 14, 400, ink, wrap, "The app saves reports on this PC. Keep logs and ZIPs private. They can contain timestamps and file paths.")
+		p.text(38, 371, 448, 45, 14, 400, muted, wrap, "Closing the dashboard leaves the app in the tray. Open Overview to start another scan or check progress.")
+		p.button(8, 20, 461, 236, "View report", d.Report, false)
+	}
 	p.button(3, 268, 461, 236, "Open results folder", true, false)
 	p.button(5, 20, 514, 236, "Status guide", true, false)
 	p.button(99, 268, 514, 236, "Exit VRAM Live", true, false)

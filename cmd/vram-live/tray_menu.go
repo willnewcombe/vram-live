@@ -14,7 +14,7 @@ type trayItem struct {
 // Only the hold profile can create or migrate a sign-in entry. Wait for
 // positive device identification before enabling any startup commands.
 func (c *controller) holdProfile() bool {
-	return c.stats.Model == "RTX 3090 Ti" && !c.stats.ScanOnly &&
+	return !c.learning() && c.stats.Model == "RTX 3090 Ti" && !c.stats.ScanOnly &&
 		c.status.code != "clear" && c.status.code != "faults"
 }
 
@@ -22,7 +22,7 @@ func (c *controller) holdProfile() bool {
 // handler also checks these capabilities before acting on the selected item.
 func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 	action, exit := "Pause scan", "Exit VRAM Live"
-	if c.holdProfile() {
+	if c.holdProfile() || c.learning() {
 		action, exit = "Pause and release memory", "Exit and release memory"
 	}
 	if d.paused() {
@@ -40,6 +40,12 @@ func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 		trayItem{ID: 1, Text: action, Disabled: !d.CanPause},
 		trayItem{ID: 2, Text: "Rescan when idle", Disabled: !d.CanRescan},
 	)
+	if d.CanLearn {
+		items = append(items, trayItem{ID: learnID, Text: "Learn & hold"})
+	}
+	if c.learning() {
+		items = append(items, trayItem{ID: returnDefaultID, Text: "Return to default", Disabled: c.asleep})
+	}
 	if c.holdProfile() {
 		items = append(items, trayItem{ID: 6, Text: "Run 60-minute check on this hold", Disabled: !d.CanCheck})
 	}
@@ -48,10 +54,10 @@ func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 		trayItem{ID: 3, Text: "Open results folder"},
 	)
 	if c.holdProfile() {
-		items = append(items,
-			trayItem{ID: 4, Text: "Start at Windows sign-in", Checked: d.SignIn},
-			trayItem{ID: 10, Text: "Notify when ready", Checked: c.readyRequested, Disabled: !c.canRequestReady()},
-		)
+		items = append(items, trayItem{ID: 4, Text: "Start at Windows sign-in", Checked: d.SignIn})
+	}
+	if c.holdProfile() || c.learning() {
+		items = append(items, trayItem{ID: 10, Text: "Notify when ready", Checked: c.readyRequested, Disabled: !c.canRequestReady()})
 	} else if d.scanOnly() && registered {
 		items = append(items, trayItem{ID: disablePreviousID, Text: "Turn off previous sign-in"})
 	}

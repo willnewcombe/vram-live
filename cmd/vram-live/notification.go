@@ -57,6 +57,8 @@ func (c *controller) finishReadyRequest() {
 		return
 	}
 	switch c.display(false, false).visualCode() {
+	case "learned":
+		c.notice = "Learned hold active. Try gaming cautiously. Stop if you see glitches."
 	case "partial":
 		c.notice = "Hold active. Partial match. You can try gaming cautiously. Stop if you see glitches."
 	case "held":

@@ -11,6 +11,7 @@ import (
 // historical note. A new session never inherits the previous held map.
 type displayState struct {
 	Status                                        update
+	CanLearn, CanReturn                           bool
 	Stats                                         worker.Stats
 	History                                       [45]int
 	Samples                                       int
@@ -24,6 +25,8 @@ type stateStyle struct{ colour, caption, eyebrow, heading string }
 
 func style(code string) stateStyle {
 	switch code {
+	case "learned":
+		return stateStyle{"teal", "Learned hold active", "LEARN & HOLD    /    MONITORING", "Learned hold active"}
 	case "held":
 		return stateStyle{"teal", "Active · both patterns matched", "HOLD ACTIVE", "Both patterns matched"}
 	case "partial":
@@ -71,7 +74,26 @@ func (d displayState) visualCode() string {
 		}
 		return d.Status.code
 	}
+	if d.Stats.Learning {
+		switch d.Status.code {
+		case "learned":
+			if !d.Stats.LearnedResult() {
+				return "failed"
+			}
+		case "wait", "scan":
+		case "queued", "paused", "sleep", "failed":
+			return d.Status.code
+		default:
+			return "failed"
+		}
+		if d.Hot || worker.NearLimit(d.Stats.CoreC, d.Stats.MemoryC) {
+			return "hot"
+		}
+		return d.Status.code
+	}
 	switch d.Status.code {
+	case "learned":
+		return "failed"
 	case "held", "partial":
 		if d.Stats.HeldMiB != worker.HeldBlocks*16 {
 			return "queued"
@@ -102,7 +124,7 @@ func (d displayState) stateStyle() stateStyle {
 }
 
 func (c *controller) canCheck() bool {
-	if c.stats.ScanOnly {
+	if c.stats.ScanOnly || c.learning() {
 		return false
 	}
 	switch c.status.code {
@@ -112,13 +134,19 @@ func (c *controller) canCheck() bool {
 	return false
 }
 func (c *controller) display(signIn, report bool) displayState {
-	d := displayState{Status: c.status, SignIn: signIn, Report: report, CanCheck: c.canCheck(),
+	d := displayState{Status: c.status, CanLearn: c.canLearn(), CanReturn: c.learning() && !c.asleep, SignIn: signIn && !c.learning(), Report: report, CanCheck: c.canCheck(),
 		CanRescan: !c.asleep && !c.paused && c.status.code != "scan" && c.status.code != "wait" && c.status.code != "queued" && c.status.code != "cooling",
 		CanPause:  !c.asleep, LastStop: c.lastStop, StartupHint: c.startupHint}
 	// A completed diagnostic has no running worker. Keep the result but
 	// never present temperatures, usage or reservations as live afterwards.
 	a := c.stats
-	d.Stats = worker.Stats{ScanOnly: a.ScanOnly, Model: a.Model, TotalMiB: a.TotalMiB}
+	d.Stats = worker.Stats{ScanOnly: a.ScanOnly, Model: a.Model, TotalMiB: a.TotalMiB, Learning: c.learning()}
+	if c.learning() {
+		d.StartupHint = ""
+	}
+	if c.learning() && c.status.code == "failed" {
+		d.CanPause = false
+	}
 	if d.scanOnly() {
 		d.SignIn, d.CanCheck, d.StartupHint = false, false, ""
 		if d.finishedScan() || c.status.code == "failed" {
@@ -156,8 +184,13 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 	a := d.Stats
 	if a.HeldMiB > 0 {
 		number, unit = fmt.Sprintf("%.1f", float64(a.HeldMiB)/1024), "GiB held"
+		if a.Learning {
+			number, unit = fmt.Sprint(a.HeldMiB), "MiB held"
+		}
 	}
 	switch code {
+	case "learned":
+		body = "The same errors repeated and fresh memory tested clean. Try gaming cautiously. Memory can still move."
 	case "held":
 		body = "You can try gaming now. Both patterns matched in the last full check. Memory can still move."
 	case "partial":
@@ -182,6 +215,9 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 			case a.Round == 1:
 				st.eyebrow = "1 OF 2    /    DISCOVERY"
 				st.heading = "Looking for errors"
+				if a.Learning {
+					st.heading = "Learning your pattern"
+				}
 			default:
 				st.eyebrow = "2 OF 2    /    VERIFICATION"
 				st.heading = "Testing fresh memory"
@@ -208,6 +244,9 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 		number, unit = "0", "GiB held"
 	case "failed":
 		number, unit = "!", "Stopped"
+		if d.Status.code != "failed" {
+			body = "Stop GPU work. The app could not confirm a valid hold."
+		}
 	case "paused":
 		body = "Resume starts both rounds from the beginning when the GPU is idle. Sleep keeps the app paused."
 		number, unit = "II", "Offline"
