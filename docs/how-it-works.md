@@ -46,7 +46,19 @@ Open the extracted executable manually from a permanent local folder. The app ch
 
 VRAM Live records the sign-in choice under `HKEY_CURRENT_USER\Software\VRAMLive`. Its startup command uses the current user's `Software\Microsoft\Windows\CurrentVersion\Run` key. On upgrade, the app can update one recognised older command to point to the new executable. Keeping the entry name lets Windows retain its own startup setting. The app leaves ambiguous or unfamiliar entries alone. If a previously managed entry is removed elsewhere, the app waits for you to switch it on again. See [startup troubleshooting](troubleshooting.md#why-didnt-the-app-start-at-sign-in).
 
-An Off choice made in 3.4 or later persists across upgrades. Earlier versions left no record of turning startup off, so the new default can apply once. The app runs from the extracted folder. It does not install another copy or fetch an update.
+An Off choice made in 3.4 or later persists across upgrades. Earlier versions left no record of turning startup off, so the new default can apply once. Sign-in and automatic updates have separate switches.
+
+## How updates work
+
+**Automatic updates** start Off. Turn them on under **Updates** for background checks at launch and every 24 hours while VRAM Live runs. With the switch off, use **Check now** and decide whether to download. Both paths use the same checks.
+
+1. VRAM Live reads [release metadata](../release/vram-live.json) from the project's `main` branch over HTTPS. For a newer beta, it compares the release details with the copy at that Git tag and the published `SHA256SUMS.txt` file.
+2. The app checks the Windows ZIP and the executable inside it against their SHA-256 hashes. A mismatch stops the update. These checks depend on GitHub and the publisher’s `willnewcombe/vram-live` repository. Someone who controls the repository and releases could change both the files and the hashes. The app has no independent publisher signature.
+3. **Ready for next launch** means the verified app is waiting in memory. The updater leaves the running scan or hold alone. On exit, it replaces only `VRAM-Live.exe` and keeps the previous executable as a backup. Your original quick start and checksum files still describe the version you extracted.
+
+The app saves your update choice and pending release information under `HKEY_CURRENT_USER\Software\VRAMLive` in the `Updates` value. If Windows shuts down before a ready update installs, VRAM Live can check that release again and download a fresh copy on the next launch. This one retry also applies to a manual download. If verification fails, the old version can still start. [Upgrade and recovery help](troubleshooting.md#how-do-i-upgrade).
+
+**Privacy** · GitHub and its download service receive your IP address and normal HTTPS request headers. The updater sends no GPU serial number, fault pattern, test results or logs. Scans and reports work offline.
 
 ## Reading the hold dashboard
 
@@ -113,6 +125,7 @@ For an independent comparison, wait until scanning has finished and review the s
 | Question | Source |
 | --- | --- |
 | What changes at Windows sign-in? | [Upgrade and sign-in rules](../internal/startup/startup.go), [Windows settings](../internal/startup/preferences_windows.go), [tray actions](../cmd/vram-live/main_windows.go) |
+| How does the app verify a new version? | [Release checks](../internal/updater/feed.go), [executable replacement](../internal/updater/install.go) |
 | Which device is opened? | [Windows CUDA and NVML calls](../internal/worker/device_windows.go) |
 | What gets written and checked? | [Scan engine](../internal/worker/engine.go), [CUDA kernel](../internal/worker/gpu/mem.cu) |
 | How does learning choose buffers? | [Selection and evidence checks](../internal/worker/learn.go), [live verification](../internal/worker/learning_session.go) |

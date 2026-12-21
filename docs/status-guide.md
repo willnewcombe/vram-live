@@ -1,4 +1,4 @@
-# VRAM Live 3.7 status guide
+# VRAM Live 3.8 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -7,6 +7,7 @@ Click the tray icon beside the Windows clock to see **Overview**. Press **F1** f
 - **[Scan only](#scan-only)** runs by default on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. One test ends with a report.
 - **[Learn & hold](#learn-and-hold)** is optional on all supported models after eligible results. Look for a repeatable pattern on your card.
 - **[Experimental hold](#experimental-hold)** runs by default on the 24 GB RTX 3090 Ti. It checks a specific pattern seen on one card.
+- **[Updates](#updates)** shows whether a newer version of VRAM Live is available. Check **Overview** for the status of your VRAM.
 
 ## Scan only
 
@@ -110,3 +111,17 @@ Avoid repeatedly rescanning just to get teal. Keep important data backed up and 
 Close the game if the app warned or the graphics glitched. Check **Controls → Open results folder**, choose the folder for the time you played and open `Report.html`. A new scan gets its own folder. In the original 3090 Ti mode, the session history lets you compare temperature rises with errors. Timing alone cannot explain the crash.
 
 Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cannot stop a game for you. [What to share in a public issue](troubleshooting.md#where-are-my-logs-and-what-should-i-share)
+
+## Updates
+
+Open **Updates** in the dashboard or from the tray menu. **Automatic updates** start Off. Choose **Check now** for a one-time check.
+
+| Heading | What to do |
+| --- | --- |
+| **Update status** | Check the installed version in the top corner. Read the message or choose **Check now**. |
+| **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
+| **New version available** | Read **Release notes**. To get the new beta manually, choose **Download for next launch**. |
+| **Ready for next launch** | Finish your game first. Exit VRAM Live from the tray when ready and open the same `VRAM-Live.exe` next time. **X** only hides the window. |
+| **Update problem** | Check the reason shown. Your VRAM status is still on **Overview**. [Troubleshoot the update](troubleshooting.md#why-didnt-my-update-install) |
+
+The updater never ends a hold to apply a download. Exiting the app releases memory as usual. [Cancel an update](troubleshooting.md#how-do-i-cancel-an-update)
