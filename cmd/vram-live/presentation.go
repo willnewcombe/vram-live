@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
@@ -38,6 +39,10 @@ func style(code string) stateStyle {
 		return stateStyle{"red", "Stopped · no valid hold", "STOPPED", "No valid hold"}
 	case "cooling":
 		return stateStyle{"red", "Cooling · no active hold", "COOLING DOWN", "Hold released"}
+	case "heat-pause":
+		return stateStyle{"amber", "Heat pause · VRAM reserved, unverified", "VRAM RESERVED    /    UNVERIFIED", "Heat pause"}
+	case "heat-recheck":
+		return stateStyle{"amber", "Heat recheck · VRAM reserved, unverified", "VRAM RESERVED    /    UNVERIFIED", "Heat recheck"}
 	case "hot":
 		return stateStyle{"amber", "Near temperature limit · stop GPU work", "TEMPERATURE WARNING", "Near temperature limit"}
 	case "weak":
@@ -74,6 +79,15 @@ func (d displayState) visualCode() string {
 			return "failed"
 		}
 		return d.Status.code
+	}
+	if d.Status.code == "heat-pause" || d.Stats.HeatPaused && monitoring(d.Status.code) {
+		if d.Stats.HeldMiB <= 0 {
+			return "failed"
+		}
+		if d.Stats.Stage == "Heat recheck" {
+			return "heat-recheck"
+		}
+		return "heat-pause"
 	}
 	if d.Stats.Learning {
 		switch d.Status.code {
@@ -160,6 +174,13 @@ func (c *controller) display(signIn, report bool) displayState {
 	}
 	if c.task != nil && !c.task.stopping && !c.asleep && !c.paused {
 		d.Stats, d.History, d.Samples, d.Hot = c.stats, c.history, c.samples, c.hot
+		if d.Status.code == "heat-pause" {
+			// Keep the menu and tooltip current as the temperature drops.
+			d.Status.detail = "Stop GPU work. Testing will resume after cooling."
+			if a.Stage == "Heat recheck" {
+				d.Status.detail = "Stop GPU work. Checking the reserved buffers again."
+			}
+		}
 		if d.Status.code == "cooling" {
 			// The GPU may still be reporting temperatures during cooldown.
 			// Those readings are independent of the discarded hold.
@@ -196,8 +217,15 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 		body = "You can try gaming now. Both patterns matched in the last full check. Memory can still move."
 	case "partial":
 		body = "You can try gaming now. The main pattern matched. The second region is reserved but unconfirmed."
+	case "heat-pause":
+		body = fmt.Sprintf("Stop GPU work. Checks resume after %d s at %d °C core or cooler and below %d °C memory if available.", worker.HoldCoolInterval/time.Second, worker.HoldResumeC, worker.MemoryWarningC)
+	case "heat-recheck":
+		body = "Stop GPU work. VRAM Live is checking the same buffers again. Wait for a teal result."
 	case "hot":
-		body = fmt.Sprintf("Stop GPU work and let the card cool. The hold ends at %d °C core or %d °C memory.", worker.CoreLimitC, worker.MemoryLimitC)
+		body = fmt.Sprintf("Stop GPU work and let the card cool. Testing stops at %d °C core or %d °C memory.", worker.CoreLimitC, worker.MemoryLimitC)
+		if monitoring(d.Status.code) {
+			body = fmt.Sprintf("Stop GPU work. Testing pauses at %d °C core. The hold ends at %d °C core or %d °C memory.", worker.CoreLimitC, worker.HoldLimitC, worker.MemoryLimitC)
+		}
 	case "unverified":
 		if a.Shifted {
 			st.heading = "Shifted hold"

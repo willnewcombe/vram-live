@@ -143,6 +143,7 @@ type controller struct {
 	previewAt                                        time.Time
 	hot, warned, thermalUsed, cooling, requireMemory bool
 	lastStop                                         string
+	pauseProbes                                      int
 	startCooling                                     func(time.Time, bool) (*job, error)
 	history                                          [45]int
 	samples                                          int
@@ -181,7 +182,7 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	}
 	c.task.heartbeat = now
-	if c.learningEvent(u) {
+	if c.heatEvent(u) || c.learningEvent(u) {
 		return
 	}
 	if c.stats.ScanOnly {
@@ -233,7 +234,7 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	case "stats":
 		v, ok := worker.ReadStats(u.detail)
-		if !ok || !c.validLearnUpdate(v) {
+		if !ok || !c.validHeatUpdate(v) || !c.validLearnUpdate(v) {
 			c.failClosed("Invalid worker readings. Stop GPU work and review the report.")
 			return
 		}
@@ -245,6 +246,9 @@ func (c *controller) accept(u update, now time.Time) {
 			return
 		}
 		c.stats = v
+		if v.HeatPaused {
+			c.pauseProbes = v.Probes
+		}
 		if v.ScanOnly {
 			c.deviceReady = false
 			c.readyRequested = false

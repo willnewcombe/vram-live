@@ -203,7 +203,7 @@ func TestLearningBoundaries(t *testing.T) {
 }
 
 func TestLearningWake(t *testing.T) {
-	for _, state := range []string{"active", "active-no-broadcast", "scanning", "pause", "failed", "temperature", "gap"} {
+	for _, state := range []string{"active", "active-no-broadcast", "heat-pause", "scanning", "pause", "failed", "temperature", "gap"} {
 		t.Run(state, func(t *testing.T) {
 			now := time.Now()
 			c, n := learningFixture(now)
@@ -216,8 +216,10 @@ func TestLearningWake(t *testing.T) {
 				c.dispatch("tick", now.Add(30*time.Second))
 			case "pause":
 				c.dispatch("pause", now)
+			case "heat-pause":
+				old.news <- update{"heat-pause", "Stop GPU work."}
 			case "temperature":
-				old.news <- update{"heat-stop", "80 0"}
+				old.news <- update{"heat-stop", "85 0"}
 			case "failed":
 				old.news <- update{"failed", "Fresh fault"}
 			}
@@ -231,7 +233,7 @@ func TestLearningWake(t *testing.T) {
 				close(old.done)
 			}
 			c.dispatch("tick", now.Add(13*time.Second))
-			if state == "active" || state == "active-no-broadcast" {
+			if state == "active" || state == "active-no-broadcast" || state == "heat-pause" {
 				if *n != 2 || c.task == nil || c.task == old || !c.learning() || c.stats.HeldMiB != 0 || c.status.code != "wait" {
 					t.Fatal("fresh learning missing", *n, c.status)
 				}

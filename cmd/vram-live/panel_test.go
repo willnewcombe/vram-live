@@ -80,7 +80,7 @@ func TestPanelGeometry(t *testing.T) {
 				d.History[j] = j + 40
 			}
 			d.Stats.CoreC = 79
-			d.LastStop = "12:00:00 · Hold released at 80 °C core"
+			d.LastStop = "12:00:00 · Hold released at 85 °C core"
 		}
 		for _, tab := range []int{tabOverview, tabControls, tabGuide, tabUpdates} {
 			p := makePanel(d, tab, 0, 0)
@@ -224,7 +224,7 @@ func TestThermalPanel(t *testing.T) {
 	if bars != len(c.history) || readingColour(80, worker.CoreWarningC, worker.CoreLimitC, mint) != coral || readingColour(96, worker.MemoryWarningC, worker.MemoryLimitC, mint) != coral {
 		t.Fatal("incorrect thermal chart or threshold colours")
 	}
-	c.lastStop = "12:00:00 · Hold released at 80 °C core"
+	c.lastStop = "12:00:00 · Hold released at 85 °C core"
 	c.status = update{"cooling", "Cool and quiet for 35 of 60 s."}
 	c.hot = false
 	c.cooling = true

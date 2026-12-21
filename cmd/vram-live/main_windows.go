@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.8 beta"
+const appTitle = "VRAM Live 3.9 beta"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -36,7 +36,7 @@ func (c *controller) menu(signIn *startup.Controller, changes updateView) trayVi
 	st := d.stateStyle()
 	return trayView{
 		Colour:  st.colour,
-		Tip:     appTitle + " | " + st.caption + " | " + c.status.detail,
+		Tip:     appTitle + " | " + st.caption + " | " + d.Status.detail,
 		Notice:  notice,
 		Display: d,
 		Items:   c.menuItems(d, signIn.Registered()),

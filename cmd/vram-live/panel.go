@@ -201,7 +201,9 @@ func makePanel(d displayState, tab, focus, hover int) panel {
 		}
 		x += width + 6
 	}
-	if d.Hot && d.Status.code != "cooling" {
+	if d.Status.code == "heat-pause" {
+		p.text(x, 10, 504-x, 35, 13, 600, amber, right, "Stop GPU work")
+	} else if d.Hot && d.Status.code != "cooling" {
 		p.text(x, 10, 504-x, 35, 13, 600, amber, right, "Hot  ·  Stop GPU work")
 	} else {
 		model := d.Stats.Model
@@ -346,6 +348,8 @@ func (p *panel) overviewActions(d displayState) {
 			name = "Learn & hold"
 		}
 		p.text(22, 491, 480, 27, 13, 500, muted, left, name+"    ·    2 rounds of 68 sweeps")
+	} else if d.Status.code == "heat-pause" {
+		p.text(22, 491, 480, 27, 13, 600, amber, left, fmt.Sprintf("Hold releases at %d °C core or %d °C memory if available.", worker.HoldLimitC, worker.MemoryLimitC))
 	} else if d.Status.code == "cooling" && d.LastStop != "" {
 		p.text(22, 491, 480, 27, 13, 600, coral, left, d.LastStop)
 	} else {
@@ -405,6 +409,10 @@ func readingColour(t, warning, limit, normal int) int {
 
 func (p *panel) readings(d displayState) {
 	a := d.Stats
+	coreLimit := worker.CoreLimitC
+	if monitoring(d.Status.code) {
+		coreLimit = worker.HoldLimitC
+	}
 	temp := func(t int) string {
 		if t <= 0 {
 			return "N/A"
@@ -423,7 +431,7 @@ func (p *panel) readings(d displayState) {
 		name, value, note string
 		colour            int
 	}{
-		{"GPU core", temp(a.CoreC), "", readingColour(a.CoreC, worker.CoreWarningC, worker.CoreLimitC, ink)},
+		{"GPU core", temp(a.CoreC), "", readingColour(a.CoreC, worker.CoreWarningC, coreLimit, ink)},
 		{"Memory temp", temp(a.MemoryC), memoryNote, readingColour(a.MemoryC, worker.MemoryWarningC, worker.MemoryLimitC, ink)},
 		{"Free VRAM", free, "CUDA estimate", freeColour},
 	} {
@@ -444,7 +452,7 @@ func (p *panel) readings(d displayState) {
 	// and live holds. The peak refers only to the bars currently visible.
 	n := max(0, min(d.Samples, len(d.History)))
 	if n == 0 {
-		p.text(32, 282, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", worker.CoreLimitC))
+		p.text(32, 282, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", coreLimit))
 		return
 	}
 	normal := mint
@@ -454,10 +462,10 @@ func (p *panel) readings(d displayState) {
 	peak := 0
 	for j, t := range d.History[:n] {
 		peak = max(peak, t)
-		h := max(2, min(18, (t-30)*18/(worker.CoreLimitC-30)))
-		p.box(30+3*(len(d.History)-n+j), 300-h, 2, h, 0, readingColour(t, worker.CoreWarningC, worker.CoreLimitC, normal))
+		h := max(2, min(18, (t-30)*18/(coreLimit-30)))
+		p.box(30+3*(len(d.History)-n+j), 300-h, 2, h, 0, readingColour(t, worker.CoreWarningC, coreLimit, normal))
 	}
-	p.text(94, 229, 68, 19, 12, 500, readingColour(peak, worker.CoreWarningC, worker.CoreLimitC, muted), right, fmt.Sprintf("Peak %d°", peak))
+	p.text(94, 229, 68, 19, 12, 500, readingColour(peak, worker.CoreWarningC, coreLimit, muted), right, fmt.Sprintf("Peak %d°", peak))
 }
 
 func (p *panel) controls(d displayState) {
@@ -540,7 +548,9 @@ func (p *panel) stopLimits(d displayState) {
 	if d.LastStop != "" {
 		p.box(20, 566, 484, 32, 8, 0x321e28)
 		p.text(28, 566, 468, 32, 13, 600, coral, centre, "Last stop    "+d.LastStop)
+	} else if !monitoring(d.Status.code) {
+		p.text(18, 566, 488, 32, 13, 400, muted, centre, fmt.Sprintf("Scan limits    ·    GPU core %d °C    /    Memory %d °C", worker.CoreLimitC, worker.MemoryLimitC))
 	} else {
-		p.text(18, 566, 488, 32, 13, 400, muted, centre, fmt.Sprintf("Release limits    ·    GPU core %d °C    /    Memory %d °C", worker.CoreLimitC, worker.MemoryLimitC))
+		p.text(18, 566, 488, 32, 13, 400, muted, centre, fmt.Sprintf("Core %d °C pauses live checks    ·    Release at %d °C core or %d °C memory", worker.CoreLimitC, worker.HoldLimitC, worker.MemoryLimitC))
 	}
 }

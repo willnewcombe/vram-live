@@ -8,6 +8,12 @@ func (d displayState) guideAdvice() (string, string) {
 	if d.scanOnly() {
 		return d.diagnosticAdvice()
 	}
+	switch d.visualCode() {
+	case "heat-pause":
+		return "Stop GPU work. Memory is reserved but unverified.", "Testing will restart on its own once the card cools."
+	case "heat-recheck":
+		return "Stop GPU work. Keep VRAM Live open.", "Wait for the check to finish. Only teal means try cautiously."
+	}
 	if d.Hot && d.Status.code != "cooling" && d.Status.code != "failed" {
 		return "Stop GPU work and let the card cool.", "Check Overview again before you start a game."
 	}
