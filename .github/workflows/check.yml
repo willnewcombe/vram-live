@@ -24,6 +24,8 @@ jobs:
       - name: Check embedded CUDA and icon resources
         run: |
           grep -E '  (gpu/mem\.cubin|icon_windows_amd64\.syso)$' SHA256SUMS | sha256sum -c -
+      - name: Check the download, status guide and release metadata
+        run: python3 check_release.py
       - name: Vet Windows and simulation targets
         run: |
           GOOS=windows GOARCH=amd64 go vet ./...
@@ -32,8 +34,8 @@ jobs:
         run: VRAM_INTEGRATION=1 go test -count=1 -tags simulation ./...
       - name: Build Windows executable
         run: |
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live32.exe .
-          sha256sum VRAM-Live32.exe
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live35.exe .
+          sha256sum VRAM-Live35.exe
       - name: Verify tagged release binary
         if: startsWith(github.ref, 'refs/tags/v')
-        run: grep '  VRAM-Live32\.exe$' SHA256SUMS | sha256sum -c -
+        run: python3 check_release.py "$GITHUB_REF_NAME"
