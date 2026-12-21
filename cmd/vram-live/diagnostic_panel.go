@@ -21,7 +21,7 @@ func diagnosticStyle(code string) stateStyle {
 	case "sleep":
 		return stateStyle{"gray", "Scan only · suspended", "SCAN ONLY    /    SUSPENDED", "Waiting for wake"}
 	case "scan":
-		return stateStyle{"blue", "Scan only · scanning", "SCAN ONLY    /    DIAGNOSTIC", "Scanning memory"}
+		return stateStyle{"blue", "Scan only · scanning", "SCAN ONLY    /    KEEP GAMES CLOSED", "Scanning memory"}
 	case "hot":
 		return stateStyle{"amber", "Scan only · stop GPU work", "SCAN ONLY    /    TEMPERATURE", "Near temperature limit"}
 	default:
@@ -40,11 +40,6 @@ func (d displayState) diagnosticHero(code string) (st stateStyle, body, number, 
 		body, number, unit = d.Status.detail, "!", "Stopped"
 		if body == "" || d.Status.code != "failed" {
 			body = "The scan did not finish. Check the results folder before trying again."
-		}
-	case "scan":
-		body = "Keep games and other GPU tests closed. This diagnostic ends after one round."
-		if d.Stats.Sweep > 0 {
-			number, unit = fmt.Sprint(d.Stats.Sweep), "of 68"
 		}
 	case "hot":
 		body = "Stop GPU work. Pause the scan and let the card cool before testing again."
@@ -106,7 +101,7 @@ func (p *panel) diagnosticOverview(d displayState) {
 			p.text(x+13, 257, 132, 36, 22, 600, metric.colour, left, metric.value)
 		}
 	} else {
-		p.readings(d)
+		p.readings(d, 223)
 	}
 
 	p.box(20, 321, 484, 161, 14, card)
@@ -125,21 +120,14 @@ func (p *panel) diagnosticOverview(d displayState) {
 		p.text(39, 429, 446, 40, 14, 400, muted, wrap, "When the test finishes, the app releases the sample. It cannot repair or disable faulty memory.")
 	}
 
-	if d.Status.code == "scan" {
-		done := max(0, min(worker.Passes, a.Sweep-1))
-		p.text(22, 487, 318, 21, 13, 500, ink, left, fmt.Sprintf("%d of %d sweeps complete", done, worker.Passes))
-		p.text(342, 487, 160, 21, 13, 500, muted, right, fmt.Sprintf("%02d:%02d elapsed", a.ElapsedSeconds/60, a.ElapsedSeconds%60))
-		p.box(22, 512, 480, 5, 2, stroke)
-		if done > 0 {
-			p.box(22, 512, 480*done/worker.Passes, 5, 2, blue)
-		}
-	} else {
-		detail := "Single scan    ·    68 sweeps"
-		if d.finishedScan() {
-			detail = "Scan complete    ·    Monitoring off"
-		}
-		p.text(22, 491, 480, 27, 13, 500, muted, left, detail)
+	detail := "Single scan    ·    68 sweeps"
+	if d.finishedScan() {
+		detail = "Scan complete    ·    Monitoring off"
 	}
+	p.text(22, 491, 480, 27, 13, 500, muted, left, detail)
+	p.diagnosticActions(d)
+}
+func (p *panel) diagnosticActions(d displayState) {
 	if d.CanLearn {
 		p.button(learnID, 20, 530, 154, "Learn & hold", true, false)
 	} else if d.finishedScan() || d.Status.code == "failed" {

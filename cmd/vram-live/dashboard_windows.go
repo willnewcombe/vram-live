@@ -90,9 +90,9 @@ func (d *dashboard) init(t *trayShell, inst uintptr) error {
 	return nil
 }
 
-func (d *dashboard) show() {
+func (d *dashboard) prepareShow() bool {
 	if d.shell.closing || d.window == 0 {
-		return
+		return false
 	}
 	if !d.visible {
 		var pt trayPoint
@@ -120,6 +120,29 @@ func (d *dashboard) show() {
 		d.visible = true
 	}
 	d.update(d.shell.view.Display)
+	return true
+}
+
+// A wake never invokes the interactive show path. Positioning uses
+// SWP_NOACTIVATE throughout, even for a hidden dashboard's first appearance.
+func (d *dashboard) showOnWake() {
+	d.tab, d.focus, d.hover, d.down = tabOverview, 0, 0, 0
+	visible := d.visible
+	if !d.prepareShow() || visible {
+		return
+	}
+	const flags = 0x0001 | 0x0002 | 0x0010 | 0x0040 | 0x0200 // NOSIZE | NOMOVE | NOACTIVATE | SHOWWINDOW | NOOWNERZORDER
+	ok, _, _ := trayUser.NewProc("SetWindowPos").Call(d.window, 0, 0, 0, 0, 0, flags)
+	if ok == 0 {
+		d.visible = false
+	}
+}
+
+func (d *dashboard) show() {
+	d.shell.wakePanel.cancel()
+	if !d.prepareShow() {
+		return
+	}
 	trayUser.NewProc("ShowWindow").Call(d.window, 5)
 	trayUser.NewProc("SetForegroundWindow").Call(d.window)
 	trayUser.NewProc("SetFocus").Call(d.window)
@@ -140,6 +163,7 @@ func (d *dashboard) showUpdates() {
 }
 
 func (d *dashboard) hide() {
+	d.shell.wakePanel.cancel()
 	if d.tab == tabGuide || d.tab == tabUpdates {
 		d.tab = tabOverview
 	}
@@ -157,7 +181,7 @@ func (d *dashboard) update(s displayState) {
 		d.focus = tabUpdates
 	}
 	d.state = s
-	caption := appTitle + "   ·   " + s.stateStyle().caption
+	caption := appTitle + "   ·   " + s.caption()
 	if caption != d.lastCaption {
 		d.lastCaption = caption
 		setCaption.Call(d.window, uintptr(unsafe.Pointer(trayString(caption))))
@@ -323,7 +347,10 @@ func (d *dashboard) proc(h, msg, w, l uintptr) uintptr {
 		d.hover = 0
 		d.refresh()
 		return 0
+	case 0xa1: // WM_NCLBUTTONDOWN
+		d.shell.wakePanel.cancel()
 	case 0x201:
+		d.shell.wakePanel.cancel()
 		d.down = d.at(l)
 		if d.down >= tileHover {
 			d.down = 0
@@ -348,6 +375,7 @@ func (d *dashboard) proc(h, msg, w, l uintptr) uintptr {
 		d.down = 0
 		return 0
 	case 0x100:
+		d.shell.wakePanel.cancel()
 		if l&(1<<30) != 0 && w != 9 {
 			return 0
 		}

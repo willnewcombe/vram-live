@@ -11,14 +11,15 @@ import (
 // Layout uses 96-DPI device-independent pixels. A small display list keeps
 // the renderer, keyboard targets and pointer hit tests on the same geometry.
 const (
-	panelWidth  = 524
-	panelHeight = 610
-	tabOverview = 101
-	tabControls = 102
-	tabGuide    = 103
-	tabUpdates  = 104
-	guideBack   = 105
-	tileHover   = 1000
+	panelWidth   = 524
+	panelHeight  = 610
+	tabOverview  = 101
+	tabControls  = 102
+	tabGuide     = 103
+	tabUpdates   = 104
+	guideBack    = 105
+	toggleWakeID = 19
+	tileHover    = 1000
 
 	ink    = 0xf0f5fc
 	muted  = 0x9eafc6
@@ -126,7 +127,7 @@ func (p *panel) button(id, x, y, w int, name string, on, primary bool) {
 }
 
 func (p *panel) ring(x, y, accent int, number, unit string, progress int) {
-	// Dashed perimeter communicates sweep count, never a health score.
+	// The scan arc tracks overall progress, never a health score.
 	for j := 0; j < 68; j++ {
 		theta := 2 * math.Pi * float64(j) / 68
 		c := accent
@@ -250,15 +251,28 @@ func (p *panel) overview(d displayState) {
 	p.text(40, 107, 327, 36, 24, 600, ink, left, st.heading)
 	p.text(41, 145, 328, 59, 14, 400, 0xcbd7e7, wrap, body)
 	progress := 68
-	if d.Status.code == "scan" {
-		progress = a.Sweep
+	if d.showProgress() {
+		progress = d.Progress.percent * 68 / 100
+		if d.Status.code == "wait" {
+			progress = a.IdleChecks * 17
+		}
 	}
 	p.ring(434, 140, accent, number, unit, progress)
+	if d.showProgress() {
+		p.progressCard(d)
+		p.progressFooter(d)
+		if d.scanOnly() {
+			p.diagnosticActions(d)
+		} else {
+			p.holdActions(d)
+		}
+		return
+	}
 	if d.scanOnly() {
 		p.diagnosticOverview(d)
 		return
 	}
-	p.readings(d)
+	p.readings(d, 223)
 	p.box(20, 321, 484, 161, 14, card)
 	if a.Learning && a.HeldMiB > 0 && len(a.Tiles) > 0 && len(a.Tiles) <= worker.HeldBlocks && a.HeldMiB == len(a.Tiles)*16 {
 		p.learningMap(a)
@@ -340,9 +354,7 @@ func (p *panel) overviewActions(d displayState) {
 			status = "Review the session report"
 		}
 	}
-	if d.normalScan() {
-		p.scanProgress(a)
-	} else if d.Status.code == "wait" || d.Status.code == "queued" || d.Status.code == "paused" {
+	if d.Status.code == "paused" {
 		name := "Normal scan"
 		if a.Learning {
 			name = "Learn & hold"
@@ -356,6 +368,10 @@ func (p *panel) overviewActions(d displayState) {
 		p.text(22, 491, 246, 27, 13, 500, muted, left, status)
 		p.text(269, 491, 233, 27, 13, 500, muted, right, worker.CountLabel(a.Pairs, "full check")+"    /    "+worker.CountLabel(a.Probes, "probe"))
 	}
+	p.holdActions(d)
+}
+func (p *panel) holdActions(d displayState) {
+	a := d.Stats
 	pause := "Pause & release"
 	if a.HeldMiB == 0 {
 		pause = "Pause"
@@ -375,25 +391,6 @@ func (p *panel) overviewActions(d displayState) {
 	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
 }
 
-func (p *panel) scanProgress(a worker.Stats) {
-	done := a.CompletedSweeps()
-	progress := fmt.Sprintf("Overall    %d of %d sweeps complete", done, 2*worker.Passes)
-	if done == 2*worker.Passes {
-		progress = fmt.Sprintf("%d sweeps complete    ·    Final checks", done)
-	}
-	p.text(22, 487, 318, 21, 13, 500, ink, left, progress)
-	seconds := a.ElapsedSeconds
-	p.text(342, 487, 160, 21, 13, 500, muted, right, fmt.Sprintf("%02d:%02d elapsed", seconds/60, seconds%60))
-	for round := 0; round < 2; round++ {
-		x := 22 + 244*round
-		p.box(x, 512, 236, 5, 2, stroke)
-		filled := min(worker.Passes, done-round*worker.Passes)
-		if filled > 0 {
-			p.box(x, 512, 236*filled/worker.Passes, 5, 2, blue)
-		}
-	}
-}
-
 func readingColour(t, warning, limit, normal int) int {
 	switch {
 	case t >= limit:
@@ -407,7 +404,7 @@ func readingColour(t, warning, limit, normal int) int {
 	}
 }
 
-func (p *panel) readings(d displayState) {
+func (p *panel) readings(d displayState, y int) {
 	a := d.Stats
 	coreLimit := worker.CoreLimitC
 	if monitoring(d.Status.code) {
@@ -436,15 +433,15 @@ func (p *panel) readings(d displayState) {
 		{"Free VRAM", free, "CUDA estimate", freeColour},
 	} {
 		x := 20 + i*165
-		p.box(x, 223, 154, 85, 12, card)
+		p.box(x, y, 154, 85, 12, card)
 		nameWidth := 130
 		if i == 0 {
 			nameWidth = 62 // Leave room for the peak reading.
 		}
-		p.text(x+12, 229, nameWidth, 19, 13, 500, muted, left, item.name)
-		p.text(x+12, 248, 132, 34, 22, 600, item.colour, left, item.value)
+		p.text(x+12, y+6, nameWidth, 19, 13, 500, muted, left, item.name)
+		p.text(x+12, y+25, 132, 34, 22, 600, item.colour, left, item.value)
 		if item.note != "" {
-			p.text(x+12, 282, 132, 20, 12, 400, muted, left, item.note)
+			p.text(x+12, y+59, 132, 20, 12, 400, muted, left, item.note)
 		}
 	}
 
@@ -452,7 +449,7 @@ func (p *panel) readings(d displayState) {
 	// and live holds. The peak refers only to the bars currently visible.
 	n := max(0, min(d.Samples, len(d.History)))
 	if n == 0 {
-		p.text(32, 282, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", coreLimit))
+		p.text(32, y+59, 132, 20, 12, 400, muted, left, fmt.Sprintf("Limit %d °C", coreLimit))
 		return
 	}
 	normal := mint
@@ -463,9 +460,9 @@ func (p *panel) readings(d displayState) {
 	for j, t := range d.History[:n] {
 		peak = max(peak, t)
 		h := max(2, min(18, (t-30)*18/(coreLimit-30)))
-		p.box(30+3*(len(d.History)-n+j), 300-h, 2, h, 0, readingColour(t, worker.CoreWarningC, coreLimit, normal))
+		p.box(30+3*(len(d.History)-n+j), y+77-h, 2, h, 0, readingColour(t, worker.CoreWarningC, coreLimit, normal))
 	}
-	p.text(94, 229, 68, 19, 12, 500, readingColour(peak, worker.CoreWarningC, coreLimit, muted), right, fmt.Sprintf("Peak %d°", peak))
+	p.text(94, y+6, 68, 19, 12, 500, readingColour(peak, worker.CoreWarningC, coreLimit, muted), right, fmt.Sprintf("Peak %d°", peak))
 }
 
 func (p *panel) controls(d displayState) {
@@ -520,13 +517,11 @@ func (p *panel) controls(d displayState) {
 	p.box(414, 277, 73, 37, 10, bg)
 	p.text(414, 277, 73, 37, 14, 600, fg, centre, s)
 	p.box(38, 322, 448, 1, 0, stroke)
-	p.text(38, 328, 354, 23, 15, 600, ink, left, "Rescan after wake")
-	p.text(38, 350, 405, 21, 13, 400, muted, left, "Waits for an idle GPU. A manual pause persists.")
-	wake := "Auto"
+	hintWake := "Rescans still run in the tray when this is off."
 	if d.paused() {
-		wake = "Paused"
+		hintWake = "A manual pause always stays paused after sleep."
 	}
-	p.text(395, 327, 87, 23, 14, 600, muted, right, wake)
+	p.wakeSwitch(d, 328, hintWake)
 
 	p.text(21, 395, 455, 29, 19, 600, ink, left, "Tools")
 	if d.CanLearn {

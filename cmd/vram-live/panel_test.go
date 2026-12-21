@@ -264,18 +264,19 @@ func TestScanProgressTotals(t *testing.T) {
 		}
 	}
 	d := displayState{Status: update{"scan", "Round 2"}, Stats: worker.Stats{Round: 2, Sweep: 35, ElapsedSeconds: 184}}
+	d.Progress = scanProgress(d.Stats, scanTiming{})
 	p := makePanel(d, tabOverview, 0, 0)
-	if !panelHasText(p, "102 of 136 sweeps complete", ink) || !panelHasText(p, "03:04 elapsed", muted) || !panelHasText(p, "35", ink) {
-		t.Fatal("current sweep, total or elapsed time missing")
+	if !panelHasText(p, "Comparing patterns on the GPU", ink) || !panelHasText(p, "03:04 elapsed", muted) || !panelHasText(p, "94%", ink) {
+		t.Fatal("overall percentage, activity or elapsed time missing", d.Progress)
 	}
 	var widths []int
 	for _, shape := range p.Shapes {
-		if shape.Y == 512 && shape.Colour == blue {
+		if shape.Y == 274 && shape.Colour == blue {
 			widths = append(widths, shape.W)
 		}
 	}
-	if len(widths) != 2 || widths[0] != 236 || widths[1] != 118 {
-		t.Fatal("expected a full and a half bar", widths)
+	if len(widths) != 1 || widths[0] != 446*d.Progress.percent/100 {
+		t.Fatal("expected one continuous progress bar", widths)
 	}
 	d.Stats.Sweep = 68
 	d.Stats.Stage = "Held alone"
@@ -287,7 +288,7 @@ func TestScanProgressTotals(t *testing.T) {
 	for _, status := range []update{{"scan", "Preparing the extended check"}, {"scan", "Extended check"}, {"wait", ""}, {"paused", ""}, {"cooling", ""}, {"weak", ""}, {"failed", ""}, {"held", ""}} {
 		d.Status = status
 		p = makePanel(d, tabOverview, 0, 0)
-		if panelHasText(p, "elapsed", muted) || panelHasText(p, "Final checks", ink) {
+		if panelHasText(p, "03:04 elapsed", muted) || panelHasText(p, "Final checks", ink) {
 			t.Fatal("stale progress on", status)
 		}
 	}

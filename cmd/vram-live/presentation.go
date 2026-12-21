@@ -11,16 +11,18 @@ import (
 // UI state is built on the tray thread only. The last thermal stop is a
 // historical note. A new session never inherits the previous held map.
 type displayState struct {
-	Updates                                       updateView
-	Status                                        update
-	CanLearn, CanReturn                           bool
-	Stats                                         worker.Stats
-	History                                       [45]int
-	Samples                                       int
-	SignIn, CanCheck, CanRescan, CanPause, Report bool
-	Hot                                           bool
-	LastStop                                      string
-	StartupHint                                   string
+	ShowOnWake, WakeUnavailable, CanNotify, Notify bool
+	Progress                                       scanView
+	Updates                                        updateView
+	Status                                         update
+	CanLearn, CanReturn                            bool
+	Stats                                          worker.Stats
+	History                                        [45]int
+	Samples                                        int
+	SignIn, CanCheck, CanRescan, CanPause, Report  bool
+	Hot                                            bool
+	LastStop                                       string
+	StartupHint                                    string
 }
 
 type stateStyle struct{ colour, caption, eyebrow, heading string }
@@ -79,6 +81,9 @@ func (d displayState) visualCode() string {
 			return "failed"
 		}
 		return d.Status.code
+	}
+	if d.Hot && (d.Status.code == "scan" || d.Status.code == "wait") {
+		return "hot"
 	}
 	if d.Status.code == "heat-pause" || d.Stats.HeatPaused && monitoring(d.Status.code) {
 		if d.Stats.HeldMiB <= 0 {
@@ -152,6 +157,7 @@ func (c *controller) display(signIn, report bool) displayState {
 	d := displayState{Status: c.status, CanLearn: c.canLearn(), CanReturn: c.learning() && !c.asleep, SignIn: signIn && !c.learning(), Report: report, CanCheck: c.canCheck(),
 		CanRescan: !c.asleep && !c.paused && c.status.code != "scan" && c.status.code != "wait" && c.status.code != "queued" && c.status.code != "cooling",
 		CanPause:  !c.asleep, LastStop: c.lastStop, StartupHint: c.startupHint}
+	d.CanNotify, d.Notify = c.canRequestReady() && (c.holdProfile() || c.learning()), c.readyRequested
 	// A completed diagnostic has no running worker. Keep the result but
 	// never present temperatures, usage or reservations as live afterwards.
 	a := c.stats
@@ -187,6 +193,7 @@ func (c *controller) display(signIn, report bool) displayState {
 			d.Stats = worker.Stats{Model: a.Model, TotalMiB: a.TotalMiB, CoreC: a.CoreC, MemoryC: a.MemoryC, FreeMiB: a.FreeMiB}
 		}
 	}
+	d.Progress = c.scanView(d)
 	return d
 }
 
@@ -199,6 +206,9 @@ func (d displayState) normalScan() bool {
 
 func (d displayState) hero() (st stateStyle, body, number, unit string) {
 	code := d.visualCode()
+	if d.showProgress() {
+		return d.progressHero(d.stateStyle())
+	}
 	if d.scanOnly() {
 		return d.diagnosticHero(code)
 	}
@@ -234,35 +244,6 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 			body = "Stop GPU work. The memory stays reserved while VRAM Live waits to recheck it when idle."
 		} else {
 			body = "Stop GPU work. " + body
-		}
-	case "scan":
-		if a.Round > 0 {
-			switch {
-			case !d.normalScan():
-				st.eyebrow = "OPTIONAL CHECK"
-				st.heading = "Checking this hold"
-			case a.Round == 1:
-				st.eyebrow = "1 OF 2    /    DISCOVERY"
-				st.heading = "Looking for errors"
-				if a.Learning {
-					st.heading = "Learning your pattern"
-				}
-			default:
-				st.eyebrow = "2 OF 2    /    VERIFICATION"
-				st.heading = "Testing fresh memory"
-			}
-			body = "Keep games and other GPU tests closed until the scan finishes."
-			number, unit = fmt.Sprint(a.Sweep), "of 68"
-			if a.Sweep == 0 {
-				body = "Preparing memory for this round. Keep games and other GPU tests closed."
-			}
-			if a.Stage == "Held alone" {
-				body = "Checking the held buffers on their own. Keep GPU apps closed."
-			}
-		}
-	case "wait":
-		if a.FreeMiB > 0 {
-			body = "Auto-start. " + d.Status.detail
 		}
 	case "queued":
 		if d.Status.code != "queued" {

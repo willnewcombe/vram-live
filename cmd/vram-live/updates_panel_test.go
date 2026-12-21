@@ -11,7 +11,7 @@ import (
 )
 
 func TestUpdatesPanelActions(t *testing.T) {
-	const newer = "v3.11.0-beta.1"
+	const newer = "v3.12.0-beta.1"
 	for _, tc := range []struct {
 		name                            string
 		view                            updateView
@@ -99,7 +99,7 @@ func TestUpdatesPanelActions(t *testing.T) {
 }
 
 func TestRestartActionSafety(t *testing.T) {
-	queued := updateView{Ready: true, Version: "v3.11.0-beta.1"}
+	queued := updateView{Ready: true, Version: "v3.12.0-beta.1"}
 	for _, auto := range []bool{false, true} {
 		u := queued
 		u.Auto = auto
@@ -145,7 +145,7 @@ func TestUpdatesLeaveGPUStatusIntact(t *testing.T) {
 		d := c.display(false, false)
 		d.Hot = true
 		before := d.stateStyle()
-		d.Updates = updateView{Ready: true, Version: "v3.11.0-beta.1"}
+		d.Updates = updateView{Ready: true, Version: "v3.12.0-beta.1"}
 		p := makePanel(d, tabUpdates, tabUpdates, 0)
 		if d.stateStyle() != before || !panelHasText(p, "Stop GPU work", amber) || !panelHasText(p, "Ready for next launch", ink) {
 			t.Fatal("lost a thermal warning or changed the GPU verdict")

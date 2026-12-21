@@ -30,8 +30,8 @@ func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 	}
 	items := []trayItem{
 		{ID: dashboardID, Text: "Open dashboard"},
-		{Text: d.stateStyle().caption, Disabled: true},
-		{Text: d.Status.detail, Disabled: true},
+		{Text: d.caption(), Disabled: true},
+		{Text: d.tipDetail(), Disabled: true},
 	}
 	if d.LastStop != "" {
 		items = append(items, trayItem{Text: d.LastStop, Disabled: true})
