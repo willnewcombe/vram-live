@@ -56,7 +56,7 @@ var (
 const (
 	windowStyle      = 0x00c00000 | 0x00080000 | 0x00020000 // caption, system menu, minimise button
 	dashboardMessage = 0x8000 + 24
-	shellClass       = "VRAMLiveTrayV37Window"
+	shellClass       = "VRAMLiveTrayV38Window"
 )
 
 func dpiMode() {
@@ -70,7 +70,7 @@ func (d *dashboard) init(t *trayShell, inst uintptr) error {
 	d.tab = tabOverview
 	icon, _, _ := trayUser.NewProc("LoadIconW").Call(inst, 101)
 	arrow, _, _ := trayUser.NewProc("LoadCursorW").Call(0, 32512)
-	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel37"), Icon: icon, SmallIcon: icon, Cursor: arrow}
+	wc := trayClass{Instance: inst, Proc: syscall.NewCallback(d.proc), Name: trayString("VRAMLivePanel38"), Icon: icon, SmallIcon: icon, Cursor: arrow}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	atom, _, e := trayUser.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc)))
 	if atom == 0 {
@@ -132,8 +132,15 @@ func (d *dashboard) showGuide() {
 	d.show()
 }
 
+// Only invoked by the user selecting Updates from the tray. Changes to
+// background download status only redraw an already visible dashboard.
+func (d *dashboard) showUpdates() {
+	d.tab, d.focus, d.hover, d.down = tabUpdates, 0, 0, 0
+	d.show()
+}
+
 func (d *dashboard) hide() {
-	if d.tab == tabGuide {
+	if d.tab == tabGuide || d.tab == tabUpdates {
 		d.tab = tabOverview
 	}
 	d.visible = false
@@ -143,6 +150,11 @@ func (d *dashboard) hide() {
 func (d *dashboard) update(s displayState) {
 	if !d.visible {
 		return
+	}
+	// Download and Cancel share a command ID. Clear keyboard focus if
+	// the action changes, so a second Enter cannot undo the first.
+	if d.tab == tabUpdates && d.focus == installUpdatesID && d.state.Updates.Ready != s.Updates.Ready {
+		d.focus = tabUpdates
 	}
 	d.state = s
 	caption := appTitle + "   ·   " + s.stateStyle().caption
@@ -235,7 +247,7 @@ func (d *dashboard) invoke(id int) {
 	for _, action := range d.scene.Actions {
 		if action.ID == id {
 			switch id {
-			case tabOverview, tabControls, tabGuide, 5, guideBack:
+			case tabOverview, tabControls, tabGuide, tabUpdates, 5, guideBack:
 				d.tab = targetTab(id)
 				d.hover = 0
 				if d.focus != 0 {
@@ -247,7 +259,9 @@ func (d *dashboard) invoke(id int) {
 				d.shell.event("command", id)
 				d.refresh()
 			case 99:
-				trayPost.Call(d.shell.hwnd, 0x10, 0, 0)
+				if ok, _, _ := trayPost.Call(d.shell.hwnd, 0x10, 0, 0); ok != 0 {
+					d.shell.userExit = true
+				}
 			default:
 				d.shell.event("command", id)
 			}
@@ -339,7 +353,7 @@ func (d *dashboard) proc(h, msg, w, l uintptr) uintptr {
 		}
 		switch w {
 		case 27:
-			if d.tab == tabGuide {
+			if d.tab == tabGuide || d.tab == tabUpdates {
 				d.invoke(tabOverview)
 			} else {
 				d.hide()

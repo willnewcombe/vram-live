@@ -16,7 +16,8 @@ const (
 	tabOverview = 101
 	tabControls = 102
 	tabGuide    = 103
-	guideBack   = 104
+	tabUpdates  = 104
+	guideBack   = 105
 	tileHover   = 1000
 
 	ink    = 0xf0f5fc
@@ -151,6 +152,8 @@ func targetTab(id int) int {
 		return tabGuide
 	case tabControls:
 		return tabControls
+	case tabUpdates:
+		return tabUpdates
 	default:
 		return tabOverview
 	}
@@ -159,11 +162,11 @@ func targetTab(id int) int {
 func adjacentTab(tab int, backwards bool) int {
 	if backwards {
 		if tab == tabOverview {
-			return tabGuide
+			return tabUpdates
 		}
 		return tab - 1
 	}
-	if tab == tabGuide {
+	if tab == tabUpdates {
 		return tabOverview
 	}
 	return tab + 1
@@ -178,11 +181,11 @@ func makePanel(d displayState, tab, focus, hover int) panel {
 		highlight = blue
 	}
 	x := 20
-	for i, title := range []string{"Overview", "Controls", "Status guide"} {
-		id, width := tabOverview+i, 92
-		if id == tabGuide {
-			width = 112
-		}
+	for i, item := range [...]struct {
+		title string
+		width int
+	}{{"Overview", 78}, {"Controls", 72}, {"Status guide", 98}, {"Updates", 80}} {
+		id, width := tabOverview+i, item.width
 		p.target(id, x, 9, width, 38)
 		fc := muted
 		if id == p.hover {
@@ -192,8 +195,11 @@ func makePanel(d displayState, tab, focus, hover int) panel {
 			p.box(x+4, 50, width-8, 3, 1, highlight)
 			fc = ink
 		}
-		p.text(x, 9, width, 38, 15, 600, fc, centre, title)
-		x += width + 8
+		p.text(x, 9, width, 38, 14, 600, fc, centre, item.title)
+		if id == tabUpdates && tab != id && d.Updates.badge() {
+			p.dot(x+width-8, 14, 6, blue)
+		}
+		x += width + 6
 	}
 	if d.Hot && d.Status.code != "cooling" {
 		p.text(x, 10, 504-x, 35, 13, 600, amber, right, "Hot  ·  Stop GPU work")
@@ -209,6 +215,8 @@ func makePanel(d displayState, tab, focus, hover int) panel {
 		p.controls(d)
 	case tabGuide:
 		p.guide(d)
+	case tabUpdates:
+		p.updates(d.Updates)
 	default:
 		p.overview(d)
 	}

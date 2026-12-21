@@ -1,5 +1,12 @@
 # VRAM Live changes
 
+## [3.8 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1)
+
+- **[Updates](README.md#keep-vram-live-up-to-date)** lets you check for new betas from the dashboard or tray. Automatic updates start Off. Switch them on for checks at launch and every 24 hours while the app is open.
+- Keep playing while the update waits. When you exit the tray app, VRAM Live replaces its executable for the next launch. The updater never asks a running game to close or restarts an active hold.
+- **[Upgrade manually once from 3.7 or earlier](docs/troubleshooting.md#how-do-i-upgrade)**. The new executable keeps the name `VRAM-Live.exe` across updates. You can leave your Windows sign-in preference alone.
+- The [download checks](docs/how-it-works.md#how-updates-work) use GitHub release metadata and SHA-256. The beta remains unsigned. Native Windows installation and recovery still need real-world testing.
+
 ## [3.7 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.7.0-beta.1)
 
 - **[Learn & hold](docs/status-guide.md#learn-and-hold)** lets any supported desktop RTX 30 or 40 series card try the workaround. The app learns which areas repeatedly return bad data during a fresh scan. It can keep up to four separate groups of suspect buffers in use while you play.

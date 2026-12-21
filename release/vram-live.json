@@ -4,13 +4,13 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.7.0-beta.1",
+    "tag": "v3.8.0-beta.1",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.7.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip",
-    "zip_sha256": "8e43ced94cece8694809b1a1510e5d30388f2413452997c7209e8eb7926e40f6",
-    "executable": "VRAM-Live37.exe",
-    "exe_sha256": "53046e894b4b2c7f85c795a9a59c11be83f7f1f1370c402badcbbcad9503cb11",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.8.0-beta.1",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip",
+    "zip_sha256": "fe55ea6747951b1336fa844ffb3c77af7068d8624622083af044182908369715",
+    "executable": "VRAM-Live.exe",
+    "exe_sha256": "83a48e29061e72726d4dacb0b272e1427537be407289bcce3b48b0148afbcdfa",
     "code_signed": false,
     "published": true
   },
@@ -31,7 +31,7 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
@@ -107,6 +107,24 @@
       "verification": "Every failing region must repeat under load and alone. Fresh allocations must have no errors.",
       "monitoring": "Repeat full held checks, sample fresh memory when idle and release on changed evidence or fresh errors",
       "validated_on_physical_gpu": false
+    },
+    "updates": {
+      "available_from": "v3.8.0-beta.1",
+      "automatic_default": false,
+      "scope": "current Windows user",
+      "channel": "beta",
+      "check_on_open_when_enabled": true,
+      "interval_hours_when_enabled": 24,
+      "manual_check": true,
+      "publisher": "https://github.com/willnewcombe/vram-live",
+      "verification": "HTTPS, matching release metadata on main and the tag, published SHA256SUMS.txt, ZIP and executable SHA-256",
+      "file_replaced": "VRAM-Live.exe",
+      "apply": "On exit. If interrupted after download, recheck and download again at the next launch.",
+      "interrupts_active_hold": false,
+      "changes_sign_in": false,
+      "uploads_hardware_identifiers": false,
+      "requires_administrator": false,
+      "publisher_signature": false
     }
   },
   "limitations": [

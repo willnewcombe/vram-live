@@ -26,6 +26,7 @@ Start at [the Windows entry point](cmd/vram-live/main_windows.go). The same exec
 | Automatic fault-pattern learning | [Selection and verification](internal/worker/learn.go), [session](internal/worker/learning_session.go), [tray](cmd/vram-live/learning.go), [report](internal/worker/report_learning.go) |
 | Session reports | [HTML](internal/worker/report.go), [history](internal/worker/report_history.go), [styles](internal/worker/report.css) |
 | Windows behaviour | [Idle and fullscreen checks](internal/desktop/activity_windows.go), [startup rules](internal/startup/startup.go), [sign-in settings](internal/startup/preferences_windows.go) |
+| App updates | [GitHub metadata and download checks](internal/updater/feed.go), [installation and recovery](internal/updater/install.go), [Updates tab](cmd/vram-live/updates_panel.go) |
 | Setup and support | `docs/` · [Download page](docs/index.html), [status guide](docs/status-guide.md), [troubleshooting](docs/troubleshooting.md) |
 | Windows releases | `scripts/` · [Package](scripts/package_release.py), [validate](scripts/check_release.py) · `release/` · [metadata](release/vram-live.json), [quick start](release/START-HERE.txt), [checksums](release/SHA256SUMS) |
 
@@ -38,7 +39,7 @@ To reproduce a published executable, use the source and toolchain for its exact 
 Run these commands from the repository root with Go 1.23.6. On Windows x64, build in PowerShell. Opening the Windows executable starts a large scan when idle. It can also register at sign-in on the 3090 Ti. Read the [first run instructions](README.md#first-run) before launching it.
 
 ```powershell
-go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live37.exe ./cmd/vram-live
+go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live.exe ./cmd/vram-live
 ```
 
 On Linux, run the simulator tests and build the Windows executable without a GPU.
@@ -49,7 +50,7 @@ export GOFLAGS=-buildvcs=false
 GOOS=windows GOARCH=amd64 go vet ./...
 go vet -tags simulation ./...
 VRAM_INTEGRATION=1 go test -count=1 -tags simulation ./...
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live37.exe ./cmd/vram-live
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui -s -w" -o VRAM-Live.exe ./cmd/vram-live
 ```
 
 Simulation cannot verify native Windows sign-in behaviour, physical memory placement, notifications, foreground focus or real sleep and wake events. Report native Windows checks separately. Use synthetic readings for temperature and fault tests. Never try to overheat a GPU to reproduce a warning.
@@ -60,7 +61,9 @@ For selection changes, keep the 2 GiB cap. Include a conventional selection, a s
 
 For learning changes, test repeated single-bit errors, disjoint groups, missing margins, weak regions, changing bit masks, errors on fresh allocations and a lost hold after sleep. Verify that learning is opt-in, that it cannot update sign-in and that a new session starts without any old addresses.
 
-For startup changes, test a first launch, a normal upgrade, a saved Off choice, a stale path, a temporary folder and conflicting entries. Include an upgrade where an older entry name already points to a newer executable. When changing the executable name, keep earlier filenames in the recognised list in [startup.go](internal/startup/startup.go) and test inherited startup names. Use synthetic paths and keep unrelated startup items intact. Check that an unsupported GPU cannot trigger automatic registration.
+For startup changes, test a first launch, a normal upgrade, a saved Off choice, a stale path, a temporary folder and conflicting entries. Include an upgrade where an older entry name already points to a newer executable. Keep earlier filenames in the recognised list in [startup.go](internal/startup/startup.go) and test inherited startup names. Use synthetic paths and keep unrelated startup items intact. Check that an unsupported GPU cannot trigger automatic registration.
+
+For [updates](docs/how-it-works.md#how-updates-work), keep network access opt-in and separate from GPU tests and sign-in. Use simulated HTTP responses and isolated temporary folders to test newer and older versions, unexpected redirects, mismatched metadata, damaged archives, cancellation, interrupted downloads and rollback. Check that a queued update never ends a running hold. Use a disposable Windows test installation for native replacement and recovery checks. Never run a test against your working install.
 
 For changes to recovery or notifications, cover the partial match, degraded evidence, heat warning, release, cooldown and second stop. Verify that pause cancels the pending scan and that automatic alerts never open or activate a window. Keep desktop checks local and avoid recording window titles, keystrokes or process names.
 
@@ -70,8 +73,9 @@ Keep the change focused. For a bug fix, a small test with synthetic inputs helps
 
 ## Prepare a Windows release
 
-1. Review the version and asset names in `release/vram-live.json`, the build commands, the app, the guides and the changelog together.
+1. Set `CurrentTag` in [feed.go](internal/updater/feed.go) and the tag in `release/vram-live.json` to the same newer beta version. Use the format `v3.8.0-beta.1`. Keep the ZIP name versioned and the executable name fixed at `VRAM-Live.exe`. Review the app, guides and changelog together.
 2. Build the Windows executable in the project root. Run `python scripts/package_release.py` with Python 3. The script writes a ZIP and `SHA256SUMS.txt` to `dist` and checks the contents without launching the app. The ZIP contains only the executable, quick start, both licence notices and internal checksums. ZIP compression can vary across toolchains.
-3. Compare the new hashes with the expected build. For a new release, update `release/SHA256SUMS` and `release/vram-live.json` after review. Keep the embedded resource hashes in `release/SHA256SUMS`. Confirm the build checks pass. Point to the public releases index until an asset is available.
+3. Review the ZIP and executable hashes in `dist/SHA256SUMS.txt`. Copy both hashes to `release/SHA256SUMS` and `release/vram-live.json`. Keep the embedded resource hashes in `release/SHA256SUMS`. Use the same package for publication.
 4. Run `python scripts/check_release.py` to check the Windows links, guide and checksums. Pass the proposed tag as an argument to compare the build with the recorded executable hash. Keep `docs/index.html`, its structured download data and the absolute URLs in `docs/llms.txt` in sync with the README. Export the social preview with `inkscape docs/overview.svg --export-width=1200 --export-filename=docs/preview.png`.
-5. Attach the ZIP and its external checksum file to the GitHub release. Keep experimental builds marked as pre-releases. Download the published ZIP, check its hash and verify the instructions from the perspective of a new user.
+5. After checks pass, tag the approved commit on `main`. Publish the GitHub pre-release with the exact ZIP and `dist/SHA256SUMS.txt` attached under their original names. Release metadata on `main` and at the tag must agree. Both the metadata and the files are under the same GitHub account. Hashes check consistency without providing an independent signature.
+6. Download the published assets, verify both hashes, review the tagged build check and follow the setup instructions. From an earlier updater-enabled beta, test **Updates → Check now** on Windows. If the assets or metadata have yet to propagate, the updater should reject the incomplete release. Publish a newer version to correct a bad release.

@@ -24,9 +24,15 @@ def check():
     require(match, "Expected a versioned beta tag")
     version = ".".join(match.groups())
     stem = "VRAM-Live" + version.replace(".", "")
-    filename, program = stem + "-windows-amd64.zip", stem + ".exe"
+    filename, program = stem + "-windows-amd64.zip", "VRAM-Live.exe"
     repo = project["repository"]
     page = repo + "/releases"
+    require(repo == 'https://github.com/willnewcombe/vram-live', "Unexpected publisher")
+    feed = read("internal/updater/feed.go")
+    require(tag in feed and program in feed, "The updater must match this version and executable")
+    updates = project["behaviour"]["updates"]
+    require(updates["automatic_default"] is False and updates["interval_hours_when_enabled"] == 24
+            and updates["file_replaced"] == program, "Unexpected automatic update policy")
     checksums = f"{repo}/blob/{tag}/release/SHA256SUMS"
     url = f"{page}/download/{tag}/{filename}"
     require(info["page"] == f"{page}/tag/{tag}", "Release page does not match tag")

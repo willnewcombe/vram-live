@@ -42,7 +42,7 @@ func TestTrayGPUProfile(t *testing.T) {
 					t.Fatalf("unexpected option %q", item.Text)
 				}
 			}
-			for _, id := range []int{dashboardID, 1, 2, 3, 5, 8, 9, 99} {
+			for _, id := range []int{dashboardID, 1, 2, 3, 5, 8, 9, 99, tabUpdates} {
 				if _, present := items[id]; !present {
 					t.Fatalf("missing tray action %d", id)
 				}

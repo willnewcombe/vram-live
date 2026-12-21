@@ -1,4 +1,4 @@
-# VRAM Live 3.7 beta
+# VRAM Live 3.8 beta
 
 > VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. The optional Learn & hold mode finds repeatable VRAM errors on your own desktop NVIDIA GeForce RTX 30 or 40 series card. It reserves suspect allocations and a margin while you play. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
 
@@ -15,15 +15,21 @@ Only consider trying a game cautiously at teal with the app running. Stop on vis
 
 ## Windows download and setup
 
-Use the Windows ZIP under Assets for v3.7.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live37-windows-amd64.zip` to a permanent local folder. Open `VRAM-Live37.exe`. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
+Use the Windows ZIP under Assets for v3.8.0-beta.1. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live38-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
 
 On the 3090 Ti, automatic startup defaults to On after the first GPU and sensor checks. Leave its switch alone when upgrading on that GPU. The app can update one recognised startup entry and remembers Off from 3.4 onwards. Windows can also disable startup separately. Turn it off before changing GPUs. Scan only requires manual launch.
+
+## Optional updates
+
+Users on 3.7 and earlier must upgrade manually once. From 3.8, Automatic updates default to Off independently of Windows sign-in. Enable them in Updates to check at launch and every 24 hours while open, or use Check now and Download for next launch. When Ready for next launch appears, finish playing before exiting via the tray. X hides the window. Reopen the same `VRAM-Live.exe`. The updater never forces a restart during play. Each launch still needs fresh GPU checks.
+
+Updates rely on this project's GitHub account and HTTPS. The updater compares release metadata, SHA256SUMS.txt, ZIP and executable hashes. The beta is unsigned. Update requests send no diagnostics or hardware identifiers. [Update checks and privacy](docs/how-it-works.md#how-updates-work) · [Update status](docs/status-guide.md#updates) · [Troubleshooting updates](docs/troubleshooting.md#why-didnt-my-update-install)
 
 ## Start here
 
 - [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
-- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
-- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.7.0-beta.1/release/SHA256SUMS)
+- [Windows x64 beta ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.8.0-beta.1/release/SHA256SUMS)
 - [Setup](README.md#first-run)
 - [Status guide](docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
 - [Quick start](release/START-HERE.txt)

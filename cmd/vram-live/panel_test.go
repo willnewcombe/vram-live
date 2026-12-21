@@ -82,7 +82,7 @@ func TestPanelGeometry(t *testing.T) {
 			d.Stats.CoreC = 79
 			d.LastStop = "12:00:00 · Hold released at 80 °C core"
 		}
-		for _, tab := range []int{tabOverview, tabControls, tabGuide} {
+		for _, tab := range []int{tabOverview, tabControls, tabGuide, tabUpdates} {
 			p := makePanel(d, tab, 0, 0)
 			seen := map[int]bool{}
 			id := 0
@@ -345,7 +345,7 @@ func TestStatusGuide(t *testing.T) {
 			t.Errorf("missing status or guidance for %s", tc.code)
 		}
 		// Reading help should never start another test, end a hold or exit.
-		if p.hit(110, 560) != guideBack || p.hit(403, 560) != 8 || len(p.Actions) != 5 {
+		if p.hit(110, 560) != guideBack || p.hit(403, 560) != 8 || len(p.Actions) != 6 {
 			t.Fatal("unexpected guide controls", p.Actions)
 		}
 	}
@@ -384,16 +384,16 @@ func TestStatusGuideMixedUpdates(t *testing.T) {
 }
 
 func TestDashboardTabs(t *testing.T) {
-	for _, tab := range []int{tabOverview, tabControls, tabGuide} {
+	for _, tab := range []int{tabOverview, tabControls, tabGuide, tabUpdates} {
 		p := makePanel(displayState{}, tab, 0, 0)
-		if p.hit(70, 25) != tabOverview || p.hit(160, 25) != tabControls || p.hit(270, 25) != tabGuide {
+		if p.hit(70, 25) != tabOverview || p.hit(160, 25) != tabControls || p.hit(270, 25) != tabGuide || p.hit(331, 25) != tabUpdates {
 			t.Fatal("unreachable tab", tab)
 		}
 		if targetTab(tab) != tab || adjacentTab(adjacentTab(tab, true), false) != tab {
 			t.Fatal("tab navigation failed", tab)
 		}
 	}
-	if adjacentTab(tabControls, false) != tabGuide || adjacentTab(tabGuide, false) != tabOverview || targetTab(guideBack) != tabOverview || targetTab(5) != tabGuide {
+	if adjacentTab(tabControls, false) != tabGuide || adjacentTab(tabGuide, false) != tabUpdates || adjacentTab(tabUpdates, false) != tabOverview || targetTab(guideBack) != tabOverview || targetTab(5) != tabGuide {
 		t.Fatal("guide shortcut failed")
 	}
 }

@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.7 beta
+# Troubleshooting VRAM Live 3.8 beta
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -9,7 +9,7 @@
 A broken texture, a flicker or a DirectX crash is a symptom. VRAM Live can answer a narrower question. **Did a buffer return the same values the test wrote?** It cannot identify the cause of a particular crash.
 
 1. Save your work. Close games, OCCT, benchmarks and fullscreen apps. [Check your GPU and get the Windows ZIP](../README.md#will-it-work-on-my-pc).
-2. Extract the ZIP. Open **VRAM-Live37.exe** and wait for the automatic test when the GPU is idle. Keep other GPU apps closed. Press **F1** for the status guide.
+2. Extract the ZIP. Open **VRAM-Live.exe** and wait for the automatic test when the GPU is idle. Keep other GPU apps closed. Press **F1** for the status guide.
 3. Open **View report**. Check the amount tested, how many sweeps finished and whether any values came back wrong. Keep the report private. If you need help, a short description of the result is enough.
 
 **Scan only** runs once by default on eligible desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. It ends after one round of 68 sweeps. The 3090 Ti can continue into the [hold experiment](how-it-works.md#what-runs-automatically) if the first round finds a specific pattern. After eligible results on either path, [Learn & hold](status-guide.md#learn-and-hold) can look for repeatable errors on your own card.
@@ -140,11 +140,29 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
+**Already using 3.8 or later?** Open **Updates** from the dashboard or tray. Switch on **Automatic updates** for future betas, or use **Check now** and then **Download for next launch**. When you see **Ready for next launch**, finish your game before exiting from the tray. The update waits for you. Clicking **X** hides the dashboard and keeps the app running.
+
+**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails.
+
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.7.0-beta.1/VRAM-Live37-windows-amd64.zip) and extract `VRAM-Live37-windows-amd64.zip` to a permanent local folder. Open `VRAM-Live37.exe` from there.
-3. **Scan only** users can stop here. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry from 3.0 through 3.6 in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.8.0-beta.1/VRAM-Live38-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live38-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry from 3.0 through 3.7 in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
+4. **All cards** · Open **Updates**. Automatic updates start Off. Your choice here is independent of Windows sign-in.
 
 **Prefer to open it manually?** Switch off sign-in once in **Controls**. The app remembers Off from 3.4 onwards. Versions through 3.3 left no record of an Off choice, so automatic startup may turn on once during upgrade.
+
+## How do I cancel an update?
+
+Open **Updates** before exiting the app. Turn **Automatic updates** off to cancel an automatic download or queued update. For a manual download that shows **Ready for next launch**, choose **Cancel update**. Your scan or hold can continue.
+
+## Why didn't my update install?
+
+- **Still on the previous version?** Right-click the tray icon next to the Windows clock and exit after your game. Open the same `VRAM-Live.exe` again and check **Installed** in **Updates**. After an interrupted shutdown, the app may need an internet connection to verify and download the update again.
+- **Check or download failed?** A new release can take time to appear everywhere on GitHub. Try **Check now** later. If the published checksums disagree, leave that download alone. [How the app verifies updates](how-it-works.md#how-updates-work).
+- **Updates unavailable?** Use the original `VRAM-Live.exe` name in a short, writable folder on a fixed local NTFS drive. Avoid temporary, shared, synced or linked folders. Open the app as a regular user. Leave Windows security settings in place.
+- **Need to recover?** Look beside the app for a backup such as `VRAM-Live.previous-v3.8.0-beta.1.bak`. The version in the name is the one it replaced. The simplest way to go back is to [download the earlier release](https://github.com/willnewcombe/vram-live/releases), verify its ZIP against that release's checksums and extract it into a separate folder. Turn off automatic updates before switching back if you can.
+
+Updates replace only the executable. `START-HERE.txt` and `SHA256SUMS.txt` in the extracted folder still refer to the original ZIP. To check an updated executable, run `Get-FileHash -Algorithm SHA256 .\VRAM-Live.exe` in PowerShell in that folder. Compare the hash with the executable entry in the **SHA256SUMS.txt** attached to the [release](https://github.com/willnewcombe/vram-live/releases) matching **Updates → Installed**.
 
 ## Why didn't the app start at sign-in?
 
@@ -153,11 +171,13 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 **Using a 3090 Ti?** First check the tray, including the hidden icons. Signing in starts the app quietly. A blue icon means it is waiting or scanning.
 
 - **Check the switch in Controls.** If it is Off and you want automatic startup, turn it on. Read the message under the switch if it cannot be enabled. The message **On after the first GPU checks** means registration is still pending. If the GPU checks failed, review **Overview** before trying again.
-- **Check the file.** Keep the original `VRAM-Live37.exe` name. Extract it to a short path on a fixed local drive. Run it from that folder. Temporary locations can prevent startup registration.
+- **Check the file.** Keep the original `VRAM-Live.exe` name. Extract it to a short path on a fixed local drive. Run it from that folder. Temporary locations can prevent startup registration.
 - **Check Windows Settings → Apps → Startup.** Windows can disable an item independently. The name may still include an older version number after an upgrade.
 - **If there is a conflict**, VRAM Live leaves unrecognised or multiple entries alone. Keep the old folder until you have checked the message. Avoid deleting unfamiliar startup items. You can still run the app manually.
 
 ## How do I uninstall?
+
+Open **Updates** and [cancel any pending update](#how-do-i-cancel-an-update). Leave **Automatic updates** off.
 
 If you’re in **Learn & hold**, choose **Controls → Return to default** first. In **Scan only**, choose **Controls → Exit VRAM Live**. On the 3090 Ti, turn off **Controls → Start at Windows sign-in** and choose **Exit & release memory**. Then delete the extracted folder. The saved Off choice and your [local reports](#where-are-my-logs-and-what-should-i-share) remain on your PC.
 

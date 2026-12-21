@@ -12,10 +12,11 @@ import (
 
 	"github.com/willnewcombe/vram-live/internal/desktop"
 	"github.com/willnewcombe/vram-live/internal/startup"
+	"github.com/willnewcombe/vram-live/internal/updater"
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.7 beta"
+const appTitle = "VRAM Live 3.8 beta"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -27,10 +28,11 @@ func reportPath(name string) string {
 	}
 	return ""
 }
-func (c *controller) menu(signIn *startup.Controller) trayView {
+func (c *controller) menu(signIn *startup.Controller, changes updateView) trayView {
 	notice := c.notice
 	c.notice = ""
 	d := c.display(signIn.Enabled(), reportPath(c.reportSession) != "")
+	d.Updates = changes
 	st := d.stateStyle()
 	return trayView{
 		Colour:  st.colour,
@@ -76,11 +78,26 @@ func application() {
 		return
 	}
 	started := false
+	var changes appUpdates
+	var rollback func() error
+	path, _ := os.Executable()
+	prepare := func() bool {
+		api := updateBackend{gameBusy: desktop.GameBusy, read: startup.ReadUpdates, save: startup.SaveUpdates, check: updater.Check, download: updater.Download, install: updater.Install}
+		rollback = changes.open(api, path, updater.CanInstall(), time.Now())
+		return rollback == nil && !changes.unsafePath
+	}
 	c := controller{automatic: login, startJob: launchWorker, startLearning: launchLearning, startAutomatic: launchAutomatic, startCooling: launchCooling}
 	err := runTray(func(kind string, id int) trayView {
 		started = true
 		if kind == "command" {
 			switch id {
+			case toggleUpdatesID, checkUpdatesID, installUpdatesID:
+				changes.command(id, time.Now())
+			case updateReleasesID:
+				// The only browser action is a deliberate click in Updates.
+				if !openUpdateLink("https://github.com/willnewcombe/vram-live/releases", false) {
+					changes.view.Detail = "Open github.com/willnewcombe/vram-live/releases for release notes."
+				}
 			case 1:
 				if c.display(signIn.Enabled(), false).CanPause {
 					kind = "pause"
@@ -137,7 +154,11 @@ func application() {
 				kind = "preview"
 			}
 		}
-		c.dispatch(kind, time.Now())
+		now := time.Now()
+		c.dispatch(kind, now)
+		if kind == "tick" && !c.asleep {
+			changes.tick(now)
+		}
 		if kind == "stop" && c.task != nil {
 			select {
 			case <-c.task.done:
@@ -147,14 +168,31 @@ func application() {
 				}
 			}
 		}
+		if kind == "stop" {
+			changes.close(id == 99 && (c.task == nil || c.task.ended()))
+		}
 		if kind != "stop" && c.holdProfile() {
 			if err := signIn.AfterCheck(c.deviceReady, c.status.code); err != nil && c.notice == "" {
 				c.notice = err.Error()
 			}
 		}
 		c.startupHint = signIn.Hint()
-		return c.menu(&signIn)
-	}, login)
+		return c.menu(&signIn, changes.view)
+	}, login, prepare)
+	// runTray has now relinquished the singleton mutex. Only a recovery
+	// at startup can reach this point with a replacement to start.
+	if rollback != nil {
+		if startReplacement(path, changes.release, login) {
+			return
+		}
+		if restoreErr := rollback(); restoreErr != nil {
+			err = restoreErr
+		} else {
+			err = fmt.Errorf("Windows could not open the new version. Your previous app was restored. Open it again when ready.")
+		}
+	} else if changes.unsafePath {
+		err = fmt.Errorf("Could not restore VRAM Live. Check the backup in the app folder or extract a fresh ZIP.")
+	}
 	if err != nil && !started && !login && !desktop.GameBusy() {
 		showV3(appTitle, fmt.Sprint(err))
 	}
