@@ -1,6 +1,12 @@
 # VRAM Live changes
 
-## [3.11 beta](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1)
+## [3.11 beta 2](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.2)
+
+- **Time to result** includes the remaining wake delay, quiet GPU checks and estimated scan time. A busy reading hides the estimate until the GPU settles.
+- **Overview** distinguishes high GPU activity from a shortage of free VRAM and shows how much more memory the scan needs.
+- After wake, the app asks Windows to show Overview once even if the window was already open behind another app. The delay screen explains when to try a game and clears the previous scan’s report shortcut. Earlier reports remain in the results folder.
+
+## [3.11 beta 1](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1)
 
 - **[One progress bar](docs/troubleshooting.md#how-long-until-i-can-play)** follows the whole scan, including fresh memory and final hold checks. Overview explains what’s delaying a scan and estimates time remaining once enough timings are available.
 - **Notify when ready** is now on Overview during either hold scan. Click once to request a silent alert if this scan reaches teal.

@@ -1,4 +1,4 @@
-# VRAM Live 3.11 status guide
+# VRAM Live 3.11 beta 2 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -18,11 +18,21 @@ For a hold, **Preparing the scan** checks the test setup. **Find errors** includ
 
 **Notify when ready** on Overview or in the tray requests one silent notification if this hold scan reaches teal. Choose **Cancel notification** to turn it off. Windows may hide notifications. Check the current result before launching a game.
 
-**Waking up** counts down 12 seconds before an automatic rescan checks for an idle GPU. The previous hold has ended. To keep the dashboard hidden during these rescans, turn off **Controls → Show dashboard after wake**. [Wake behaviour](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
+**Waking up** counts down 12 seconds to the first GPU check. Sleep ended the previous hold. **Time to result** estimates the remaining delay, quiet readings and scan together when a comparable scan has finished in this app session. A busy reading hides that estimate until the GPU settles. To keep the dashboard hidden during these rescans, turn off **Controls → Show dashboard after wake**. [Wake behaviour](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 
 <img src="progress.png" width="524" alt="Example scan at 71% overall. Testing fresh memory is step two of three, with about 35 seconds left and a Notify when ready button.">
 
 *Example with simulated readings. The bar accounts for the longer early sweeps in each round.*
+
+## Before a scan
+
+| Heading | What to do |
+| --- | --- |
+| **GPU is busy** | Keep games and GPU tests closed. There’s enough free VRAM. Wait for GPU use to drop below 25%. |
+| **More VRAM needed** | Close apps using the GPU. The dashboard shows how many more MiB it needs. |
+| **GPU and VRAM busy** | Close games and GPU tests to free the amount shown and let GPU use drop below 25%. |
+| **Waiting for the desktop** | Return to the desktop. Close fullscreen apps or presentations. |
+| **GPU settling** | Keep games closed. The scan starts after four quiet readings over about six seconds. A busy reading resets the count. |
 
 ## Scan only
 
@@ -75,7 +85,7 @@ The following headings cover the original **RTX 3090 Ti 24 GB** mode.
 | --- | --- | --- |
 | **Scan pending** | The app is preparing a scan or waiting for current readings. | Keep games and GPU tests closed. |
 | **Waiting for an idle GPU** | It needs enough free memory, low GPU use and no detected fullscreen app. | Close games, OCCT and fullscreen video. [Still waiting?](troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
-| **Finding faulty memory** | The first round looks for a repeatable pattern. | Wait for **Reserving memory** or a stop reason. |
+| **Looking for errors** | The first round looks for a repeatable pattern. | Wait for **Reserving memory** or a stop reason. |
 | **Testing fresh memory** | The second round tests fresh allocations alongside the reserved buffers. | Follow **Overall progress**. |
 | **Checking the hold** | The app checks the reserved buffers on their own. | Wait for the result. This is part of the normal scan. |
 | **Checking this hold** | The optional 60-minute check is running. **Finishing round** means the hour has passed and the last check is still running. | Leave the GPU free. Pausing releases the hold. |
@@ -135,7 +145,7 @@ Open **Updates** in the dashboard or from the tray menu. [Upgrading an older ver
 
 | Heading | What to do |
 | --- | --- |
-| **Update status** | Check the installed version in the top corner. Read the message or choose **Check now**. |
+| **Update status** | Look for `v3.11.0-beta.2` in the top corner. Choose **Check now** to look for a newer version. |
 | **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
 | **New version available** | Read **Release notes**. To get the new beta manually, choose **Download for next launch**. |
 | **Ready for next launch** | Close games and choose **Update and restart** to install now. Still playing? Leave it queued for installation on exit. **X** only hides the dashboard. |

@@ -91,7 +91,7 @@ func TestScanEstimatesAfterWake(t *testing.T) {
 	c.stats.HostMS[0][0] = 18000
 	c.stats.Sweep = 2
 	c.stats.PartPermille = 0
-	if d := show(); d.Progress.eta != "About 1 min 50 s left" || !strings.Contains(d.caption(), d.Progress.eta) || !strings.Contains(d.tipDetail(), "Finding faulty memory") {
+	if d := show(); d.Progress.eta != "About 1 min 50 s left" || !strings.Contains(d.caption(), d.Progress.eta) || !strings.Contains(d.tipDetail(), "Looking for errors") {
 		t.Fatal(d.caption())
 	}
 	for i := 0; i < 2; i++ {
@@ -112,20 +112,21 @@ func TestScanEstimatesAfterWake(t *testing.T) {
 		c.dispatch("tick", now.Add(time.Duration(n)*time.Second))
 		d := show()
 		p := makePanel(d, tabOverview, 0, 0)
-		if !d.Progress.wake || d.Progress.eta != "" || !panelHasText(p, "Waking up", ink) || !panelHasText(p, "Last scan took 02:11", muted) || !strings.Contains(d.caption(), fmt.Sprintf("in %d s", 12-n)) {
+		if !d.Progress.wake || d.Progress.untilResult != estimatedTime(12-n+6+131) || d.Progress.eta != "" || !panelHasText(p, "Waking up", ink) || !panelHasText(p, "Last scan took 02:11", muted) || !strings.Contains(d.caption(), fmt.Sprintf("in %d s", 12-n)) {
 			t.Fatal(d.caption(), d.Progress)
 		}
 	}
 	c.dispatch("tick", now.Add(wakeDelay))
-	c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, IdleChecks: 2}
-	if d := show(); d.Progress.eta != "" || !strings.Contains(d.tipDetail(), "2 of 4") || d.Stats.HeldMiB != 0 {
+	c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, FreeMiB: 23000, IdleChecks: 2, Idle: worker.IdleReading{RequiredMiB: 22912}}
+	if d := show(); d.Progress.eta != "" || !strings.Contains(d.tipDetail(), "if idle") || d.Stats.HeldMiB != 0 {
 		t.Fatal(d)
 	}
 	c.stats.IdleChecks = 0
-	c.status = update{"wait", "Waiting for the desktop. Close games and full-screen apps."}
-	if d := show(); !strings.Contains(d.waitMessage(), "full-screen") || d.Progress.eta != "" {
+	c.stats.Idle.DesktopBusy = true
+	if d := show(); !strings.Contains(d.tipDetail(), "full-screen") || d.Progress.eta != "" || d.Progress.untilResult != "" {
 		t.Fatal(d)
 	}
+	c.stats.Idle = worker.IdleReading{}
 	c.status = update{"scan", "Self-checking GPU"}
 	d := show()
 	if d.Progress.percent != 0 || d.Progress.eta != "About 2 min 10 s left" || !d.CanNotify || d.Notify {
@@ -179,5 +180,112 @@ func TestOptionalAndWakeControls(t *testing.T) {
 		if p.hit(430, y) != 0 {
 			t.Fatal("unavailable wake setting enabled")
 		}
+	}
+}
+
+func TestWaitReasonsOnOverviewAndTray(t *testing.T) {
+	for _, mode := range []string{"3090 Ti", "scan only", "learn"} {
+		a := worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, CoreC: 55, MemoryC: 67}
+		a.Idle.RequiredMiB = 22912
+		if mode != "3090 Ti" {
+			a.Model, a.TotalMiB = "RTX 4060", 8192
+			a.ScanOnly, a.Learning = mode == "scan only", mode == "learn"
+			a.Idle.RequiredMiB = 6144
+		}
+		for _, tc := range []struct {
+			name, heading, tip     string
+			available, load, count int
+			busy                   bool
+		}{
+			{"load", "GPU is busy", "40%", 640, 40, 0, false},
+			{"limit", "GPU is busy", "below 25%", 0, 25, 0, false},
+			{"VRAM", "More VRAM needed", "1 MiB more", -1, 24, 0, false},
+			{"both", "GPU and VRAM busy", "35%", -320, 35, 0, false},
+			{"desktop", "Waiting for the desktop", "full-screen", -320, 35, 0, true},
+			{"quiet", "GPU settling", "if idle", 0, 24, 2, false},
+		} {
+			t.Run(mode+"/"+tc.name, func(t *testing.T) {
+				c, _ := fixture()
+				c.dispatch("start", time.Now())
+				c.stats = a
+				c.stats.Idle.LoadPercent, c.stats.Idle.DesktopBusy = tc.load, tc.busy
+				c.stats.FreeMiB, c.stats.IdleChecks = a.Idle.RequiredMiB+tc.available, tc.count
+				if a.Learning {
+					c.learnCard = a
+				}
+				c.timings[timingSlot(a)] = scanTiming{model: a.Model, size: a.TotalMiB, seconds: 110}
+				// A stale status from the preceding tick cannot override a newer sample.
+				c.status = update{"wait", "Waiting for the desktop. Close games and full-screen apps."}
+				d := c.display(false, false)
+				st, body, number, _ := d.hero()
+				p := makePanel(d, tabOverview, 0, 0)
+				if st.heading != tc.heading || !panelHasText(p, tc.heading, ink) || !strings.Contains(d.caption(), tc.heading) || !strings.Contains(d.tipDetail(), tc.tip) {
+					t.Fatal(st, body, d.caption(), d.tipDetail())
+				}
+				if (d.Progress.untilResult != "") != (tc.count > 0) || (tc.count > 0 && (number != "2/4" || !panelHasText(p, "About 4 s", muted))) {
+					t.Fatal("incorrect pre-scan estimate", d.Progress, number)
+				}
+				if tc.name == "load" && (number != "40%" || !strings.Contains(body, "enough free VRAM") || strings.Contains(d.tipDetail(), "Free ")) {
+					t.Fatal("unnecessary memory advice", number, body, d.tipDetail())
+				}
+				if tc.name == "both" && !strings.Contains(body, "320 MiB") {
+					t.Fatal(body)
+				}
+				if a.ScanOnly && (d.CanNotify || panelHasText(p, "play", ink)) {
+					t.Fatal("suggested a hold in diagnostic mode")
+				}
+				c.hot = true
+				d = c.display(false, false)
+				if d.Progress.untilResult != "" || d.showProgress() || d.visualCode() != "hot" {
+					t.Fatal("temperature warning hidden by idle advice")
+				}
+			})
+		}
+	}
+}
+
+func TestWakeWaitWithoutHistory(t *testing.T) {
+	for _, learned := range []bool{false, true} {
+		c, now := activeHold(learned)
+		c.reportSession = "20010101-120000.123"
+		c.dispatch("sleep", now)
+		close(c.task.done)
+		now = now.Add(time.Minute)
+		c.dispatch("wake-auto", now)
+		d := c.display(false, c.reportSession != "")
+		p := makePanel(d, tabOverview, 0, 0)
+		if !d.Progress.wake || d.Report || d.Progress.untilResult != "" || panelHasText(p, "N/A", dim) || !panelHasText(p, "about 6 seconds", muted) {
+			t.Fatal("wake displayed a stale report, empty sensor or speculative timing", d)
+		}
+		c.dispatch("pause", now.Add(time.Second))
+		if d := c.display(false, false); d.showProgress() || d.Progress != (scanView{}) {
+			t.Fatal("pause left a timer on screen")
+		}
+	}
+}
+
+func TestPreScanEstimateScope(t *testing.T) {
+	c, _ := fixture()
+	c.dispatch("start", time.Now())
+	c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, Idle: worker.IdleReading{RequiredMiB: 22912}, FreeMiB: 23200}
+	c.timings[0] = scanTiming{model: c.stats.Model, size: c.stats.TotalMiB, seconds: 30}
+	for n, wait := range []int{6, 6, 4, 2} {
+		if quietSeconds(n) != wait {
+			t.Fatal(n, quietSeconds(n))
+		}
+		c.stats.IdleChecks = n
+		d := c.display(false, false)
+		if n == 0 && d.Progress.untilResult != "" || n > 0 && d.Progress.untilResult != estimatedTime(30+wait) {
+			t.Fatal(n, d.Progress)
+		}
+	}
+	c.stats.TotalMiB--
+	if c.display(false, false).Progress.untilResult != "" {
+		t.Fatal("mismatched VRAM reused a prior estimate")
+	}
+	c.stats.TotalMiB++
+	c.stats.Learning = true
+	if c.display(false, false).Progress.untilResult != "" {
+		t.Fatal("different mode reused a prior estimate")
 	}
 }

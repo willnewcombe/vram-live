@@ -127,14 +127,16 @@ func (d *dashboard) prepareShow() bool {
 // SWP_NOACTIVATE throughout, even for a hidden dashboard's first appearance.
 func (d *dashboard) showOnWake() {
 	d.tab, d.focus, d.hover, d.down = tabOverview, 0, 0, 0
-	visible := d.visible
-	if !d.prepareShow() || visible {
+	// A visible window may still be behind another app. Raise it once
+	// without changing its position, activating it or making it topmost.
+	wasVisible := d.visible
+	if !d.prepareShow() {
 		return
 	}
 	const flags = 0x0001 | 0x0002 | 0x0010 | 0x0040 | 0x0200 // NOSIZE | NOMOVE | NOACTIVATE | SHOWWINDOW | NOOWNERZORDER
 	ok, _, _ := trayUser.NewProc("SetWindowPos").Call(d.window, 0, 0, 0, 0, 0, flags)
 	if ok == 0 {
-		d.visible = false
+		d.visible = wasVisible
 	}
 }
 

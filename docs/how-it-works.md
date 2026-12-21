@@ -68,6 +68,8 @@ The app saves your update choice and pending release information under `HKEY_CUR
 
 In **Learn & hold**, the map shows **Suspect** and **Reserve** buffers in selection order. A gap can separate two groups. Hover numbers count the items in the selection. The report shows their original discovery numbers. **Controls** shows matching 1 MiB regions, suspect buffers and fault groups.
 
+Before a scan, **Time to result** uses the last completed scan for the same GPU model, memory size and mode in this app session. It adds any remaining wake delay and the time for the remaining quiet readings. The first reading is immediate, then one every two seconds until four in a row pass. A busy reading resets the count and replaces the estimate with the reason for waiting. A new hold always needs fresh evidence.
+
 **Overall progress** follows the whole scan. Both hold modes include discovery, verification with fresh memory and a final check of the held buffers. **Scan only** ends after one round. Slow CPU passes count for more of the bar than individual GPU sweeps. The [time estimate](troubleshooting.md#how-long-until-i-can-play) adjusts to the speed of the scan. Hover over the tray icon to check progress with the dashboard hidden.
 
 During either hold scan, choose **Notify when ready** on **Overview** or in the tray for a single silent notification if the scan reaches an active teal hold. Check the dashboard before launching a game, as the state can change.

@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+// IdleReading is present only while waiting for the scan to start. A zero
+// RequiredMiB means the worker has no current readiness sample.
+type IdleReading struct {
+	LoadPercent, RequiredMiB int
+	DesktopBusy              bool
+}
+
 // Small, process-local status snapshots. No paths, addresses, device identifiers
 // or log contents cross the worker pipe. Each snapshot replaces the previous one.
 type Stats struct {
@@ -21,6 +28,7 @@ type Stats struct {
 	Round, Sweep, CoreC, MemoryC, FreeMiB, HeldMiB              int
 	ElapsedSeconds, ExtendedSeconds                             int
 	IdleChecks, PartPermille                                    int
+	Idle                                                        IdleReading
 	First, Primary, Total, Secondary, Unexpected, Pairs, Probes int
 	Pending, Shifted                                            bool
 
@@ -29,6 +37,21 @@ type Stats struct {
 	HostMS     [2][4]int
 	DeviceMS   [2]int
 	DeviceDone [2]int
+}
+
+func (a Stats) validIdleReading() bool {
+	r := a.Idle
+	if r.RequiredMiB == 0 {
+		return r == (IdleReading{}) && a.IdleChecks == 0
+	}
+	if a.Model == "" || a.Session != "" || a.Stage != "" || a.Round != 0 || a.Sweep != 0 ||
+		a.HeldMiB != 0 || a.Pairs != 0 || a.IdleChecks < 0 || a.IdleChecks >= IdleReadings ||
+		r.LoadPercent < 0 || r.LoadPercent > 100 || a.FreeMiB < 0 || a.FreeMiB > a.TotalMiB ||
+		r.RequiredMiB > a.TotalMiB || r.RequiredMiB != a.scanRequiredMiB() {
+		return false
+	}
+	quiet := !r.DesktopBusy && r.LoadPercent < IdleLoadLimit && a.FreeMiB >= r.RequiredMiB
+	return quiet == (a.IdleChecks > 0)
 }
 
 func (s *test) snapshot(now time.Time) Stats {
@@ -107,7 +130,7 @@ func (a *Stats) decode(detail string) bool {
 		DeviceMS, DeviceDone []int
 	}{Stats: a}
 	if len(detail) > 2048 || json.Unmarshal([]byte(detail), &wire) != nil ||
-		a.PartPermille < 0 || a.PartPermille > 1000 || a.IdleChecks < 0 || a.IdleChecks > 3 ||
+		a.PartPermille < 0 || a.PartPermille > 1000 || !a.validIdleReading() ||
 		a.ExtendedSeconds < 0 || a.ExtendedSeconds > 70*60 {
 		return false
 	}

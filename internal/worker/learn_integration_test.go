@@ -92,11 +92,11 @@ func testLearningProcess(t *testing.T, sim string) {
 			}
 			if last.Session == "" && last.IdleChecks > 0 {
 				idleChecks++
-				if last.IdleChecks != idleChecks {
-					t.Fatal("missing quiet GPU sample", idleChecks, last.IdleChecks)
+				if last.IdleChecks != idleChecks || last.Idle.RequiredMiB != capacity/2+2048 {
+					t.Fatal("missing quiet GPU sample", idleChecks, last.IdleChecks, last.Idle)
 				}
 			}
-			if last.Session != "" && (idleChecks != 3 || last.IdleChecks != 0) {
+			if last.Session != "" && (idleChecks != IdleReadings-1 || last.IdleChecks != 0 || last.Idle != (IdleReading{})) {
 				t.Fatal("scan started with incorrect readiness history", idleChecks, last)
 			}
 			if !wantHold && last.LearnedResult() {

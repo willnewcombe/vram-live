@@ -4,13 +4,13 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.11.0-beta.1",
+    "tag": "v3.11.0-beta.2",
     "prerelease": true,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.1",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.1/VRAM-Live311-windows-amd64.zip",
-    "zip_sha256": "64d5e45111b3fcedc0ed2be48fb267e7d2508a0ebf01a8bd89fe335fcd5ef105",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.2",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip",
+    "zip_sha256": "f4e7901a1d835b234a96e9ce77ab06a68ff4e6e3884e627308e575b14d14c774",
     "executable": "VRAM-Live.exe",
-    "exe_sha256": "54ed6c3fda2710b3479cb183cb16e29681b5d4c540173a05ec4a827d85a131f1",
+    "exe_sha256": "11ff237533cc0375e2fabd6a39ea200e5fbcd125c99df2f46c0e55e31356c394",
     "code_signed": false,
     "published": true
   },
@@ -31,7 +31,7 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
@@ -40,7 +40,19 @@
       "time_remaining": "Approximate, based on this scan and previous timings for the same GPU model, memory size and mode during this app session",
       "tray_tooltip": true,
       "notify_when_ready": "Optional silent alert at teal for this hold scan only, available on Overview and in the tray",
-      "wait_for_result": true
+      "wait_for_result": true,
+      "before_scan": "Time to result includes the remaining wake delay, four quiet GPU readings and a matching previous scan duration in this app session. Busy readings hide this estimate.",
+      "idle_checks": {
+        "count": 4,
+        "interval_seconds": 2,
+        "gpu_load_percent_below": 25,
+        "reasons": [
+          "desktop unavailable or fullscreen",
+          "GPU activity",
+          "low free VRAM",
+          "GPU activity and low free VRAM"
+        ]
+      }
     },
     "show_dashboard_after_wake": {
       "default": true,

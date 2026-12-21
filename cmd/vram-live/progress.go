@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
-	"strings"
+	"time"
 
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
@@ -64,8 +64,9 @@ func (c *controller) saveTiming() {
 type scanView struct {
 	percent     int
 	eta         string
-	lastSeconds int // duration of the previous scan only
-	seconds     int // queue countdown only
+	lastSeconds int    // duration of the previous scan only
+	untilResult string // conditional estimate including time before the scan
+	seconds     int    // queue countdown only
 	wake        bool
 }
 
@@ -73,15 +74,21 @@ func (c *controller) scanView(d displayState) scanView {
 	if d.Status.code == "wait" || d.Status.code == "queued" {
 		v := scanView{}
 		last := c.timings[timingSlot(d.Stats)]
-		if last.model == d.Stats.Model && last.size == d.Stats.TotalMiB {
+		if !d.Hot && last.model != "" && last.model == d.Stats.Model && last.size == d.Stats.TotalMiB {
 			v.lastSeconds = last.seconds
 		}
 		if d.Status.code == "wait" {
+			if d.Stats.IdleChecks > 0 && v.lastSeconds > 0 {
+				v.untilResult = estimatedTime(v.lastSeconds + quietSeconds(d.Stats.IdleChecks))
+			}
 			return v
 		}
 		delay := max(0, int(math.Ceil(c.due.Sub(c.last).Seconds())))
 		v.seconds = delay
 		v.wake = !c.lastWake.IsZero() && c.due.Equal(c.lastWake.Add(wakeDelay)) && !c.retried
+		if v.wake && delay > 0 && v.lastSeconds > 0 {
+			v.untilResult = estimatedTime(delay + quietSeconds(0) + v.lastSeconds)
+		}
 		return v
 	}
 	if d.Status.code != "scan" || d.Hot {
@@ -92,6 +99,12 @@ func (c *controller) scanView(d displayState) scanView {
 		return extendedProgress(a.ExtendedSeconds)
 	}
 	return scanProgress(a, c.timings[timingSlot(a)])
+}
+
+// The first idle reading is immediate. Waiting for the desktop, a busy
+// GPU or the previous worker to exit can take arbitrarily long.
+func quietSeconds(done int) int {
+	return (worker.IdleReadings - max(1, done)) * int(worker.IdleInterval/time.Second)
 }
 
 func extendedProgress(elapsed int) scanView {
@@ -227,25 +240,47 @@ func (d displayState) caption() string {
 		}
 		return fmt.Sprintf("%s %d%% · %s", mode, d.Progress.percent, d.Progress.eta)
 	}
+	if d.Status.code == "wait" && d.visualCode() == "wait" && d.Stats.Idle.RequiredMiB > 0 {
+		st, _, _, _ := d.hero()
+		if d.scanOnly() {
+			return "Scan only · " + st.heading
+		}
+		return st.heading
+	}
 	if d.Progress.wake && d.Progress.seconds > 0 {
 		return fmt.Sprintf("Waking up · GPU check in %d s", d.Progress.seconds)
 	}
 	return d.stateStyle().caption
 }
 
-// Prefer an actionable cause to repeating the raw worker telemetry.
-func (d displayState) waitMessage() string {
+// Work from one complete readiness snapshot. The status text and sensor
+// reading can arrive on different tray ticks.
+func (d displayState) waitHero(st stateStyle) (stateStyle, string, string, string) {
+	a := d.Stats
+	r := a.Idle
 	switch {
-	case d.Stats.IdleChecks > 0:
-		return "Keep games closed. The scan starts automatically after four quiet GPU readings."
-	case strings.Contains(d.Status.detail, "Waiting for the desktop"):
-		return "Close games and full-screen apps. The scan starts automatically when the desktop is available."
-	case strings.Contains(d.Status.detail, "GiB free"):
-		return "Close games and other GPU apps to free up memory. The scan starts automatically."
-	case d.Stats.Model == "":
-		return "Checking your graphics card and sensors. Keep games and other GPU tests closed."
+	case r.DesktopBusy:
+		st.heading = "Waiting for the desktop"
+		return st, "Return to the desktop and close games or full-screen apps. We’ll check again automatically.", "", ""
+	case a.IdleChecks > 0:
+		st.heading = "GPU settling"
+		return st, "Keep games closed. The scan starts automatically if GPU activity stays low.",
+			fmt.Sprintf("%d/%d", a.IdleChecks, worker.IdleReadings), "quiet checks"
+	case r.RequiredMiB > a.FreeMiB:
+		st.heading = "More VRAM needed"
+		if r.LoadPercent >= worker.IdleLoadLimit {
+			st.heading = "GPU and VRAM busy"
+			return st, a.IdleDetail(), fmt.Sprintf("%d%%", r.LoadPercent), "GPU use"
+		}
+		return st, a.IdleDetail(), "", ""
+	case r.LoadPercent >= worker.IdleLoadLimit:
+		st.heading = "GPU is busy"
+		return st, fmt.Sprintf("There’s enough free VRAM. Close games and GPU tests or wait for usage to drop below %d%%.", worker.IdleLoadLimit),
+			fmt.Sprintf("%d%%", r.LoadPercent), "GPU use"
+	case a.Model == "":
+		return st, "Checking your graphics card and sensors. Keep games and other GPU tests closed.", "", ""
 	default:
-		return "Checking free memory and GPU activity. Keep games and other GPU tests closed."
+		return st, "Checking free memory and GPU activity. Keep games and other GPU tests closed.", "", ""
 	}
 }
 
@@ -254,8 +289,16 @@ func (d displayState) tipDetail() string {
 		st, _, _, _ := d.hero()
 		return st.heading + " · Keep games closed"
 	}
-	if d.Status.code == "wait" && !d.Hot && d.Stats.IdleChecks > 0 {
-		return fmt.Sprintf("%d of 4 quiet readings · Keep games closed", d.Stats.IdleChecks)
+	if d.Progress.untilResult != "" && d.showProgress() {
+		if d.Status.code == "wait" {
+			return fmt.Sprintf("%d of %d quiet readings · %s if idle", d.Stats.IdleChecks, worker.IdleReadings, d.Progress.untilResult)
+		}
+		return d.Progress.untilResult + " if idle · Keep games closed"
+	}
+	if d.Status.code == "wait" && d.visualCode() == "wait" {
+		if detail := d.Stats.IdleDetail(); detail != "" {
+			return detail
+		}
 	}
 	return d.Status.detail
 }

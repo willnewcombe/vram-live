@@ -1,8 +1,10 @@
-VRAM Live 3.11 beta   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.11 beta 2   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
 On 3.8 or later? Choose Updates > Check now > Download for next launch.
-When ready, close games. In 3.10, choose Update and restart. In 3.8
-or 3.9, exit from the tray and reopen the same VRAM-Live.exe once.
+Once the download is ready, close games and GPU tests. From 3.10 or
+3.11 beta 1, choose Update and restart. This releases any existing
+hold and starts a new scan. In 3.8 or 3.9, exit from the tray and
+reopen the same VRAM-Live.exe once.
 
 1. Check your GPU
 
@@ -107,6 +109,15 @@ or 3.9, exit from the tray and reopen the same VRAM-Live.exe once.
    Controls > Show dashboard after wake starts On. Turn it off to
    keep rescans in the tray.
 
+   Time to result includes the wake delay, four quiet GPU readings
+   over about six seconds and the scan. It uses a previous scan on
+   this card in the same mode since you opened the app. Without a
+   previous timing, wait for the first long check to finish.
+
+   A busy GPU, low free memory or a full-screen app can delay the
+   scan. Overview shows the reason and hides the time estimate until
+   the GPU settles. Wait for a teal hold before trying a game.
+
    This beta has been tested with simulated GPUs. Native Windows and
    real GPU behaviour still need independent testing.
 
@@ -157,7 +168,7 @@ or 3.9, exit from the tray and reopen the same VRAM-Live.exe once.
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.1/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/release/SHA256SUMS

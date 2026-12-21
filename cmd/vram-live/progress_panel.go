@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"strings"
+	"time"
 
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
@@ -21,14 +21,14 @@ func (d displayState) progressHero(st stateStyle) (stateStyle, string, string, s
 	case "queued":
 		if v.wake && v.seconds > 0 {
 			st.heading, st.eyebrow = "Waking up", "AFTER SLEEP    /    NO ACTIVE HOLD"
-			return st, "Sleep ended the previous scan or hold. We’ll check the GPU, then start a fresh scan.", fmt.Sprintf("%d s", v.seconds), "to GPU check"
+			return st, "After sleep, we need to check your VRAM again. Keep games closed while Windows settles.", fmt.Sprintf("%d s", v.seconds), "to GPU check"
 		}
 		if v.seconds > 0 {
 			return st, d.Status.detail, fmt.Sprintf("%d s", v.seconds), "to retry"
 		}
 		return st, d.Status.detail, "", ""
 	case "wait":
-		return st, d.waitMessage(), "", ""
+		return d.waitHero(st)
 	}
 	body := "We’ll check a sample of VRAM and then release it. This test ends with a report."
 	unit := "overall"
@@ -50,13 +50,13 @@ func (d displayState) progressHero(st stateStyle) (stateStyle, string, string, s
 		body = "We found a pattern. Next we’ll test more memory while keeping the suspect areas set aside."
 	case a.Round == 0:
 		st.eyebrow, st.heading = "GETTING READY    /    KEEP GAMES CLOSED", "Preparing the scan"
-		body = "We’re checking the GPU test before using it to look for memory errors."
+		body = "We’re making sure the memory test works on your GPU before the scan starts."
 	default:
-		st.eyebrow, st.heading = "STEP 1 OF 3    /    KEEP GAMES CLOSED", "Finding faulty memory"
+		st.eyebrow, st.heading = "STEP 1 OF 3    /    KEEP GAMES CLOSED", "Looking for errors"
 		if a.Learning {
 			st.heading = "Learning your pattern"
 		}
-		body = "We’re looking for repeat errors. The first four sweeps take longer than the rest."
+		body = "The first four checks take the longest. We’re looking for errors that repeat in the same places."
 	}
 	return st, body, fmt.Sprintf("%d%%", v.percent), unit
 }
@@ -65,32 +65,7 @@ func (p *panel) progressCard(d displayState) {
 	v, a := d.Progress, d.Stats
 	p.box(20, 223, 484, 161, 14, card)
 	if d.Status.code != "scan" {
-		title, detail := "Before the scan", "Keep games and GPU tests closed."
-		status := "Waiting to start"
-		switch {
-		case d.Status.code == "queued" && v.wake:
-			status = "After sleep"
-			detail = "The timer is for the GPU check. Scan time is separate."
-		case d.Status.code == "wait":
-			title = "GPU activity"
-			status = fmt.Sprintf("%d of 4 quiet readings", a.IdleChecks)
-			if strings.Contains(d.Status.detail, "GiB free") {
-				detail = d.Status.detail
-			}
-			if a.IdleChecks > 0 {
-				detail = "Checking every two seconds. Activity restarts this count."
-			}
-		}
-		p.text(39, 236, 215, 28, 17, 600, ink, left, title)
-		p.text(253, 236, 232, 28, 15, 600, blue, right, status)
-		for j := 0; j < 4; j++ {
-			c := stroke
-			if j < a.IdleChecks {
-				c = blue
-			}
-			p.box(39+j*113, 274, 107, 7, 3, c)
-		}
-		p.text(39, 290, 446, 39, 14, 400, muted, wrap, detail)
+		p.beforeScan(d)
 	} else {
 		title := "Overall progress"
 		if !d.normalScan() {
@@ -145,14 +120,64 @@ func (p *panel) progressCard(d displayState) {
 		p.box(39, 329, 446, 1, 0, stroke)
 		p.text(39, 335, 446, 36, 13, 400, muted, left, "X hides this window. Click the tray icon to see progress.")
 	}
-	p.readings(d, 397)
+	if v.wake {
+		p.box(20, 397, 484, 85, 12, card)
+		p.text(39, 405, 446, 25, 16, 600, ink, left, "When can I play?")
+		p.text(39, 433, 446, 43, 14, 400, muted, wrap, "Wait for a teal result before trying a game. Leave VRAM Live running to keep the memory reserved.")
+	} else {
+		p.readings(d, 397)
+	}
+}
+
+func (p *panel) beforeScan(d displayState) {
+	v, a := d.Progress, d.Stats
+	title, value := "Before the scan", "Waiting to start"
+	detail := "Keep games and GPU tests closed."
+	if v.wake {
+		title, value = "Before the scan", "Checking soon"
+		detail = fmt.Sprintf("We’ll check the GPU %d times over about %d seconds. If it stays quiet, the scan starts automatically.", worker.IdleReadings, quietSeconds(0))
+	} else if d.Status.code == "wait" {
+		title, value = "GPU activity", fmt.Sprintf("%d of %d quiet readings", a.IdleChecks, worker.IdleReadings)
+		switch {
+		case a.IdleChecks > 0:
+			detail = fmt.Sprintf("About %d s to the scan if the GPU stays quiet.", quietSeconds(a.IdleChecks))
+		case a.Idle.DesktopBusy:
+			detail = "Windows may be locked or a full-screen app may be open."
+		case a.Idle.RequiredMiB > a.FreeMiB:
+			detail = fmt.Sprintf("%d MiB free of %d MiB needed. Checking again every %d s.", a.FreeMiB, a.Idle.RequiredMiB, worker.IdleInterval/time.Second)
+		case a.Idle.LoadPercent >= worker.IdleLoadLimit:
+			detail = fmt.Sprintf("We check every %d s. The scan needs %d quiet readings in a row.", worker.IdleInterval/time.Second, worker.IdleReadings)
+		}
+	}
+	if v.untilResult != "" {
+		title, value = "Time to result", v.untilResult
+	}
+	p.text(39, 236, 191, 28, 17, 600, ink, left, title)
+	p.text(232, 236, 253, 28, 16, 600, blue, right, value)
+	if v.wake {
+		// Only the ring counts down the wake delay. The estimate above
+		// includes the idle checks and scan, so avoid a second, faster bar.
+		p.box(39, 271, 446, 1, 0, stroke)
+		p.text(39, 282, 446, 45, 14, 400, muted, wrap, detail)
+		return
+	}
+	for j := 0; j < worker.IdleReadings; j++ {
+		c := stroke
+		if j < a.IdleChecks {
+			c = blue
+		}
+		p.box(39+j*113, 274, 107, 7, 3, c)
+	}
+	p.text(39, 290, 446, 39, 14, 400, muted, wrap, detail)
 }
 
 func (p *panel) progressFooter(d displayState) {
 	a := d.Stats
 	if d.Status.code != "scan" {
 		text := "The scan starts automatically when the GPU is idle."
-		if d.Progress.lastSeconds > 0 {
+		if d.Progress.untilResult != "" {
+			text = fmt.Sprintf("Last scan took %02d:%02d   ·   Estimate assumes an idle GPU", d.Progress.lastSeconds/60, d.Progress.lastSeconds%60)
+		} else if d.Progress.lastSeconds > 0 {
 			text = fmt.Sprintf("Last scan took %02d:%02d   ·   Waiting time varies", d.Progress.lastSeconds/60, d.Progress.lastSeconds%60)
 		} else if d.Status.code == "queued" && !d.Progress.wake {
 			text = "Waiting to start a fresh scan."

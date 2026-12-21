@@ -335,6 +335,10 @@ func (c *controller) wake(now time.Time) {
 	previouslyFailed := c.status.code == "failed"
 	c.retried = false
 	c.thermalUsed = c.cooling
+	if !c.cooling {
+		// A report from before sleep cannot explain the upcoming rescan.
+		c.reportSession = ""
+	}
 	c.queue(now, wakeDelay, "Woke from sleep. Waiting for the GPU.")
 	c.notice = ""
 	if previouslyFailed {
