@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VRAM Live | Help games avoid faulty VRAM on NVIDIA RTX 30 and 40 series</title>
-<meta name="description" content="Games crashing or showing GPU artifacts? Test your NVIDIA RTX 30 or 40 series card on Windows 11. Try reserving faulty VRAM with automatic fault-pattern learning.">
-<meta name="theme-color" content="#09111c">
+<meta name="description" content="Test for VRAM errors on a desktop NVIDIA RTX 30 or 40 series card. Check your model, download the Windows 11 beta and see what each result means.">
+<meta name="theme-color" content="#080d14">
 <link rel="canonical" href="https://willnewcombe.github.io/vram-live/">
 <meta property="og:title" content="VRAM Live · Help your games avoid faulty VRAM">
 <meta property="og:description" content="VRAM Live learns which parts of your graphics memory keep returning bad data and tries to keep them out of your games. Free Windows 11 beta for supported desktop RTX 30 and 40 series cards.">
@@ -38,130 +38,14 @@
   }
 }
 </script>
-<style>
-:root{color-scheme:dark;--bg:#09111c;--ink:#f0f6ff;--soft:#bacadb;--line:#26384d;--aqua:#63efd0;--blue:#8cc6ff;--muted:#9db1c8;--panel:#101e2e;--mono:ui-monospace,Consolas,monospace}
-*{box-sizing:border-box}
-body{margin:0;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:17px/1.56 system-ui,"Segoe UI",sans-serif}
-main,nav,footer{width:min(1140px,90%);margin:auto}
-a{color:var(--aqua);text-underline-offset:.23em;text-decoration-thickness:1px}
-a:hover{color:white}
-:focus-visible{outline:3px solid white;outline-offset:5px;border-radius:4px}
-h1,h2,h3,p{margin:0}
-h1,h2,h3{line-height:1.1;letter-spacing:-.04em;text-wrap:balance}
-p,li{color:var(--soft)}
-b,strong{color:var(--ink)}
-nav,footer,.row,.brand{display:flex;align-items:center;gap:1.6rem}
-nav,footer{flex-wrap:wrap;min-height:85px;border-bottom:1px solid var(--line);font-size:15px;font-weight:550}
-nav a,footer a{text-decoration:none;color:var(--soft)}
-nav a:hover,footer a:hover{text-decoration:underline}
-.brand{gap:.7rem;color:white;font-size:21px;font-weight:750;letter-spacing:-.05em;margin-right:auto}
-.brand span span,h1 span{color:var(--aqua)}
-.skip{position:absolute;top:-10em;padding:10px;background:var(--bg)}
-.skip:focus{top:0}
-.hero{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:4%;padding:54px 0 48px}
-.kicker{font:650 13px/1.5 var(--mono);color:var(--aqua);letter-spacing:.09em;text-transform:uppercase}
-h1{font-size:clamp(39px,4.1vw,54px);line-height:1.04;letter-spacing:-.058em;margin:20px 0 22px}
-.hero p{font-size:clamp(17px,1.4vw,20px);max-width:49ch}
-.hero p+p{margin-top:14px}
-.hero p.scope{font-size:16px;color:var(--muted);max-width:55ch}
-.row{gap:20px;flex-wrap:wrap;margin:24px 0 13px;font-weight:600}
-.cta{display:inline-flex;justify-content:center;align-items:center;gap:12px;padding:15px 21px;background:var(--aqua);text-decoration:none;color:#081d20;border-radius:10px;font-weight:720;letter-spacing:-.025em}
-.cta:hover{background:#a3ffe7;color:#071a1b}
-small{font-size:14px;color:var(--muted)}
-.smallLink{color:var(--soft);font-size:15px}
-.visual{position:relative;isolation:isolate;min-width:0}
-.visual:before{content:"";position:absolute;inset:-10% -4%;z-index:-1;opacity:.65;background:radial-gradient(#527590 1px,transparent 1.2px) 0 0 / 17px 17px,radial-gradient(ellipse at 42% 45%,#07737c 0%,transparent 75%);mask-image:radial-gradient(ellipse,#000 50%,transparent 77%)}
-.demo{position:relative;overflow:hidden;aspect-ratio:688/472;margin:0 2px;border-radius:3.3%/5%;box-shadow:0 16px 35px #0005;outline:1px solid #34506a}
-.demo img{position:absolute;top:-6.356%;left:-69.187%;width:174.419%;height:auto}
-aside{border-left:3px solid #ffd28a;padding:16px 24px;background:#241f1c;color:#e2d3be;font-size:16px;border-radius:0 10px 10px 0}
-aside b{color:#ffd28a}
-section{padding:65px 0}
-section+section,footer{border-top:1px solid var(--line)}
-h2{font-size:clamp(32px,3.3vw,44px);margin:11px 0 18px}
-h3{font-size:23px;margin-bottom:12px;letter-spacing:-.025em}
-ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:38px;margin:35px 0 26px}
-li{counter-increment:setup;font-size:16px}
-li:before{content:"0" counter(setup);display:block;font:600 15px/1.2 var(--mono);color:var(--blue);padding-bottom:12px;margin-bottom:20px;border-bottom:1px solid #3b6083}
-code,kbd{font:500 .93em var(--mono);color:white}
-kbd{border:1px solid #496178;border-bottom-width:3px;border-radius:5px;padding:1px 6px}
-.note{font-size:15px}
-.visual small{display:block;text-align:center;margin-top:18px}
-@media(min-width:941px){.visual small{position:absolute;width:100%}}
-section>p{max-width:83ch}
-.modes{margin:27px 0 23px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.mode{background:linear-gradient(125deg,#152943,#0e1c2c);border:1px solid #2b465e;border-radius:16px;padding:clamp(19px,2.25vw,33px)}
-.mode:last-child{background:linear-gradient(125deg,#102e33,#10202a);border-color:#284a4e}
-.mode .kicker{font-size:12px;letter-spacing:.05em;margin-bottom:13px}
-.mode:first-child .kicker{color:var(--blue)}
-.mode p{font-size:16px}
-.mode p+p{margin-top:10px}
-.mode h3{font-size:26px}
-summary{font-weight:620;font-size:18px;cursor:pointer;padding:17px 0}
-summary::marker{color:var(--aqua)}
-details{border-bottom:1px solid var(--line)}
-details p{margin:0 0 20px;max-width:80ch}
-details[open] summary,summary:hover{color:var(--aqua)}
-fieldset{margin:28px 0 14px;padding:0;border:0;min-width:0;display:flex;flex-wrap:wrap;gap:10px}
-.sr,input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-label{display:flex;align-items:center;gap:10px;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-weight:600;padding:11px 14px;font-size:16px}
-label:before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--signal)}
-label:hover{background:#1b3048}
-input:checked+label{background:#1a2a3c;color:var(--signal);border-color:var(--signal);box-shadow:inset 0 -3px var(--signal)}
-input:focus-visible+label{outline:3px solid white;outline-offset:3px}
-.test{--signal:#c2d9fa}
-.blue{--signal:var(--blue)}
-.teal{--signal:var(--aqua)}
-.amber{--signal:#ffd28a}
-.red{--signal:#ff9298}
-.grey{--signal:#c0cede}
-article{display:none;flex-basis:100%;margin-top:9px;padding:26px 30px;background:var(--panel);border-radius:12px;border-left:4px solid var(--signal)}
-article h3{color:var(--signal)}
-article p{max-width:84ch}
-article p+p{margin-top:9px}
-#test:checked~.answer.test,#blue:checked~.answer.blue,#teal:checked~.answer.teal,#amber:checked~.answer.amber,#red:checked~.answer.red,#grey:checked~.answer.grey{display:block}
-.help{display:grid;grid-template-columns:1fr 1fr;gap:4%}
-.help a{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none}
-.help a:after{content:"↗";color:var(--muted)}
-footer{border-bottom:0;flex-wrap:wrap;gap:20px;padding:22px 0}
-footer span{margin-right:auto;color:var(--muted)}
-@media(max-width:940px){
-.hero{grid-template-columns:1fr;gap:40px;padding:50px 0}
-h1 br{display:none}
-.hero p{max-width:62ch}
-.visual{width:min(100%,625px);justify-self:center}
-ol{gap:22px}
-}
-@media(max-width:710px){
-nav{gap:15px;min-height:68px;font-size:14px}
-.brand{font-size:19px;gap:7px}
-.brand svg{width:31px}
-nav .optional{display:none}
-ol,.help,.modes{grid-template-columns:1fr;gap:23px}
-section{padding:44px 0}
-fieldset{gap:8px}
-label{font-size:15px;padding:10px 5px;gap:7px;justify-content:center;flex:1 1 42%}
-aside,article{padding:17px}
-footer span{width:100%}
-summary{font-size:17px}
-.row{gap:13px}
-}
-@media(max-width:490px){
-.row{flex-direction:column}
-.cta{width:100%;font-size:16px;padding-inline:10px}
-h1{font-size:clamp(28px,9vw,43px)}
-h1 br{display:inline}
-small{display:block;text-align:center}
-nav{gap:10px;flex-wrap:wrap;font-size:13px}
-.brand{font-size:17px;gap:5px}
-.brand svg{width:26px}
-}
-@media(forced-colors:active){input:checked+label{text-decoration:underline}input:focus-visible+label{outline:3px solid Highlight}}
-</style>
+<link rel="stylesheet" href="site.css">
+<script defer src="cards.js"></script>
 </head>
 <body>
 <a href="#download" class="skip">Skip to download</a>
+<header>
 <nav aria-label="Main">
-<a class="brand" href="#download">
+  <a class="brand" href="#download">
 <svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true">
 <defs><linearGradient id="chip" x2=".5" y2="1"><stop stop-color="#d9fff3"/><stop offset=".55" stop-color="#35f6d1"/><stop offset="1" stop-color="#0075ff"/></linearGradient></defs>
 <rect x="1" y="1" width="30" height="30" rx="7" fill="#102847" stroke="#407993"/>
@@ -169,106 +53,226 @@ nav{gap:10px;flex-wrap:wrap;font-size:13px}
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path fill="#0b1c30" d="M9.8 11h3.9l3.8 10.35h-3.25Zm6.8 5.2 2-5.2h3.7l-4 9.6Z"/>
 </svg><span>VRAM <span>Live</span></span></a>
-<a class="optional" href="#compatibility">Supported cards</a><a class="optional" href="#setup">First run</a><a href="#status">Status guide</a><a class="optional" href="#faq">FAQ</a><a href="https://github.com/willnewcombe/vram-live">GitHub ↗</a>
+  <a href="#compatibility">Supported GPUs</a>
+  <a href="#setup">Setup</a>
+  <a href="#status">Status guide</a>
+  <a href="#faq">FAQ</a>
+  <a class="github" href="https://github.com/willnewcombe/vram-live">GitHub <span aria-hidden="true">↗</span></a>
 </nav>
+</header>
 <main>
 <div class="hero" id="download">
-<div>
-<div class="kicker">Desktop NVIDIA RTX 30 &amp; 40 series</div>
-<h1>Help your games<br> <span>avoid faulty VRAM.</span></h1>
-<p>Crashes, flickering textures or coloured squares can be signs of faulty video memory.</p>
-<p>VRAM Live tries to <b>reserve that memory before your game can use it.</b> With <b>Learn &amp; hold</b>, it looks for areas that fail repeatedly on your card. If the checks pass, it keeps them occupied while you play.</p>
-<p class="scope">The workaround needs a repeatable fault. Windows can move the memory, so a game can still crash.</p>
-<div class="row">
-<a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip">
-<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-Download for Windows 11</a>
-<a href="#compatibility" class="smallLink">Is my card supported?</a>
+  <div class="intro">
+    <a class="release" href="https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3">
+      <span>3.11 beta 3</span> What’s new <span aria-hidden="true">→</span>
+    </a>
+    <h1>Help games avoid<br> <em>faulty VRAM.</em></h1>
+    <p>Crashes or flickering textures? Test your graphics memory for errors. If the same areas keep failing, VRAM Live can try to reserve them while you play.</p>
+    <p class="scope">For desktop NVIDIA GeForce <b>RTX 30 and 40 series</b> cards with 8 to 24 GB of VRAM.</p>
+    <div class="actions">
+      <a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip">
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M0 0h9v9H0zM11 0h9v9h-9zM0 11h9v9H0zM11 11h9v9h-9z"/></svg>
+        Download for Windows 11
+      </a>
+      <a class="secondary" href="#updates">How to update <span aria-hidden="true">↓</span></a>
+    </div>
+    <p class="meta">Free &amp; open source <span>·</span> x64 ZIP <span>·</span> Unsigned <span>·</span> <a href="https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS">Checksums</a></p>
+  </div>
+  <fieldset class="demo">
+    <legend class="sr">Explore an example of Learn &amp; hold</legend>
+    <input type="radio" id="scan" name="stage" aria-controls="sample">
+    <label for="scan">Scan</label>
+    <input type="radio" id="verify" name="stage" aria-controls="match">
+    <label for="verify">Verify</label>
+    <input type="radio" id="hold" name="stage" aria-controls="reserve" checked>
+    <label for="hold">Hold</label>
+    <figure id="sample">
+      <img width="680" height="444" src="memory.svg#scan" alt="Illustration of a scan moving across memory buffers.">
+      <figcaption><b>Example</b> Write known values, then check what comes back.</figcaption>
+    </figure>
+    <figure id="match">
+      <img width="680" height="444" src="memory.svg#verify" alt="Illustration of two groups of buffers with repeated errors.">
+      <figcaption><b>Example</b> Recheck the same faults and test a fresh sample.</figcaption>
+    </figure>
+    <figure id="reserve">
+      <img width="680" height="444" src="memory.svg" alt="An illustration of two groups of suspect buffers in orange inside a larger reservation outlined in teal.">
+      <figcaption><b>Example</b> Reserve the suspect areas plus a margin, up to 2 GiB.</figcaption>
+    </figure>
+  </fieldset>
 </div>
-<small>Free · 3.11 beta 3 · x64 ZIP · Unsigned · <a href="https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS">Checksums</a> · <a href="#updates">How to update</a></small>
-</div>
-<div class="visual"><div class="demo"><img src="overview.svg?v=3.11" width="1200" height="532" alt="Example learned hold with six suspect buffers in two groups and another 122 buffers in reserve."></div><small>Example · 6 buffers with errors and 122 held as a margin.</small></div>
-</div>
-<aside><b>Before you test</b> · Save your work and close games. A scan can trigger a crash on an unstable system. The app cannot repair VRAM or guarantee a game will avoid a fault. Back up important files and avoid critical work on a faulty card.</aside>
-<section id="compatibility">
-<div class="kicker">Supported graphics cards</div>
-<h2>Can I try it on my card?</h2>
-<p>Eligible <b>desktop NVIDIA GeForce RTX 30 and 40 series</b> cards with <b>8 to 24 GB</b> of video memory can try Learn &amp; hold. This beta excludes laptop GPUs. The new mode has only been tested in simulation. <a href="https://github.com/willnewcombe/vram-live#will-it-work-on-my-pc">See the model list</a>.</p>
-<div class="modes">
-<div class="mode">
-<div class="kicker">First · Automatic test</div>
-<h3>Look for VRAM errors</h3>
-<p>Most supported cards start in <b>Scan only</b>. The app runs 68 checks, releases the memory and gives you a local report. Nothing stays reserved.</p>
-<p>The <b>RTX 3090 Ti 24 GB</b> starts with the original experiment. It can hold 2 GiB if errors match a pattern found on one card.</p>
-</div>
-<div class="mode">
-<div class="kicker">Optional · After errors</div>
-<h3>Learn &amp; hold</h3>
-<p>After <b>Errors detected</b>, select <b>Learn &amp; hold</b>. On a 3090 Ti you can also switch after a hold or a pattern mismatch. Switching releases any existing hold.</p>
-<p>A new scan learns your card’s pattern. The app keeps up to 2 GiB reserved if the errors repeat in two checks and a fresh sample stays clean. <a href="#status">Check your result</a> before playing.</p>
-</div>
-</div>
-<p class="note"><b>Also required</b> · Windows 11 x64, a single GPU visible to CUDA, compute capability 8.6 or 8.9, and an NVIDIA driver with CUDA and NVML. <a href="#faq">How do I check my GPU?</a></p>
+<aside>
+  <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10v2"/></svg>
+  <p><b>Save your work before testing.</b> A scan can crash an unstable PC. A hold cannot repair VRAM or guarantee stability. Windows can move memory. Back up important files and avoid critical work on a faulty card.</p>
+</aside>
+<section id="compatibility" class="split">
+  <div>
+    <p class="kicker">Compatibility</p>
+    <h2>What will my GPU do?</h2>
+    <p>In Task Manager, open <b>Performance → GPU</b>. Find the model at the top and check the capacity under <b>Dedicated GPU memory</b>.</p>
+    <p class="note">Requires Windows 11 x64, one desktop GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. <a href="https://github.com/willnewcombe/vram-live#will-it-work-on-my-pc">All models</a></p>
+  </div>
+  <div class="picker">
+    <div id="selection" hidden>
+      <label for="card">Your graphics card</label>
+      <select id="card">
+        <option value="">Choose a GPU model</option>
+        <optgroup label="Desktop RTX 30 series">
+          <option>RTX 3050</option>
+          <option>RTX 3060</option>
+          <option>RTX 3060 Ti</option>
+          <option>RTX 3070</option>
+          <option>RTX 3070 Ti</option>
+          <option>RTX 3080</option>
+          <option>RTX 3080 Ti</option>
+          <option>RTX 3090</option>
+          <option>RTX 3090 Ti</option>
+        </optgroup>
+        <optgroup label="Desktop RTX 40 series">
+          <option>RTX 4060</option>
+          <option>RTX 4060 Ti</option>
+          <option>RTX 4070</option>
+          <option>RTX 4070 SUPER</option>
+          <option>RTX 4070 Ti</option>
+          <option>RTX 4070 Ti SUPER</option>
+          <option>RTX 4080</option>
+          <option>RTX 4080 SUPER</option>
+          <option>RTX 4090</option>
+          <option>RTX 4090 D</option>
+        </optgroup>
+        <option value="laptop">Laptop GPU</option>
+        <option value="other">My card isn’t listed</option>
+      </select>
+      <label for="capacity">Dedicated memory</label>
+      <select id="capacity">
+        <option value="">Choose a capacity</option>
+        <option value="outside">Under 8 GB or over 24 GB</option>
+        <option value="standard">8 GB to under 24 GB</option>
+        <option value="full">24 GB</option>
+      </select>
+    </div>
+    <div role="status" aria-atomic="true">
+      <div id="general">
+        <p>Most supported cards start with <b>Scan only</b>. The 24 GB RTX 3090 Ti starts with an experimental <b>hold</b>.</p>
+        <p>If you get a qualifying result, you can <a href="#learning">try Learn &amp; hold</a> on either.</p>
+      </div>
+      <div id="original" hidden>
+        <h3>Original 3090 Ti hold</h3>
+        <p>The app looks for a pattern seen on one card. A match reserves 2 GiB and triggers fresh checks. Startup at sign-in defaults to On after device and sensor checks. Change it in <b>Controls</b>. <a href="#wake">What happens after sleep?</a></p>
+      </div>
+      <div id="diagnose" hidden>
+        <h3>Scan only</h3>
+        <p>One round of 68 checks ends with a local report. The app releases all test memory. After <b>Errors detected</b>, you can <a href="#learning">try Learn &amp; hold</a>.</p>
+      </div>
+      <div id="unsupported" hidden>
+        <h3>Outside this beta</h3>
+        <p id="reason"></p>
+        <p><a href="https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md">Request support for a card ↗</a></p>
+      </div>
+      <p class="note" id="condition">This guide uses your selections. The app checks your GPU and driver before scanning.</p>
+    </div>
+  </div>
 </section>
 <section id="setup">
-<div class="kicker">First run</div>
-<h2>Start with your game closed.</h2>
-<p>You don’t need a GitHub account, administrator access or the CUDA Toolkit.</p>
-<ol>
-<li><h3>Extract the ZIP</h3>Exit any older tray app first. Right-click the <a href="#download">Windows ZIP</a> in Downloads. Choose <b>Extract All</b> and pick a permanent local folder you can write to.</li>
-<li><h3>Open the app</h3>Close OCCT and other GPU apps. Open <code>VRAM-Live.exe</code>. Windows may warn you because this beta is unsigned. The scan starts when your GPU is idle.</li>
-<li><h3>Check the tray</h3>Stay nearby and keep cooling clear. The scan can use most of your VRAM. Click the icon beside the Windows clock for <b>Overview</b>. Choose <b>Controls → Learn &amp; hold</b> when available. Press <kbd>F1</kbd> for help.</li>
-</ol>
-<p class="note"><b>On 3.11 beta 2, beta 1 or 3.10?</b> Choose <b>Updates → Check now → Download for next launch</b>. When ready, close games and choose <b>Update and restart</b>. <a href="#updates">Upgrading an older version?</a></p>
-<p class="note"><b>RTX 3090 Ti only</b> · Automatic startup at sign-in is on by default after the initial device and sensor checks. Switch it off under <b>Controls</b> in the default mode. Learning and updates leave that choice alone.</p>
+  <p class="kicker">First run</p>
+  <h2>Start with your game closed.</h2>
+  <p>You don’t need administrator access, the CUDA Toolkit or a GitHub account.</p>
+  <ol class="steps">
+    <li><h3>Extract the ZIP</h3><p>Exit any old tray copy. <a href="https://github.com/willnewcombe/vram-live#check-the-download">Verify the ZIP</a>, then right-click it and choose <b>Extract All</b>. Use a permanent local folder you can write to.</p></li>
+    <li><h3>Run <code>VRAM-Live.exe</code></h3><p>Keep the original filename. Windows may warn you about this unsigned beta. Close OCCT and other GPU apps. Stay nearby with cooling clear.</p></li>
+    <li><h3>Check Overview</h3><p>The scan starts when idle and can use up to 85% of VRAM. Click the icon by the Windows clock for progress. Press <kbd>F1</kbd> for help. <a href="#status">Read your result ↓</a></p></li>
+  </ol>
+  <details id="updates">
+    <summary>Already installed? Update to 3.11 beta 3</summary>
+    <p><b>3.8 and later</b> · Choose <b>Updates → Check now → Download for next launch</b>. Once ready, close games and other GPU apps.</p>
+    <p><b>3.10 and later, including 3.11 beta 2</b> · Choose <b>Update and restart</b>. On 3.8 or 3.9, exit from the tray and reopen the same <code>VRAM-Live.exe</code>. On 3.7 or earlier, <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">upgrade manually once</a>.</p>
+    <p>Restarting releases any hold and starts a fresh default scan when idle. Check <b>Updates → Installed</b> for <code>v3.11.0-beta.3</code>.</p>
+    <p>Automatic updates start off. Enable them to check GitHub at launch and every 24 hours. Verified downloads install on exit and never force a restart. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#how-updates-work">Update checks and privacy</a></p>
+  </details>
+  <details id="learning">
+    <summary>Found errors? Try Learn &amp; hold</summary>
+    <p>Keep games closed. Select <b>Learn &amp; hold</b> after <b>Errors detected</b>. On a 3090 Ti, look in <b>Controls</b> during a hold or after a failed pattern selection with observed errors. Switching releases the current hold.</p>
+    <p>Each attempt starts from scratch. If the same areas fail under load and in isolation, and a fresh sample stays clean, the app keeps up to 2 GiB reserved. Wait for <b>Learned hold active</b> in teal before cautiously trying a game. Learning and heat pauses have only been tested in simulation.</p>
+  </details>
+</section>
+<section class="wake split" id="wake">
+  <div>
+    <p class="kicker">After sleep</p>
+    <h2>How long until I can play?</h2>
+    <p>Sleep ends the hold. The original 3090 Ti mode and a previously active learned hold start over when idle. A manual pause stays paused. Restart <b>Scan only</b> yourself.</p>
+    <ol class="timeline">
+      <li><b>12 seconds</b><p>Wake delay. Overview can open once without taking focus when your desktop is clear.</p></li>
+      <li><b>About 6 seconds</b><p>Four quiet GPU readings. A busy GPU resets the count. Overview tells you what’s in the way.</p></li>
+      <li><b>Scan and final checks</b><p><b>Time to result</b> includes the wait and uses up to five recent timings for the same GPU model, memory size and mode. It can change or disappear while blocked.</p></li>
+    </ol>
+    <p>Keep games closed. Choose <b>Notify when ready</b> for one silent alert if a hold turns teal. Check Overview before playing.</p>
+    <p class="note"><a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-long-until-i-can-play">How estimates work ↗</a></p>
+  </div>
+  <figure>
+    <img src="progress.png" width="1048" height="1220" loading="lazy" alt="Overview on an RTX 3090 Ti. The example is 71% complete, testing fresh memory, with about 35 seconds left.">
+    <figcaption>Example with simulated readings. Your scan time will vary.</figcaption>
+  </figure>
 </section>
 <section id="status">
-<div class="kicker">Status guide</div>
-<h2>What does my result mean?</h2>
-<p>Select <b>Scan only</b> for a finished test or choose your current tray status. Always stop if you see glitches or the graphics driver resets.</p>
-<fieldset>
-<legend class="sr">Select a tray status to see what to do</legend>
-<input type="radio" name="status" id="test" checked aria-controls="complete"><label for="test" class="test">Scan only</label>
-<input type="radio" name="status" id="blue" aria-controls="waiting"><label for="blue" class="blue">Blue · Waiting</label>
-<input type="radio" name="status" id="teal" aria-controls="active"><label for="teal" class="teal">Teal · Hold</label>
-<input type="radio" name="status" id="amber" aria-controls="degraded"><label for="amber" class="amber">Amber · Warning</label>
-<input type="radio" name="status" id="red" aria-controls="stopped"><label for="red" class="red">Red · Stop</label>
-<input type="radio" name="status" id="grey" aria-controls="off"><label for="grey" class="grey">Grey · Off</label>
-<article class="answer test" id="complete"><h3>Read your test report</h3>
-<p><b>No errors observed</b> (blue) means the values matched in this run. The test samples available memory, so it can miss an intermittent fault.</p>
-<p><b>Errors detected</b> (red) means a value changed. Stop GPU work and open <b>View report</b>. To try reserving the suspect areas, close games and choose <b>Learn &amp; hold</b> for a fresh scan. <b>Scan stopped</b> means the test was incomplete.</p></article>
-<article class="answer blue" id="waiting"><h3>Waiting or scanning? Keep games closed.</h3>
-<p><b>Waiting for an idle GPU?</b> Overview shows what’s delaying the scan. Check how much VRAM to free, wait for GPU use to drop below 25% or close fullscreen apps as indicated.</p>
-<p><b>Time to result</b> uses up to five previous scans on this PC for the same card model, capacity and mode. After sleep it includes the remaining wake delay and quiet checks. The estimate disappears while a check is blocked.</p>
-<p>An interrupted automatic 3090 Ti scan can retry once when the desktop is quiet. Choose <b>Pause</b> to cancel.</p>
-<p>During a hold, check the ages of the held and fresh samples separately. In the original 3090 Ti mode, choose <b>Faults by °C</b> to explore extra errors. The local report compares earlier discoveries without reusing old allocations.</p>
-<p><b>Overall progress</b> follows the whole scan. The <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-long-until-i-can-play">estimated time</a> can change. For either hold, wait for teal before trying a game. <b>Scan only</b> ends with a report.</p>
-<p>During a hold scan, choose <b>Notify when ready</b> on Overview for one silent notification if the hold turns teal.</p></article>
-<article class="answer teal" id="active"><h3>Try a game cautiously</h3>
-<p><b>Learned hold active</b> means the same regions failed under load and on their own. The fresh sample had no errors.</p>
-<p>In the default 3090 Ti mode, <b>Partial match</b> means the main pattern repeated. The second region is reserved but unconfirmed. <b>Both patterns matched</b> means both patterns repeated during a full check.</p>
-<p>Leave VRAM Live running in the tray. No result guarantees stability. Stop on any glitch or amber or red warning.</p></article>
-<article class="answer amber" id="degraded"><h3>Stop games and other GPU work</h3>
-<p><b>Near temperature limit?</b> Let the card cool. During an active hold, <b>Heat pause</b> keeps the memory reserved at 80 °C core and suspends testing. Leave VRAM Live open.</p>
-<p><b>Heat recheck</b> tests the same buffers after 30 seconds at or below 75 °C core and below 92 °C memory when available. Wait for teal. <a href="#heat">When does the hold end?</a></p>
-<p><b>Main pattern changed?</b> Wait for a new status. For <b>New errors inside hold</b> or <b>Shifted hold</b>, keep the GPU idle and open <b>View report</b>.</p>
-<p>A shifted hold in the default 3090 Ti mode stays unverified even if a later check finds no errors in fresh memory.</p></article>
-<article class="answer red" id="stopped"><h3>Stop GPU work and check the report</h3>
-<p>Read the reason in <b>Overview</b>. <b>Errors detected</b> means a value changed. <b>Scan stopped</b> means the check did not finish. Review the report if available.</p>
-<p><b>Learn &amp; hold</b> stops if the errors disappear, move or spread, the new sample fails or the app cannot complete its checks. Read <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#why-did-learning-stop">why learning stopped</a>.</p>
-<p><b>Default 3090 Ti mode</b> · Hold released after overheating? Let the card cool and leave it idle. One automatic retry may be available. For <b>No valid hold</b>, check the explanation in Overview and open <b>View report</b> if available.</p>
-<p>Repeated rescans until you get teal can hide a problem.</p></article>
-<article class="answer grey" id="off"><h3>Monitoring is off</h3>
-<p>Sleep ends a hold. After wake, the default 3090 Ti mode and an active learned hold start fresh scans when idle. A manual pause survives sleep. Choose <b>Resume scan</b> when ready. Interrupted or failed learning attempts and <b>Scan only</b> need a manual restart.</p>
-<p>For an automatic rescan, <b>Overview</b> can open once without taking focus. Turn off <b>Controls → Show dashboard after wake</b> to keep rescans in the tray. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window">Wake settings</a></p></article>
-</fieldset>
-<a href="https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md">Read the full guide by status message ↗</a>
+  <p class="kicker">Status guide</p>
+  <h2>What does my result mean?</h2>
+  <p>Pick the message or colour you see in <b>Overview</b>. Stop on any visual glitch or driver reset.</p>
+  <fieldset class="statuses">
+    <legend class="sr">Select your current result or tray status</legend>
+    <input type="radio" name="status" id="test" checked aria-controls="complete"><label for="test">Scan only</label>
+    <input type="radio" name="status" id="blue" aria-controls="waiting"><label for="blue">Blue · Waiting</label>
+    <input type="radio" name="status" id="teal" aria-controls="active"><label for="teal">Teal · Hold</label>
+    <input type="radio" name="status" id="amber" aria-controls="degraded"><label for="amber">Amber · Warning</label>
+    <input type="radio" name="status" id="red" aria-controls="stopped"><label for="red">Red · Stop</label>
+    <input type="radio" name="status" id="grey" aria-controls="off"><label for="grey">Grey · Off</label>
+    <article id="complete">
+      <h3>Open your local report.</h3>
+      <p><b>No errors observed</b> means this sample matched. Intermittent faults can still slip through. Scan only releases all memory when it finishes. It never turns teal.</p>
+      <p><b>Errors detected</b> means a value changed. Stop GPU work and choose <b>View report</b>. You can then <a href="#learning">try Learn &amp; hold</a>. <b>Scan stopped</b> means the test was incomplete.</p>
+    </article>
+    <article id="waiting">
+      <h3>Keep games closed.</h3>
+      <p><b>Waiting for an idle GPU</b> means the scan hasn’t started. Close fullscreen apps and GPU tests. Check the amount of VRAM to free in Overview and wait for GPU use to fall below 25%.</p>
+      <p>An interrupted automatic 3090 Ti scan can retry once when the desktop is quiet. <b>Pause</b> cancels it. <a href="#wake">See the wake timeline</a></p>
+    </article>
+    <article id="active">
+      <h3>Try a game cautiously.</h3>
+      <p>Leave VRAM Live running. <b>Learned hold active</b> means the faults repeated under load and in isolation. A fresh sample had no errors.</p>
+      <p>On the original 3090 Ti hold, <b>Partial match</b> leaves the second region reserved but unconfirmed. <b>Both patterns matched</b> confirms both in a full check. Stop if the status turns amber or red.</p>
+    </article>
+    <article id="degraded">
+      <h3>Stop GPU work. Keep the app open.</h3>
+      <p><b>Heat pause</b> keeps an active hold reserved at 80 °C core but pauses testing. <b>Heat recheck</b> tests it again after cooling. Wait for teal. <a href="#heat">When does it release?</a></p>
+      <p>For <b>New errors inside hold</b>, <b>Main pattern changed</b> or a <b>Shifted hold</b>, let the GPU idle and read Overview. A shifted hold stays unverified even after a clean fresh sample.</p>
+    </article>
+    <article id="stopped">
+      <h3>Stop GPU work and check the reason.</h3>
+      <p><b>Hold released</b> or <b>No valid hold</b> means there is no active reservation. Open <b>View report</b> if available. After a heat stop, let the card cool. The original 3090 Ti mode may retry once.</p>
+      <p>Learning stops if the pattern changes or disappears, fresh memory fails or the checks cannot finish. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#why-did-learning-stop">Why did learning stop?</a></p>
+    </article>
+    <article id="off">
+      <h3>Monitoring is off.</h3>
+      <p>After a manual pause, choose <b>Resume scan</b> when ready. A failed or interrupted learning attempt needs a manual restart. <a href="#wake">See what restarts after sleep</a></p>
+      <p>To keep the dashboard in the tray during automatic rescans, turn off <b>Controls → Show dashboard after wake</b>. This does not change when a scan starts.</p>
+    </article>
+  </fieldset>
+  <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/status-guide.md">Find a specific status message ↗</a>
 </section>
-<section id="faq">
-<div class="kicker">Frequently asked questions</div>
-<h2>Before and after the test</h2>
-<details><summary>How do I check my graphics card and VRAM size?</summary>
-<p>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd> to open Task Manager. Choose <b>Performance → GPU</b>. Check the NVIDIA model at the top and the capacity under <b>Dedicated GPU memory</b>. A laptop GPU, a card outside the <a href="#compatibility">supported range</a> or multiple GPUs visible to CUDA will prevent a scan.</p></details>
+<section id="faq" class="split">
+  <div>
+    <p class="kicker">FAQ</p>
+    <h2>Common questions</h2>
+    <p><a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md">Troubleshooting guide ↗</a></p>
+  </div>
+  <div>
+    <details>
+      <summary>What’s new in 3.11 beta 3?</summary>
+      <p>On the original 3090 Ti hold, an interrupted automatic scan can retry once when idle. <b>Faults by °C</b> shows how often extra errors appeared at each core temperature.</p>
+      <p>Both holds show separate ages for checks inside the reservation and fresh samples outside it. Missed samples catch up when idle. Local reports compare up to eight earlier scans. Old reports never choose new buffers. <a href="#updates">Update instructions</a></p>
+    </details>
+    <details>
+      <summary>What stays on my PC?</summary>
+      <p>Scans work offline. Your logs, local reports and timing history stay on your PC. If you opt in to updates, the app contacts GitHub. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#how-updates-work">How updates work</a></p>
+    </details>
 <details><summary>Can a VRAM error cause game crashes or visual glitches?</summary>
 <p>Yes. Incorrect data in graphics memory can cause corrupted textures or crashes. Other problems can produce similar symptoms. This test checks the data it writes and reads back. It cannot diagnose the cause of every DirectX error or identify a specific damaged chip.</p></details>
 <details><summary>Does a DirectX crash or OCCT error mean my VRAM is faulty?</summary>
@@ -288,20 +292,25 @@ Download for Windows 11</a>
 <p>At 85 °C core during monitoring or 96 °C memory at any stage, the app releases its memory. Initial scans, verification and the optional 60-minute check still stop at 80 °C core. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#heat-warnings-and-recovery">Heat warnings and recovery</a></p></details>
 <details><summary>What should I download from GitHub?</summary>
 <p>The <a href="https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip">Windows ZIP</a> contains the ready-to-run app. All 3.11 betas use the same ZIP filename. Choose the beta 3 asset and skip the source code downloads. You can <a href="https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS">compare the SHA-256 checksum</a> before running it.</p></details>
-<details id="updates"><summary>How do I update VRAM Live?</summary>
-<p>On 3.7 or earlier, <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md#how-do-i-upgrade">upgrade manually once</a>. On 3.8 or later, choose <b>Updates → Check now</b> and then <b>Download for next launch</b>. For future betas, switch on <b>Automatic updates</b> to check GitHub at launch and every 24 hours while the app runs. This setting starts Off.</p>
-<p><b>Ready for next launch?</b> Close games first. From 3.10, choose <b>Update and restart</b> to install now. On 3.8 or 3.9, exit from the tray and reopen the same <code>VRAM-Live.exe</code> once. Only VRAM Live restarts. It releases any hold and begins a fresh default scan when idle. Check <b>Updates → Installed</b> for <code>v3.11.0-beta.3</code>.</p>
-<p>Still playing? Leave the update queued for installation on exit. Automatic downloads never force a restart. VRAM Live checks the download against GitHub’s published hashes. Betas are unsigned. <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md#how-updates-work">Update checks and privacy</a></p></details>
+  </div>
 </section>
-<section class="help" id="support">
-<div><div class="kicker">Help &amp; feedback</div><h2>Tried the beta?</h2><p><a href="https://github.com/willnewcombe/vram-live/issues/new?template=card_report.md">Share your GPU model and result</a> to help others check compatibility. Keep reports, ZIPs, logs and personal details private.</p></div>
-<div>
-<a href="https://github.com/willnewcombe/vram-live/blob/main/docs/troubleshooting.md">Troubleshooting</a>
-<a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md">How the VRAM test works</a>
-<a href="https://github.com/willnewcombe/vram-live/issues/new/choose">Report a problem or request a GPU</a>
-</div>
+<section id="support" class="split">
+  <div>
+    <p class="kicker">Help &amp; feedback</p>
+    <h2>How did your card do?</h2>
+    <p>Share your GPU model, app version and status text. Keep logs, reports, ZIPs and personal details private.</p>
+  </div>
+  <div class="resources">
+    <a href="https://github.com/willnewcombe/vram-live/issues/new?template=card_report.md">Share a GPU result <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/willnewcombe/vram-live/issues/new/choose">Report a problem <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/willnewcombe/vram-live/blob/main/docs/how-it-works.md">How the test works <span aria-hidden="true">↗</span></a>
+  </div>
 </section>
 </main>
-<footer><span>VRAM Live · Open source · <a href="https://github.com/willnewcombe/vram-live/blob/main/LICENSE">MIT licence</a></span><a href="https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3">Release notes</a><a href="#download">Back to download ↑</a></footer>
+<footer>
+  <span>VRAM Live · Open source · <a href="https://github.com/willnewcombe/vram-live/blob/main/LICENSE">MIT licence</a></span>
+  <a href="https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3">Release notes</a>
+  <a href="#download">Back to download ↑</a>
+</footer>
 </body>
 </html>
