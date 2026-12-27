@@ -80,6 +80,8 @@ func (a Stats) IdleDetail() string {
 	switch {
 	case r.RequiredMiB == 0:
 		return ""
+	case r.DesktopBusy && r.Reason.ValidBlock():
+		return string(r.Reason) + ". Close games and full-screen apps."
 	case r.DesktopBusy:
 		return "Waiting for the desktop. Close games and full-screen apps."
 	case short > 0 && r.LoadPercent >= IdleLoadLimit:
@@ -108,7 +110,8 @@ func (s *test) waitForIdle() {
 			signalUI("device-ready", "")
 			announced = true
 		}
-		reading.DesktopBusy = desktop.GameBusy()
+		reading.Reason = desktop.Activity()
+		reading.DesktopBusy = reading.Reason != desktop.Clear
 		if idle && !reading.DesktopBusy {
 			good++
 		} else {
@@ -195,6 +198,7 @@ func (s *test) extended(details *os.File, duration time.Duration) {
 
 const (
 	freshPeriod = 5 * time.Minute
+	freshIdle   = 20 * time.Second
 	recheckIdle = 30 * time.Second
 	maxRechecks = 3
 )
@@ -209,7 +213,11 @@ type watchSchedule struct {
 
 func (w *watchSchedule) resume(now time.Time) {
 	w.nextCheck = now.Add(30 * time.Second)
-	w.nextFresh = now.Add(freshPeriod)
+	// Heat rechecks cover only the held buffers. Starting their clock over
+	// must not postpone a fresh sample, especially after repeated pauses.
+	if w.nextFresh.IsZero() {
+		w.nextFresh = now.Add(freshPeriod)
+	}
 	w.quietSince = time.Time{}
 }
 
@@ -227,7 +235,39 @@ func (w *watchSchedule) due(now time.Time) bool {
 	return w.attempts < maxRechecks && !now.Before(w.retryAt) && w.quiet(now, recheckIdle)
 }
 
-func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
+// A missed deadline stays due until a sample runs. Log one deferral per
+// outstanding request, never one per monitoring tick. Recheck load and
+// headroom here because a held probe may have run since the idle reading.
+func (s *test) pollFresh(w *watchSchedule, fresh *os.File, now time.Time) bool {
+	if s.telemetry.HeatPaused || now.Before(w.nextFresh) {
+		return false
+	}
+	// Reserve the end of this quiet interval for the larger 1 GiB check.
+	// A retry still minutes away must not starve ordinary samples.
+	priority := s.telemetry.Pending && w.attempts < maxRechecks &&
+		!now.Add(recheckIdle-freshIdle).Before(w.retryAt)
+	if priority {
+		// Waiting for the larger sample is not a failed or busy attempt.
+		changed := !s.telemetry.FreshDeferred
+		s.telemetry.FreshDeferred = true
+		return changed
+	}
+	ready := w.quiet(now, freshIdle)
+	if ready {
+		idle, _ := s.isIdle()
+		if !idle || desktop.GameBusy() {
+			w.idle(now, false)
+			ready = false
+		}
+	}
+	if !ready && s.telemetry.FreshDeferred {
+		return false
+	}
+	s.checkFresh(w, fresh, ready, false)
+	return true
+}
+
+func (s *test) checkFresh(w *watchSchedule, fresh *os.File, idle, recheck bool) int {
 	status := "deferred-busy"
 	tested, bad := 0, int64(0)
 	if idle && !desktop.GameBusy() {
@@ -248,6 +288,10 @@ func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
 			status = "mismatch"
 			s.caution = true
 		}
+	} else if idle {
+		// A desktop transition between readiness and allocation cancels
+		// this quiet interval even if it lasts only one tick.
+		w.idle(time.Now(), false)
 	}
 	if recheck {
 		status = "recheck-" + status
@@ -265,6 +309,24 @@ func (s *test) checkFresh(fresh *os.File, idle, recheck bool) int {
 	s.timeline.fresh(status, tested)
 	if bad != 0 {
 		fail("Fresh memory failed outside the hold. Stop GPU work.")
+	}
+	if !recheck {
+		// The final heartbeat can publish a snapshot before either watch
+		// loop announces completion. The temporary buffers are already free.
+		s.stage = "Hold"
+	}
+	if tested > 0 {
+		s.telemetry.LastFreshUnix = now.Unix()
+		s.telemetry.LastFreshMiB = tested
+		s.telemetry.FreshDeferred = false
+		w.nextFresh = now.Add(freshPeriod)
+	} else if !recheck {
+		s.telemetry.FreshDeferred = true
+		if status == "skipped" {
+			// We had a quiet desktop but allocation failed or headroom
+			// changed during the test. Do not hammer the allocator.
+			w.nextFresh = now.Add(freshPeriod)
+		}
 	}
 	s.check()
 	return tested
@@ -318,8 +380,7 @@ func (s *test) revalidate(w *watchSchedule, details, fresh *os.File, now time.Ti
 	w.attempts++
 	w.retryAt = now.Add(freshPeriod)
 	w.quietSince = time.Time{}
-	w.nextFresh = w.retryAt
-	if s.checkFresh(fresh, true, true) == 1024 {
+	if s.checkFresh(w, fresh, true, true) == 1024 {
 		s.stage = "Rechecking held memory"
 		r := s.probe(details, "Recheck", true)
 		s.liveProbes++
@@ -399,9 +460,8 @@ func (s *test) pollDefault(w *watchSchedule, details, fresh *os.File, extended b
 	}
 	if s.revalidate(w, details, fresh, time.Now()) {
 		changed = true
-	} else if !now.Before(w.nextFresh) {
-		s.checkFresh(fresh, w.quiet(now, 20*time.Second), false)
-		w.nextFresh = time.Now().Add(freshPeriod)
+	} else if s.pollFresh(w, fresh, time.Now()) {
+		s.sendStats()
 		changed = true
 	}
 	if changed {
@@ -410,26 +470,24 @@ func (s *test) pollDefault(w *watchSchedule, details, fresh *os.File, extended b
 	}
 }
 
-func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMemory, automatic, learning bool) {
+func runSession(stop chan os.Signal, request <-chan struct{}, origin Origin) {
+	cooling := origin == Cooling || origin == CoolingMemory
 	g := openGPU()
 	defer g.close()
-	s := &test{gpu: g, owners: map[uintptr]bool{}, stop: stop, request: request}
+	s := &test{origin: origin, gpu: g, owners: map[uintptr]bool{}, stop: stop, request: request}
 	profile, err := g.profile()
 	must(err)
-	if learning {
-		if automatic || cooling || requireMemory {
-			fail("Learn & hold requires its own session.")
-		}
+	if origin == Learn || origin == LearnWake {
 		profile.Learning, profile.ScanOnly = true, false
 	}
 	s.telemetry = profile
 	s.sendStats()
-	if profile.ScanOnly && (automatic || cooling) {
+	if profile.ScanOnly && origin != AppLaunch && origin != Manual {
 		fail("Scan only on this card. Choose Rescan when idle to run a manual test.")
 	}
 	s.autoScan = true
 	if cooling {
-		s.memAvailable = requireMemory
+		s.memAvailable = origin == CoolingMemory
 		s.waitForCooling()
 	} else {
 		s.waitForIdle()
@@ -439,9 +497,7 @@ func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMe
 		return
 	default:
 	}
-	if desktop.GameBusy() {
-		fail("Full-screen activity or desktop unavailable. Scan cancelled.")
-	}
+	s.checkDesktop(desktop.Activity())
 	s.start = time.Now()
 	s.dir = filepath.Join(ResultsBase(), s.start.Format("20060102-150405.000"))
 	must(os.MkdirAll(filepath.Dir(s.dir), 0755))
@@ -458,6 +514,8 @@ func runSession(stop chan os.Signal, request <-chan struct{}, cooling, requireMe
 		v := recover()
 		s.live = false
 		s.telemetry.HeatPaused = false
+		s.telemetry.HeatPauseUnix = 0
+		s.telemetry.FreshDeferred = false
 		s.telemetry.Pending = false
 		status := "Hold released. Session ended."
 		if s.telemetry.ScanOnly {
@@ -502,6 +560,10 @@ func Run() {
 				signalUI(kind, fmt.Sprintf("%d %d", trip.core, trip.memory))
 				return
 			}
+			if reason, ok := v.(desktopInterruption); ok {
+				signalUI("desktop-interruption", string(reason))
+				return
+			}
 			if _, ok := v.(restartNeeded); ok {
 				kind = "lost"
 			}
@@ -510,7 +572,8 @@ func Run() {
 	}()
 	r := bufio.NewReader(os.Stdin)
 	line, e := r.ReadString('\n')
-	if e != nil || (line != "VRAM3 start\n" && line != "VRAM3 learn\n" && line != "VRAM3 automatic\n" && line != "VRAM3 cool\n" && line != "VRAM3 cool-memory\n") {
+	origin, ok := parseOrigin(line)
+	if e != nil || !ok {
 		return
 	}
 	stop := make(chan os.Signal)
@@ -532,5 +595,5 @@ func Run() {
 		time.Sleep(8 * time.Second)
 		os.Exit(1)
 	}()
-	runSession(stop, request, line == "VRAM3 cool\n" || line == "VRAM3 cool-memory\n", line == "VRAM3 cool-memory\n", line == "VRAM3 automatic\n", line == "VRAM3 learn\n")
+	runSession(stop, request, origin)
 }

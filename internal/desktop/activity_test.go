@@ -4,12 +4,12 @@ import "testing"
 
 func TestActivityShell(t *testing.T) {
 	for _, state := range []uint32{0, 1, 2, 3, 4, 8} {
-		if !shellBusy(state) {
+		if shellActivity(state) == Clear {
 			t.Errorf("state %d should defer", state)
 		}
 	}
 	for _, state := range []uint32{5, 6, 7} {
-		if shellBusy(state) {
+		if shellActivity(state) != Clear {
 			t.Errorf("state %d should proceed to the foreground check", state)
 		}
 	}
@@ -37,7 +37,7 @@ func TestActivityScreen(t *testing.T) {
 		{"invalid dimensions", activityRect{0, 400, 20, 1}, main, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if busy := screenBusy(tc.client, tc.monitor); busy != tc.busy {
+			if busy := screenActivity(tc.client, tc.monitor) != Clear; busy != tc.busy {
 				t.Errorf("busy = %v, want %v", busy, tc.busy)
 			}
 		})
@@ -63,5 +63,19 @@ func TestActivityIdleTime(t *testing.T) {
 		if got := idleForMinute(tc.now, tc.last); got != tc.idle {
 			t.Errorf("now %d, last %d, idle = %v, want %v", tc.now, tc.last, got, tc.idle)
 		}
+	}
+}
+
+func TestActivityCategories(t *testing.T) {
+	for state, expected := range []Reason{Unknown, Unavailable, Busy, FullScreen, Presentation, Clear, Clear, Clear, Unknown} {
+		got := shellActivity(uint32(state))
+		if got != expected || got.ValidBlock() != (got != Clear) {
+			t.Fatal(state, got)
+		}
+	}
+	screen := activityRect{0, 0, 1280, 720}
+	if screenActivity(screen, screen) != FullScreen || screenActivity(activityRect{}, screen) != Unknown ||
+		!Switch.ValidBlock() || Reason("untrusted label").ValidBlock() {
+		t.Fatal("incorrect or non-allowlisted reason")
 	}
 }

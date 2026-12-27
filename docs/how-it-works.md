@@ -68,7 +68,9 @@ The app saves your update choice and pending release information under `HKEY_CUR
 
 In **Learn & hold**, the map shows **Suspect** and **Reserve** buffers in selection order. A gap can separate two groups. Hover numbers count the items in the selection. The report shows their original discovery numbers. **Controls** shows matching 1 MiB regions, suspect buffers and fault groups.
 
-Before a scan, **Time to result** uses the last completed scan for the same GPU model, memory size and mode in this app session. It adds any remaining wake delay and the time for the remaining quiet readings. The first reading is immediate, then one every two seconds until four in a row pass. A busy reading resets the count and replaces the estimate with the reason for waiting. A new hold always needs fresh evidence.
+Before a scan, **Time to result** uses the median of up to five completed scans for the same GPU model, memory size and mode. It adds any remaining wake delay and the time for the remaining quiet readings. The first reading is immediate, then one every two seconds until four in a row pass. A busy reading resets the count and replaces the estimate with the reason for waiting. A new hold always needs fresh evidence.
+
+The tray saves only the matching criteria and durations in `%LOCALAPPDATA%\VRAM-Live\scan-timings.json`, with at most eight groups. An unreadable file leaves the live estimate available. Exit the app and remove this file to reset saved timings. The report’s **CPU pass timings** separates generation, writes, the deliberate wait, reads and comparison. Pattern generation uses up to four threads. Matching 4 KiB pages are compared in full, and pages that differ are checked word by word.
 
 **Overall progress** follows the whole scan. Both hold modes include discovery, verification with fresh memory and a final check of the held buffers. **Scan only** ends after one round. Slow CPU passes count for more of the bar than individual GPU sweeps. The [time estimate](troubleshooting.md#how-long-until-i-can-play) adjusts to the speed of the scan. Hover over the tray icon to check progress with the dashboard hidden.
 
@@ -122,7 +124,17 @@ Pause cancels recovery. A second heat stop cannot keep the app in a retry loop. 
 
 The Windows worker checks the shell's activity state and the foreground window's size locally. It defers scans and fresh samples when it detects fullscreen activity. For a fresh scan after a heat stop it also asks Windows how long it has been since the last input. These checks use no game or keyboard hooks and record no keystrokes or window titles. A windowed or background game can escape detection. A fullscreen video or presentation can also delay a scan. Keep GPU apps closed during scans.
 
+## After an interruption
+
+A desktop change, fullscreen window, presentation or failed activity query can interrupt a scan. Automatic starts in the original 3090 Ti mode (app launch, sign-in or wake) can make one new attempt after releasing all buffers. The normal four quiet readings are required again. The app records a category and launch trigger locally, without window titles or process names. Manual scans, Scan only, Learn & hold, extended checks and recovery scans cannot trigger the retry. A stopped test, unresolved warning or failed verification still needs review.
+
 ## Check a session
+
+**Overview** separates how long ago VRAM Live checked the reservation from the age of the most recent successful fresh follow-up. Both hold modes keep at most one overdue small check. After 20 seconds of quiet, the worker rechecks desktop activity, GPU load and memory headroom before trying the sample. A pending larger idle recheck gets priority and a successful 1 GiB sample clears the smaller request. A heat pause suspends sampling. A deferred check leaves the previous time alone.
+
+**Faults by °C** in an original hold groups quick checks by core reading at completion, including those with zero extra faults. The graph excludes initial verification, full rechecks and incomplete probes. A temperature band with no checks has no measured rate. The report includes this breakdown alongside the latest 48 probe readings. Temperature and workload can rise together.
+
+**Compare discovery scans** reads the first round of up to eight earlier complete local sessions from recent results folders for the same GPU model, mode and tested amount. It compares positions relative to the first failing 1 MiB region, using the main group as the starting point when identified in the original mode. Only the counts are compared in the report. A different first fault can shift the alignment. Numbers cannot identify physical pages or distinguish two cards of the same model. This comparison does not influence testing. Interrupted discoveries are excluded. The ZIPs alone are insufficient.
 
 Choose **View report** for a local HTML snapshot. Refresh an already open report to see new snapshots. In **Scan only**, look for the amount tested, sweeps and mismatches.
 

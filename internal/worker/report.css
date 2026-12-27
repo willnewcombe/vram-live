@@ -170,3 +170,15 @@ code { color: #bfdaef; font-family: Consolas, monospace; font-size: .95em }
   section, footer { break-inside: avoid }
   .scroller, .indices { max-height: none }
 }
+.bands { margin: 19px 0 15px; font-size: 13px }
+.bands > div { display:grid; grid-template-columns: 86px minmax(30px,1fr) minmax(106px,auto); align-items:center; gap:12px; margin:12px 0 }
+.bands > div > span:last-child { text-align:right; color:var(--sub) }
+.bands strong { color:var(--txt) }
+.bands .bar { display:block; background:#2b425d; height:9px; border-radius:6px; overflow:hidden }
+.bands .bar.empty { background:transparent; border:1px dashed #45607a; margin:0 }
+.bands .bar i { display:block; height:100%; background:linear-gradient(90deg,#e6a750,var(--amber)); border-radius:inherit }
+@media(max-width:440px){
+ .bands > div { grid-template-columns:1fr auto; gap:6px }
+ .bands .bar { grid-row:2; grid-column:1 / -1 }
+}
+.comparison { grid-column: 1 / -1 }

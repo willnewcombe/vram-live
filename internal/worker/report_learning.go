@@ -93,6 +93,7 @@ func (s *test) writeLearningReport(h *bytes.Buffer, status string, rounds []roun
 	printTo(h, `<dl class="metrics"><div><dt>Fully checked in discovery</dt><dd>%d MiB</dd></div><div><dt>Affected buffers</dt><dd>%d</dd></div><div><dt>Selected memory</dt><dd>%d MiB</dd></div><div><dt>Periodic probes</dt><dd>%d</dd></div></dl>`,
 		discovery.complete*size/mib, discovery.bad, len(s.held)*size/mib, s.liveProbes)
 	s.writeHeatSummary(h)
+	s.writeCheckTimes(h)
 	if ended {
 		h.WriteString(`<p class="meta"><strong>Historical snapshot.</strong> This session released its memory. The numbers and maps describe past observations only.</p>`)
 	} else {
@@ -101,6 +102,8 @@ func (s *test) writeLearningReport(h *bytes.Buffer, status string, rounds []roun
 	h.WriteString(`</section><div class="grid">`)
 	s.writeLearnedSelection(h, discovery)
 	s.timeline.writeFresh(h, samples, rounds)
+	s.writeTimings(h)
+	s.writeComparisons(h, rounds)
 	for _, r := range rounds {
 		r.writeMap(h)
 	}

@@ -182,6 +182,7 @@ func (d *dashboard) update(s displayState) {
 	if d.tab == tabUpdates && d.focus == installUpdatesID && d.state.Updates.Ready != s.Updates.Ready {
 		d.focus = tabUpdates
 	}
+	s.ShowBands = d.state.ShowBands && s.canShowBands() && s.Stats.Session == d.state.Stats.Session
 	d.state = s
 	caption := appTitle + "   ·   " + s.caption()
 	if caption != d.lastCaption {
@@ -280,6 +281,12 @@ func (d *dashboard) invoke(id int) {
 					d.focus = d.tab
 				}
 				d.refresh()
+			case temperatureViewID:
+				if d.state.canShowBands() {
+					d.state.ShowBands = !d.state.ShowBands
+					d.hover = 0
+					d.refresh()
+				}
 			case learnID, returnDefaultID:
 				d.tab, d.focus, d.hover = tabOverview, 0, 0
 				d.shell.event("command", id)

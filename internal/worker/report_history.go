@@ -38,6 +38,9 @@ func (s *test) writeDiscovery(h *bytes.Buffer, r roundSummary) {
 	span := last - first + 1
 	printTo(h, `<p class="summary"><strong>%d of %d buffers affected</strong> &nbsp; · &nbsp; First %d &nbsp; · &nbsp; Last %d &nbsp; · &nbsp; Inclusive span <strong>%s (%d MiB)</strong></p>`,
 		len(indices), r.complete, first, last, CountLabel(span, "buffer"), span*size/mib)
+	if s.selectionFailed {
+		writeRefusal(h, r.blocks)
+	}
 	p := s.selection
 	if s.selectionFailed && span > HeldBlocks-2*edgeGuard {
 		printTo(h, `<p><strong class="mismatch">A shifted range needs %d spare buffers at each end.</strong> The fixed limit of %d buffers (%d MiB) leaves room for a span of at most %d buffers.</p>`, edgeGuard, HeldBlocks, HeldBlocks*size/mib, HeldBlocks-2*edgeGuard)
@@ -303,6 +306,7 @@ func writeChart(h *bytes.Buffer, points []probeRecord) {
 // Keep session-wide facts even after the relevant rows have scrolled out of
 // the bounded charts. These counters are observational and never drive the GPU.
 type reportTimeline struct {
+	comparisons                           *priorScans
 	lastReading                           time.Time
 	peakCore, peakMemory                  int
 	withExtra, withoutExtra               probeGroup
@@ -406,4 +410,40 @@ func (t *reportTimeline) writeHistory(h *bytes.Buffer) {
 		h.WriteString(`<p>Every held probe recorded extra errors.</p>`)
 	}
 	h.WriteString(`<p>Each extra region is an unexpected 1 MiB area inside the hold. Counts are per probe. Core readings at probe completion cannot establish a thermal cause.</p></div></div></section>`)
+}
+
+// Explain every outlier, including weak hits too far apart for a shift.
+// The selection decision itself is made solely by derivePlan and fitPlan.
+func writeRefusal(h *bytes.Buffer, ds []*block) {
+	anchor, strong := discoveryAnchor(ds)
+	if strong < 3 {
+		printTo(h, `<p><strong class="unexpected">Insufficient repeat evidence</strong> &nbsp; %d of 3 required strong buffers in the first 13-buffer group. A strong buffer fails at least 16 checks with at least 32 incorrect words.</p>`, strong)
+		return
+	}
+	lo, hi := anchor-before, anchor-before+HeldBlocks-1
+	if lo < 0 || hi >= len(ds) {
+		h.WriteString(`<p>The normal window extends beyond the tested memory. Both margins must fit in this scan.</p>`)
+	}
+	var rows bytes.Buffer
+	count := 0
+	for i, d := range ds {
+		if d.hits == 0 || i >= lo && i <= hi {
+			continue
+		}
+		count++
+		reason := "Repeated strongly"
+		if isolated(ds, i) {
+			reason = "Isolated, insufficient repeats"
+		} else if !d.strong() {
+			reason = "Next to a strong failure"
+		}
+		printTo(&rows, `<tr><td>%d</td><td>%+d</td><td>%d / %d</td><td>%d</td><td>%s</td></tr>`, i, i-anchor, d.hits, d.checks, d.errors, reason)
+	}
+	if count == 0 {
+		return
+	}
+	printTo(h, `<p><strong class="unexpected">%s outside the normal range</strong> &nbsp; The main group starts at buffer %d. A shift needs strong evidence for every outlying buffer or its immediate neighbour.</p>`, CountLabel(count, "buffer"), anchor)
+	h.WriteString(`<div class="scroller" tabindex="0" role="region" aria-label="All errors beyond the planned hold"><table><thead><tr><th>Buffer</th><th>Offset</th><th>Checks failed</th><th>Incorrect words</th><th>Evidence</th></tr></thead><tbody>`)
+	h.Write(rows.Bytes())
+	h.WriteString(`</tbody></table></div><p>Strong evidence requires at least 16 failing checks and 32 incorrect words. Even a single isolated error blocks selection. A later quiet scan cannot rule out intermittent faults.</p>`)
 }

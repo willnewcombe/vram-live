@@ -10,8 +10,7 @@ import (
 
 const gpuSweeps = worker.Passes - 4
 
-// One slot per mode, in RAM only. A previous run can inform the estimate
-// after wake. No addresses, result, sample map or session name survive here.
+// A completed duration or a prediction for one GPU, capacity and mode.
 type scanTiming struct {
 	model         string
 	size, seconds int
@@ -30,7 +29,8 @@ func timingSlot(a worker.Stats) int {
 
 func (c *controller) saveTiming() {
 	a := c.stats
-	if a.Model == "" || a.Round < 1 || a.Round > 2 || a.ExtendedSeconds != 0 {
+	if a.Model == "" || a.Round < 1 || a.Round > 2 || a.ExtendedSeconds != 0 ||
+		a.ElapsedSeconds <= 0 || a.ElapsedSeconds > 30*60 || a.Probes != 0 || a.HeatPaused || a.HeatPauses != 0 || c.hot || c.flagged {
 		return
 	}
 	switch c.status.code {
@@ -39,7 +39,9 @@ func (c *controller) saveTiming() {
 			return
 		}
 	case "held", "partial", "learned":
-		if a.Round != 2 || a.Pairs != 1 || a.HeatPaused || c.hot || c.flagged {
+		if a.Round != 2 || a.Pairs != 1 || a.Sweep != worker.Passes || a.Stage != "Hold" ||
+			a.ScanOnly || a.Learning != (c.status.code == "learned") ||
+			a.Learning && !a.LearnedResult() || !a.Learning && !c.displayHoldValid() {
 			return
 		}
 	default:
@@ -59,27 +61,29 @@ func (c *controller) saveTiming() {
 		t.ms[i][4] = a.DeviceMS[i]
 	}
 	c.timings[timingSlot(a)] = t
+	c.durationHistory.record(a, t)
 }
 
 type scanView struct {
-	percent     int
-	eta         string
-	lastSeconds int    // duration of the previous scan only
-	untilResult string // conditional estimate including time before the scan
-	seconds     int    // queue countdown only
-	wake        bool
+	interruption string
+	percent      int
+	eta          string
+	lastSeconds  int    // duration of the previous scan only
+	untilResult  string // conditional estimate including time before the scan
+	seconds      int    // queue countdown only
+	wake         bool
 }
 
 func (c *controller) scanView(d displayState) scanView {
 	if d.Status.code == "wait" || d.Status.code == "queued" {
-		v := scanView{}
-		last := c.timings[timingSlot(d.Stats)]
-		if !d.Hot && last.model != "" && last.model == d.Stats.Model && last.size == d.Stats.TotalMiB {
-			v.lastSeconds = last.seconds
+		v := scanView{interruption: c.interruption}
+		expected, last := c.predictedTiming(d.Stats)
+		if !d.Hot {
+			v.lastSeconds = last
 		}
 		if d.Status.code == "wait" {
 			if d.Stats.IdleChecks > 0 && v.lastSeconds > 0 {
-				v.untilResult = estimatedTime(v.lastSeconds + quietSeconds(d.Stats.IdleChecks))
+				v.untilResult = estimatedTime(expected.seconds + quietSeconds(d.Stats.IdleChecks))
 			}
 			return v
 		}
@@ -87,7 +91,7 @@ func (c *controller) scanView(d displayState) scanView {
 		v.seconds = delay
 		v.wake = !c.lastWake.IsZero() && c.due.Equal(c.lastWake.Add(wakeDelay)) && !c.retried
 		if v.wake && delay > 0 && v.lastSeconds > 0 {
-			v.untilResult = estimatedTime(delay + quietSeconds(0) + v.lastSeconds)
+			v.untilResult = estimatedTime(delay + quietSeconds(0) + expected.seconds)
 		}
 		return v
 	}
@@ -98,7 +102,8 @@ func (c *controller) scanView(d displayState) scanView {
 	if !d.normalScan() {
 		return extendedProgress(a.ExtendedSeconds)
 	}
-	return scanProgress(a, c.timings[timingSlot(a)])
+	expected, _ := c.predictedTiming(a)
+	return scanProgress(a, expected)
 }
 
 // The first idle reading is immediate. Waiting for the desktop, a busy
@@ -261,6 +266,9 @@ func (d displayState) waitHero(st stateStyle) (stateStyle, string, string, strin
 	switch {
 	case r.DesktopBusy:
 		st.heading = "Waiting for the desktop"
+		if r.Reason.ValidBlock() {
+			return st, string(r.Reason) + ". Return to the desktop and close games or full-screen apps.", "", ""
+		}
 		return st, "Return to the desktop and close games or full-screen apps. We’ll check again automatically.", "", ""
 	case a.IdleChecks > 0:
 		st.heading = "GPU settling"
@@ -285,6 +293,9 @@ func (d displayState) waitHero(st stateStyle) (stateStyle, string, string, strin
 }
 
 func (d displayState) tipDetail() string {
+	if d.Progress.interruption != "" && d.showProgress() {
+		return "No hold. One retry when idle. " + d.Progress.interruption
+	}
 	if d.Status.code == "scan" && d.visualCode() == "scan" {
 		st, _, _, _ := d.hero()
 		return st.heading + " · Keep games closed"

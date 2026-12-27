@@ -48,12 +48,22 @@ func (s *test) requireBuffers() {
 	}
 }
 
+// Keep a single pending follow-up, even if several five-minute intervals
+// elapse. A pause never launches a sample or counts as a fresh test.
+func (s *test) deferFreshDuringHeat(w *watchSchedule, now time.Time) {
+	if !w.nextFresh.IsZero() && !now.Before(w.nextFresh) {
+		s.telemetry.FreshDeferred = true
+	}
+}
+
 func (s *test) enterHeatPause(w *watchSchedule) {
 	s.requireBuffers()
 	w.resumption = holdGate{}
 	w.quietSince = time.Time{}
 	s.stage = "Heat pause"
 	a := &s.telemetry
+	now := time.Now()
+	s.deferFreshDuringHeat(w, now)
 	// An interrupt on the last optional idle recheck must neither buy
 	// another attempt nor leave an impossible recheck pending forever.
 	if a.Pending && w.attempts >= maxRechecks {
@@ -62,6 +72,7 @@ func (s *test) enterHeatPause(w *watchSchedule) {
 	}
 	if !a.HeatPaused {
 		a.HeatPaused = true
+		a.HeatPauseUnix = now.Unix()
 		a.HeatPauses++
 		signalUI("heat-pause", fmt.Sprintf("Core %d °C. Memory reserved, testing paused. Stop GPU work.", a.CoreC))
 	}
@@ -82,6 +93,7 @@ func (s *test) watchStep(w *watchSchedule, details, fresh *os.File, extended boo
 	if s.telemetry.HeatPaused {
 		// Continue the normal sensor, clock, cancellation and tray heartbeat
 		// checks. No allocations, memory sweeps or queued extended tests.
+		s.deferFreshDuringHeat(w, time.Now())
 		s.check()
 		s.requireBuffers()
 		if w.resumption.ready(s.last, s.telemetry.CoreC, s.telemetry.MemoryC) {
@@ -121,8 +133,11 @@ func (s *test) recheckAfterHeat(w *watchSchedule, details *os.File) {
 	s.liveProbes++
 	s.stage = "Hold"
 	s.telemetry.HeatPaused = false
+	s.telemetry.HeatPauseUnix = 0
 	s.telemetry.HeatRechecks++
-	w.resume(time.Now())
+	now := time.Now()
+	s.deferFreshDuringHeat(w, now)
+	w.resume(now)
 	if s.telemetry.Learning {
 		s.announceLearned()
 	} else {

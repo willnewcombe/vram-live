@@ -27,9 +27,13 @@ func learnedSnapshot() worker.Stats {
 func learningFixture(now time.Time) (*controller, *int) {
 	c, n := fixture()
 	c.stats, c.status = diagnosticMismatch(), update{"faults", ""}
-	c.startLearning = c.startJob
-	c.startJob = func(time.Time) (*job, error) { panic("unexpected standard scan") }
-	c.startAutomatic = c.startJob
+	start := c.startJob
+	c.startJob = func(now time.Time, o worker.Origin) (*job, error) {
+		if o != worker.Learn && o != worker.LearnWake {
+			panic("unexpected standard scan")
+		}
+		return start(now, o)
+	}
 	c.dispatch("learn", now)
 	return c, n
 }
@@ -68,7 +72,6 @@ func TestLearningChoice(t *testing.T) {
 		t.Fatal("incomplete diagnostic")
 	}
 	c.stats = diagnosticMismatch()
-	c.startLearning = c.startJob
 	c.dispatch("learn", now)
 	if *n != 1 || !c.learning() || c.stats.ScanOnly || c.deviceReady || c.reportSession != "" {
 		t.Fatal("failed to opt in", c.status)
@@ -99,9 +102,8 @@ func TestLearningChoice(t *testing.T) {
 		t.Fatal("did not pause on mode switch")
 	}
 	close(c.task.done)
-	c.startLearning = nil
 	c.dispatch("resume", now)
-	if *n != 2 || c.learning() || c.paused || c.automatic || c.status.code != "wait" {
+	if *n != 2 || c.learning() || c.paused || c.origin != worker.Manual || c.status.code != "wait" {
 		t.Fatal("default mode did not restart")
 	}
 }
@@ -111,7 +113,6 @@ func TestLearningFromLegacy(t *testing.T) {
 		t.Run(code, func(t *testing.T) {
 			c, n := fixture()
 			now := time.Now()
-			c.startLearning = c.startJob
 			c.dispatch("start", now)
 			old := c.task
 			c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, Pairs: 1, HeldMiB: 2048}
@@ -154,7 +155,6 @@ func TestLearningFromLegacy(t *testing.T) {
 func TestQueuedFailurePreventsLearning(t *testing.T) {
 	now := time.Now()
 	c, n := fixture()
-	c.startLearning = c.startJob
 	c.dispatch("start", now)
 	c.deviceReady = true
 	c.stats = worker.Stats{Model: "RTX 3090 Ti", TotalMiB: 24576, Pairs: 1, HeldMiB: 2048}
@@ -293,7 +293,7 @@ func TestTrayLearningProcess(t *testing.T) {
 	}
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv("SIM", "learn-small")
-	c := &controller{startJob: launchWorker, startLearning: launchLearning}
+	c := &controller{startJob: launchWorker}
 	c.dispatch("start", time.Now())
 	defer func() { c.dispatch("stop", time.Now()) }()
 	wait := func(expected string) {

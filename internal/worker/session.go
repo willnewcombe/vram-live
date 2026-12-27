@@ -27,6 +27,42 @@ func (s *test) timing(now time.Time) {
 		panic(restartNeeded("Monitoring interrupted. Old result invalid."))
 	}
 }
+
+// Only this typed signal can queue a desktop retry. It travels after the
+// worker has released its allocations and written its final snapshot.
+type desktopInterruption desktop.Reason
+
+func (d desktopInterruption) Error() string {
+	return string(d) + ". Scan interrupted."
+}
+
+func (s *test) checkDesktop(reason desktop.Reason) {
+	if reason == desktop.Clear {
+		return
+	}
+	if !reason.ValidBlock() {
+		fail("Could not verify desktop activity.")
+	}
+	if s.caution {
+		fail("Scan stopped with errors. Stop GPU work and review the report.")
+	}
+	if s.origin == DesktopRetry && !s.live {
+		fail(string(reason) + ". Retry stopped. Rescan when idle.")
+	}
+	// No recovery from a warning, a manual scan, an extended check or
+	// an existing recovery. The tray checks the origin independently.
+	a := s.telemetry
+	if !s.origin.DesktopRetryAllowed() || a.ScanOnly || a.Learning || s.live ||
+		s.monitoring || !s.extraStart.IsZero() || s.selectionFailed || s.unverified ||
+		s.verifications > 0 || NearLimit(a.CoreC, a.MemoryC) {
+		fail(string(reason) + ". Scan cancelled.")
+	}
+	if !s.start.IsZero() {
+		s.sendStats()
+	}
+	panic(desktopInterruption(reason))
+}
+
 func (s *test) sample() {
 	now := time.Now()
 	s.timing(now)
@@ -40,8 +76,8 @@ func (s *test) sample() {
 	}
 	wasWarm := NearLimit(s.telemetry.CoreC, s.telemetry.MemoryC)
 	core, memory := s.temperatures()
-	if s.autoScan && (!s.live || !s.extraStart.IsZero()) && !s.start.IsZero() && desktop.GameBusy() {
-		fail("Full-screen activity or desktop unavailable. Scan cancelled.")
+	if s.autoScan && (!s.live || !s.extraStart.IsZero()) && !s.start.IsZero() {
+		s.checkDesktop(desktop.Activity())
 	}
 	// The CUDA estimate is contextual. It cannot confirm physical ownership.
 	free, _ := s.mem()

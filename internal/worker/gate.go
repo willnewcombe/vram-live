@@ -53,13 +53,10 @@ func (d *block) validDiscovery() bool {
 		d.errors <= int64(d.hits)*(size/4)
 }
 
-func derivePlan(ds []*block) (plan, error) {
+func discoveryAnchor(ds []*block) (int, int) {
 	anchor := -1
 	strong := 0
 	for i, d := range ds {
-		if !d.validDiscovery() || d.index != i || d.kept {
-			return plan{}, fmt.Errorf("Invalid discovery evidence at chunk %d", i)
-		}
 		if d.strong() {
 			if anchor < 0 {
 				anchor = i
@@ -69,8 +66,18 @@ func derivePlan(ds []*block) (plan, error) {
 			}
 		}
 	}
+	return anchor, strong
+}
+
+func derivePlan(ds []*block) (plan, error) {
+	for i, d := range ds {
+		if !d.validDiscovery() || d.index != i || d.kept {
+			return plan{}, fmt.Errorf("Invalid discovery evidence at chunk %d", i)
+		}
+	}
+	anchor, strong := discoveryAnchor(ds)
 	if strong < 3 {
-		return plan{}, fmt.Errorf("No reproducible main cluster matching this 3090 Ti")
+		return plan{}, fmt.Errorf("Only %d of 3 required repeatable buffers in the main group. Review the report", strong)
 	}
 	return fitPlan(ds, anchor, len(ds))
 }
@@ -83,6 +90,10 @@ const edgeGuard = 4
 func (p plan) shifted() bool  { return p.first != p.anchor-before }
 func (d *block) strong() bool { return d.hits >= 16 && d.errors >= 32 }
 
+func isolated(ds []*block, k int) bool {
+	return !ds[k].strong() && !(k > 0 && ds[k-1].strong()) && !(k+1 < len(ds) && ds[k+1].strong())
+}
+
 // ds contains validated, consecutive discovery entries, either the whole
 // discovery or its retained portion when rechecking the choice during probes.
 func fitPlan(ds []*block, anchor, count int) (plan, error) {
@@ -91,6 +102,7 @@ func fitPlan(ds []*block, anchor, count int) (plan, error) {
 		return plan{}, fmt.Errorf("Cannot cover both ranges with the required margin")
 	}
 	lo, hi := anchor, anchor+56
+	outside, weak := 0, 0
 	for k, d := range ds {
 		if d.hits == 0 {
 			continue
@@ -99,16 +111,20 @@ func fitPlan(ds []*block, anchor, count int) (plan, error) {
 		if d.index >= p.first && d.index <= p.last {
 			continue
 		}
-		if !d.strong() && !(k > 0 && ds[k-1].strong()) && !(k+1 < len(ds) && ds[k+1].strong()) {
-			return plan{}, fmt.Errorf("Isolated error outside the planned hold at chunk %d. No hold", d.index)
+		outside++
+		if isolated(ds, k) {
+			weak++
 		}
+	}
+	if weak > 0 {
+		return plan{}, fmt.Errorf("%s outside the planned hold. %d isolated. See report for details", CountLabel(outside, "buffer"), weak)
 	}
 	if lo >= p.first && hi <= p.last {
 		return p, nil
 	}
 	slack := HeldBlocks - (hi - lo + 1)
 	if slack < 2*edgeGuard {
-		return plan{}, fmt.Errorf("Errors outside the planned hold span too much memory for 2 GiB including margins. No hold")
+		return plan{}, fmt.Errorf("Errors outside the planned hold need %d buffers with margins. Only %d fit in 2 GiB", hi-lo+1+2*edgeGuard, HeldBlocks)
 	}
 	p.first = lo - slack/2
 	p.last = p.first + HeldBlocks - 1

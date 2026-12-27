@@ -1,4 +1,4 @@
-# VRAM Live 3.11 beta 2 status guide
+# VRAM Live 3.11 beta 3 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -18,13 +18,21 @@ For a hold, **Preparing the scan** checks the test setup. **Find errors** includ
 
 **Notify when ready** on Overview or in the tray requests one silent notification if this hold scan reaches teal. Choose **Cancel notification** to turn it off. Windows may hide notifications. Check the current result before launching a game.
 
-**Waking up** counts down 12 seconds to the first GPU check. Sleep ended the previous hold. **Time to result** estimates the remaining delay, quiet readings and scan together when a comparable scan has finished in this app session. A busy reading hides that estimate until the GPU settles. To keep the dashboard hidden during these rescans, turn off **Controls → Show dashboard after wake**. [Wake behaviour](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
+**Waking up** counts down 12 seconds to the first GPU check. Sleep ended the previous hold. **Time to result** estimates the remaining delay, quiet readings and scan together using up to five recent completed scans on this PC for the same GPU model, memory size and mode. A busy reading hides that estimate until the GPU settles. To keep the dashboard hidden during these rescans, turn off **Controls → Show dashboard after wake**. [Wake behaviour](troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 
 <img src="progress.png" width="524" alt="Example scan at 71% overall. Testing fresh memory is step two of three, with about 35 seconds left and a Notify when ready button.">
 
 *Example with simulated readings. The bar accounts for the longer early sweeps in each round.*
 
+## Reading a live hold
+
+**Held check** is the age of the latest completed check of the reserved buffers. **Fresh follow-up** shows the age and size of the most recent successful extra sample outside them. “None yet” means there has been no successful follow-up since initial verification. **Waiting for idle** keeps a missed check pending. A small clean sample cannot guarantee that a game will run reliably.
+
+In the original 3090 Ti mode, choose **Faults by °C** above the buffer map. Each row shows how many quick checks saw extra faults out of all quick checks in that temperature band. **No checks** means there is no evidence for that row. Choose **Buffer map** to switch back. Temperatures refer to the GPU core. Neither view changes testing.
+
 ## Before a scan
+
+An **Automatic retry** starts a new scan when the desktop and GPU are quiet. No hold survives the interruption. **Pause** cancels the retry. [When does VRAM Live retry?](troubleshooting.md#why-did-the-scan-restart)
 
 | Heading | What to do |
 | --- | --- |
@@ -145,7 +153,7 @@ Open **Updates** in the dashboard or from the tray menu. [Upgrading an older ver
 
 | Heading | What to do |
 | --- | --- |
-| **Update status** | Look for `v3.11.0-beta.2` in the top corner. Choose **Check now** to look for a newer version. |
+| **Update status** | Look for `v3.11.0-beta.3` in the top corner. Choose **Check now** to look for a newer version. |
 | **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
 | **New version available** | Read **Release notes**. To get the new beta manually, choose **Download for next launch**. |
 | **Ready for next launch** | Close games and choose **Update and restart** to install now. Still playing? Leave it queued for installation on exit. **X** only hides the dashboard. |

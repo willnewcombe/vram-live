@@ -41,7 +41,7 @@ func TestDiagnosticBoundaries(t *testing.T) {
 		t.Fatal("diagnostic restarted on wake")
 	}
 	c.dispatch("resume", now.Add(3*time.Minute))
-	if *n != 2 || c.automatic {
+	if *n != 2 || c.origin != worker.Manual {
 		t.Fatal("manual test failed to restart")
 	}
 }
@@ -59,7 +59,7 @@ func TestDiagnosticProcess(t *testing.T) {
 		t.Run(tc.expected, func(t *testing.T) {
 			t.Setenv("SIM", tc.sim)
 			t.Setenv("LOCALAPPDATA", t.TempDir())
-			c := &controller{startJob: launchWorker, startAutomatic: launchAutomatic, automatic: tc.login}
+			c := &controller{startJob: launchWorker, login: tc.login}
 			c.dispatch("start", time.Now())
 			defer func() { c.dispatch("stop", time.Now()) }()
 			deadline := time.Now().Add(30 * time.Second)

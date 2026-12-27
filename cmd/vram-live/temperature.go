@@ -119,11 +119,11 @@ func (c *controller) thermalStop(now time.Time, detail string, eligible bool) {
 	}
 	c.lastStop = now.Format("15:04:05") + " · " + label
 	c.hot = false
-	if !eligible || !active || c.thermalUsed || c.startCooling == nil {
+	if !eligible || !active || c.thermalUsed || c.startJob == nil {
 		c.failClosed(label + ". Stop GPU work. Review before rescanning.")
 		return
 	}
 	c.thermalUsed, c.cooling, c.requireMemory = true, true, memory > 0
-	c.queue(now, 2*time.Second, "Waiting for cooling before one fresh scan.")
+	c.queue(now, 2*time.Second, worker.Cooling, "Waiting for cooling before one fresh scan.")
 	c.notice = label + ". Stop GPU work. One fresh scan after cooling and 60 seconds idle."
 }

@@ -53,7 +53,6 @@ func TestHeatWarnings(t *testing.T) {
 
 func thermalFixture() (*controller, *int, time.Time) {
 	c, n := fixture()
-	c.startCooling = func(now time.Time, required bool) (*job, error) { return c.startJob(now) }
 	now := time.Now()
 	c.dispatch("start", now)
 	c.accept(update{"partial", "Main matched"}, now)
@@ -257,7 +256,7 @@ func TestCoolingProcessCanStop(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("LOCALAPPDATA", root)
 	t.Setenv("SIM", "hot")
-	j, e := launchCooling(time.Now(), true)
+	j, e := launchWorker(time.Now(), worker.CoolingMemory)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -302,7 +301,7 @@ func startThermalProcess(t *testing.T, variable string) (*controller, string, fu
 	t.Setenv("LOCALAPPDATA", root)
 	t.Setenv("SIM", "loaded")
 	t.Setenv(variable, marker)
-	c := controller{startJob: launchWorker, startCooling: launchCooling}
+	c := controller{startJob: launchWorker}
 	c.dispatch("start", time.Now())
 	t.Cleanup(func() {
 		c.dispatch("stop", time.Now())
