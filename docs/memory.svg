@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 444" fill="none" aria-labelledby="title desc" role="img">
+  <title id="title">An illustration of Learn and hold</title>
+  <desc id="desc">A grid of memory buffers surrounds the VRAM Live chip. Two groups show repeated errors. The grid is illustrative and does not represent a physical memory layout.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1">
+      <stop stop-color="#0e2e44"/><stop offset=".52" stop-color="#0b192a"/><stop offset="1" stop-color="#0b2636"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#28648d"/><stop offset=".49" stop-color="#102741"/><stop offset=".5" stop-color="#316593"/><stop offset=".75" stop-color="#142e4b"/><stop offset="1" stop-color="#285572"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".8" y2="1">
+      <stop stop-color="#4286af"/><stop offset=".44" stop-color="#245579"/><stop offset="1" stop-color="#193654"/>
+    </linearGradient>
+    <linearGradient id="die" x2=".5" y2="1">
+      <stop stop-color="#1a5566"/><stop offset=".5" stop-color="#102d40"/><stop offset="1" stop-color="#091723"/>
+    </linearGradient>
+    <linearGradient id="logo" x2=".6" y2="1">
+      <stop stop-color="#e6fff9"/><stop offset=".53" stop-color="#53ffda"/><stop offset="1" stop-color="#1aa6fd"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#008585" stop-opacity=".36"/><stop offset="1" stop-color="#02659b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="edge">
+      <stop offset=".52" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="fade"><rect width="680" height="444" fill="url(#edge)"/></mask>
+    <pattern id="grid" width="64" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0 0 64 34M0 34 64 0" stroke="#5cbaff" stroke-width=".7" opacity=".22"/>
+      <circle cx="32" cy="17" r="1.3" fill="#a9dcff" opacity=".4"/>
+    </pattern>
+    <g id="wires" stroke="#317897" stroke-width="1.2">
+      <path d="m170 300-66 35H55l-60 32m120-102-42 22H-4m240 54-63 33h-58l-50 27M75 241l-35 19H0M296 364l-42 22v24l-55 30M140 285l-60 32H57"/>
+      <path d="m203 315-70 37H89M264 350l-65 35v15l-46 24M113 272l-67 36H0" stroke="#55e4f3"/>
+      <circle cx="89" cy="352" r="3" fill="#abeaff"/><circle cx="199" cy="400" r="2" fill="#abeaff"/><circle cx="57" cy="317" r="2.5"/>
+    </g>
+    <path id="plate" d="M62 223q-6-4 1-8L330 75q10-5 20 0l267 140q7 4 1 8L350 365q-10 5-20 0Z"/>
+    <g id="cell" stroke-linejoin="round" stroke-width=".85">
+      <path fill="#0e263f" stroke="#2a5776" d="M-19 0v10l19 10 19-10V0Z"/>
+      <path fill="#153554" d="M0 10v10l19-10V0Z"/>
+      <path fill="url(#face)" stroke="#6bb1df" d="M-19 0 0-10 19 0 0 10Z"/>
+    </g>
+    <g id="pair"><use href="#cell"/><use href="#cell" x="21" y="11"/></g>
+    <g id="four"><use href="#pair"/><use href="#pair" x="42" y="22"/></g>
+    <g id="row"><use href="#four"/><use href="#four" x="84" y="44"/><use href="#four" x="168" y="88"/></g>
+    <g id="corner"><use href="#four"/><use href="#four" x="-21" y="11"/><use href="#four" x="-42" y="22"/><use href="#four" x="-63" y="33"/></g>
+    <g id="bad" stroke-linejoin="round" stroke-width="1.1">
+      <path fill="#a8422c" stroke="#ef7240" d="M-19 0v12l19 10 19-10V0Z"/>
+      <path fill="#f3743a" d="M0 10v12l19-10V0Z"/>
+      <path fill="#ffac64" stroke="#ffda99" d="M-19 0 0-10 19 0 0 10Z"/>
+      <path d="M-5-2.6 5 2.6M-5 2.6 5-2.6" stroke="#773313" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g id="cluster"><use href="#bad"/><use href="#bad" x="21" y="11"/><use href="#bad" x="42" y="22"/></g>
+    <g id="led">
+      <path d="M0 0v8l5 2.65v-8Z" fill="#6bdbfd"/>
+      <path d="M10 5.3v8l5 2.65v-8ZM20 10.6v8l5 2.65v-8ZM30 15.9v8l5 2.65v-8Z" fill="#4799c5"/>
+    </g>
+    <g id="bank"><use href="#led"/><use href="#led" x="40" y="21.2"/><use href="#led" x="80" y="42.4"/></g>
+    <g id="rail"><use href="#bank" x="80" y="249"/><use href="#bank" x="202" y="313.6"/></g>
+    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <style>
+    text{font:700 16px Consolas,monospace}
+    .scan,.verify{display:none}
+    #scan:target ~ .scan,#verify:target ~ .verify{display:inline}
+    #scan:target ~ .hold,#verify:target ~ .hold,#scan:target ~ .faults{display:none}
+  </style>
+  <g id="scan"/><g id="verify"/>
+  <rect width="680" height="444" fill="url(#aura)"/>
+  <g mask="url(#fade)">
+    <rect width="680" height="444" fill="url(#grid)"/>
+    <use href="#wires"/><use href="#wires" transform="translate(680) scale(-1 1)"/>
+    <use href="#wires" transform="translate(0 439) scale(1 -1)"/><use href="#wires" transform="translate(680 439) scale(-1)"/>
+  </g>
+  <use href="#plate" y="37" fill="#07516a" filter="url(#glow)"/>
+  <use href="#plate" y="36" fill="#0a1c29" stroke="#35718d" stroke-width="2"/>
+  <use href="#plate" y="29" fill="#07343f" stroke="#56e3e6" stroke-width="1.5"/>
+  <path d="M59 219v25q0 3 5 6l266 141q10 5 20 0l266-141q5-3 5-6v-25Z" fill="url(#rim)" stroke="#326184"/>
+  <use href="#rail"/><use href="#rail" transform="translate(680) scale(-1 1)"/>
+  <use href="#plate" y="8" fill="url(#base)" stroke="#6cb4d2" stroke-width="1.5"/>
+  <use href="#plate" y="3" fill="#122a40" stroke="#244766" stroke-width="2"/>
+  <use href="#plate" fill="#071523" stroke="#6fafd0" stroke-width="1.5"/>
+  <g transform="translate(340 88)">
+    <use href="#row"/><use href="#row" x="-21" y="11"/><use href="#row" x="-42" y="22"/><use href="#row" x="-63" y="33"/>
+    <use href="#corner" x="-84" y="44"/><use href="#corner" x="84" y="132"/>
+    <use href="#row" x="-168" y="88"/><use href="#row" x="-189" y="99"/><use href="#row" x="-210" y="110"/><use href="#row" x="-231" y="121"/>
+  </g>
+  <g class="hold">
+    <path d="M340 66 606 206 340 346 74 206Z" stroke="#3effdb" stroke-width="9" filter="url(#glow)"/>
+    <path d="M340 66 606 206 340 346 74 206Z" stroke="#67ffe7" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(340 191)" stroke-linejoin="round">
+    <path d="M-83-3v25l83 44 83-44V-3Z" fill="#0b2330" stroke="#3b97a0" stroke-width="2"/>
+    <path d="M-83 9 0 53 83 9" stroke="#41f5d8" stroke-width="2"/>
+    <path d="M-83-4 0-48 83-4 0 40Z" stroke="#4fe4d5" stroke-width="1.5" fill="url(#die)"/>
+    <path d="M-71-4 0-41 71-4 0 33Z" stroke="#2c818c"/>
+    <g transform="matrix(1 .53 -1 .53 0 -4)">
+      <path id="v" fill="url(#logo)" d="M-22-18h13L5 18H-7Zm24 18 7-18h13L8 15Z"/>
+      <use href="#v" filter="url(#glow)" opacity=".7"/>
+    </g>
+  </g>
+  <g class="faults">
+    <path d="M173 187v-24l79 44v24ZM425 156v-24l79 44v24Z" fill="#fc7b41" opacity=".3"/>
+    <g filter="url(#glow)" opacity=".8"><use href="#cluster" x="193" y="160"/><use href="#cluster" x="445" y="129"/></g>
+    <use href="#cluster" x="193" y="160"/><use href="#cluster" x="445" y="129"/>
+  </g>
+  <g class="scan">
+    <path d="M207 136 459 268v37L207 173Z" fill="#4dbbff" opacity=".42"/>
+    <path d="M207 136 459 268" stroke="#dcffff" stroke-width="3"/>
+  </g>
+  <g class="scan" fill="#a9dfff">
+    <path fill="none" stroke="#79caff" d="M235 151 159 71H44"/><circle cx="235" cy="151" r="4"/>
+    <text x="44" y="61">Test sample</text>
+  </g>
+  <g class="faults" fill="#ffc28d">
+    <path fill="none" stroke="#ffb271" d="M193 138V115L150 72H38"/><circle cx="193" cy="138" r="4"/>
+    <text x="38" y="61">Repeat errors</text>
+  </g>
+  <g class="hold" fill="#72ffe0">
+    <path fill="none" d="M567 243v37l29 29h63" stroke="#55efd1"/><circle cx="567" cy="243" r="4"/>
+    <text x="657" y="333" text-anchor="end">Held sample</text>
+  </g>
+  <g class="verify" fill="#ffc28d">
+    <path fill="none" stroke="#ffb271" d="M489 127V91l37-37h117"/><circle cx="489" cy="127" r="4"/>
+    <text x="644" y="43" text-anchor="end">Second group</text>
+  </g>
+</svg>
