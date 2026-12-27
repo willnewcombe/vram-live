@@ -11,6 +11,8 @@ import (
 // UI state is built on the tray thread only. The last thermal stop is a
 // historical note. A new session never inherits the previous held map.
 type displayState struct {
+	CheckClock                                     int64
+	ShowBands                                      bool
 	ShowOnWake, WakeUnavailable, CanNotify, Notify bool
 	Progress                                       scanView
 	Updates                                        updateView
@@ -192,6 +194,9 @@ func (c *controller) display(signIn, report bool) displayState {
 			// Those readings are independent of the discarded hold.
 			d.Stats = worker.Stats{Model: a.Model, TotalMiB: a.TotalMiB, CoreC: a.CoreC, MemoryC: a.MemoryC, FreeMiB: a.FreeMiB}
 		}
+	}
+	if monitoring(d.Status.code) && d.Stats.HeldMiB > 0 {
+		d.CheckClock = time.Now().Unix()
 	}
 	d.Progress = c.scanView(d)
 	return d

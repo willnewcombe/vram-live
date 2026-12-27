@@ -5,11 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/willnewcombe/vram-live/internal/desktop"
 )
 
 // IdleReading is present only while waiting for the scan to start. A zero
 // RequiredMiB means the worker has no current readiness sample.
 type IdleReading struct {
+	Reason                   desktop.Reason
 	LoadPercent, RequiredMiB int
 	DesktopBusy              bool
 }
@@ -32,6 +35,14 @@ type Stats struct {
 	First, Primary, Total, Secondary, Unexpected, Pairs, Probes int
 	Pending, Shifted                                            bool
 
+	// Wall-clock seconds let the dashboard show elapsed time across midnight.
+	// Zero means no completed check (or no active heat pause). A deferred
+	// request never replaces the time or size of a successful fresh sample.
+	LastProbeUnix, LastFreshUnix, HeatPauseUnix int64
+	LastFreshMiB                                int
+	FreshDeferred                               bool
+	QuickBands                                  [4]TemperatureBand
+
 	// Durations of completed sweeps in the original scan, indexed by
 	// round - 1. Fixed arrays keep snapshots comparable and bounded.
 	HostMS     [2][4]int
@@ -41,6 +52,9 @@ type Stats struct {
 
 func (a Stats) validIdleReading() bool {
 	r := a.Idle
+	if r.Reason != desktop.Clear && (!r.DesktopBusy || !r.Reason.ValidBlock()) {
+		return false
+	}
 	if r.RequiredMiB == 0 {
 		return r == (IdleReading{}) && a.IdleChecks == 0
 	}
@@ -52,6 +66,25 @@ func (a Stats) validIdleReading() bool {
 	}
 	quiet := !r.DesktopBusy && r.LoadPercent < IdleLoadLimit && a.FreeMiB >= r.RequiredMiB
 	return quiet == (a.IdleChecks > 0)
+}
+
+func (a Stats) validMonitorTimes() bool {
+	const maxUnix = 253402300799 // last second of year 9999
+	for _, stamp := range [...]int64{a.LastProbeUnix, a.LastFreshUnix, a.HeatPauseUnix} {
+		if stamp < 0 || stamp > maxUnix {
+			return false
+		}
+	}
+	if a.HeatPauseUnix != 0 && !a.HeatPaused || a.LastProbeUnix != 0 && (a.ScanOnly || a.HeldMiB == 0) {
+		return false
+	}
+	if (a.LastFreshUnix != 0 || a.FreshDeferred) && (a.ScanOnly || a.HeldMiB == 0 || a.Pairs < 1) {
+		return false
+	}
+	if a.LastFreshUnix == 0 {
+		return a.LastFreshMiB == 0
+	}
+	return a.LastFreshMiB == 256 || a.LastFreshMiB == 1024 && !a.Learning
 }
 
 func (s *test) snapshot(now time.Time) Stats {
@@ -128,11 +161,18 @@ func (a *Stats) decode(detail string) bool {
 		*Stats
 		HostMS               [][]int
 		DeviceMS, DeviceDone []int
+		QuickBands           []TemperatureBand
 	}{Stats: a}
 	if len(detail) > 2048 || json.Unmarshal([]byte(detail), &wire) != nil ||
 		a.PartPermille < 0 || a.PartPermille > 1000 || !a.validIdleReading() ||
 		a.ExtendedSeconds < 0 || a.ExtendedSeconds > 70*60 {
 		return false
+	}
+	if wire.QuickBands != nil {
+		if len(wire.QuickBands) != len(a.QuickBands) {
+			return false
+		}
+		copy(a.QuickBands[:], wire.QuickBands)
 	}
 	if wire.HostMS == nil && wire.DeviceMS == nil && wire.DeviceDone == nil {
 		return true
@@ -160,7 +200,7 @@ func (a *Stats) decode(detail string) bool {
 
 func ReadStats(detail string) (Stats, bool) {
 	var a Stats
-	if !a.decode(detail) ||
+	if !a.decode(detail) || !a.validMonitorTimes() || !a.validBands() ||
 		a.Session != "" && !ValidSessionName(a.Session) ||
 		a.HeatPauses < 0 || a.HeatRechecks < 0 || a.HeatRechecks > a.HeatPauses ||
 		a.HeatPaused != (a.Stage == "Heat pause" || a.Stage == "Heat recheck") ||

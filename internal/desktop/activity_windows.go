@@ -37,46 +37,52 @@ var (
 	activityTicks      = systemDLL("kernel32").NewProc("GetTickCount64")
 )
 
-// GameBusy only samples the shell and foreground window. Never activate a
+// Activity only samples the shell and foreground window. Never activate a
 // window, enumerate processes, read titles or persist anything from here.
 // A background or windowed game can escape detection. Keep the GPU checks.
-func GameBusy() bool {
+func Activity() Reason {
 	for _, p := range [...]*syscall.LazyProc{activityState, activityForeground,
 		activityDesktop, activityShell, activityClass, activityDPI, activityMonitor,
 		activityInfo, activityClient, activityToScreen} {
 		if p.Find() != nil {
-			return true
+			return Unknown
 		}
 	}
 	var state uint32
 	hr, _, _ := activityState.Call(uintptr(unsafe.Pointer(&state)))
-	if hr != 0 || shellBusy(state) {
-		return true
+	if hr != 0 {
+		return Unknown
+	}
+	if reason := shellActivity(state); reason != Clear {
+		return reason
 	}
 	window, _, _ := activityForeground.Call()
 	if window == 0 {
-		return true // activation, desktop switch or lock transition
+		return Unavailable // activation, desktop switch or lock transition
 	}
-	busy := foregroundBusy(window)
+	reason := foregroundActivity(window)
 	again, _, _ := activityForeground.Call()
-	return busy || again != window
+	if again != window {
+		return Switch
+	}
+	return reason
 }
 
-func foregroundBusy(window uintptr) bool {
+func foregroundActivity(window uintptr) Reason {
 	desktop, _, _ := activityDesktop.Call()
 	shell, _, _ := activityShell.Call()
 	if window == desktop || window == shell {
-		return false
+		return Clear
 	}
 	// Explorer sometimes hosts the desktop in a separate WorkerW window.
 	var class [256]uint16
 	n, _, _ := activityClass.Call(window, uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
 	if n == 0 {
-		return true
+		return Unknown
 	}
 	switch syscall.UTF16ToString(class[:]) {
 	case "Progman", "WorkerW":
-		return false
+		return Clear
 	}
 
 	// The background worker does not inherit the tray's DPI awareness.
@@ -85,32 +91,32 @@ func foregroundBusy(window uintptr) bool {
 	defer runtime.UnlockOSThread()
 	prior, _, _ := activityDPI.Call(^uintptr(3)) // PER_MONITOR_AWARE_V2
 	if prior == 0 {
-		return true
+		return Unknown
 	}
 	defer activityDPI.Call(prior)
 	monitor, _, _ := activityMonitor.Call(window, 0)
 	if monitor == 0 {
-		return true
+		return Unknown
 	}
 	var info monitorInfo
 	info.Size = uint32(unsafe.Sizeof(info))
 	ok, _, _ := activityInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {
-		return true
+		return Unknown
 	}
 	var client activityRect
 	ok, _, _ = activityClient.Call(window, uintptr(unsafe.Pointer(&client)))
 	if ok == 0 {
-		return true
+		return Unknown
 	}
 	a, b := winPoint{client.Left, client.Top}, winPoint{client.Right, client.Bottom}
 	for _, point := range []*winPoint{&a, &b} {
 		ok, _, _ = activityToScreen.Call(window, uintptr(unsafe.Pointer(point)))
 		if ok == 0 {
-			return true
+			return Unknown
 		}
 	}
-	return screenBusy(activityRect{min(a.X, b.X), a.Y, max(a.X, b.X), b.Y}, info.Bounds)
+	return screenActivity(activityRect{min(a.X, b.X), a.Y, max(a.X, b.X), b.Y}, info.Bounds)
 }
 
 // Idle reports whether this session has received no input for at least a minute.

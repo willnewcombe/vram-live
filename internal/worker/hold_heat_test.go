@@ -76,14 +76,25 @@ func TestHoldHeatRetention(t *testing.T) {
 	s, g, details, fresh := heatFixture(t)
 	queueRecheck(s)
 	var w watchSchedule
+	w.resume(time.Now())
+	var pausedAt int64
 	ptrs := make([]uintptr, len(s.held))
 	for i, d := range s.held {
 		ptrs[i] = d.ptr
 	}
-	for _, c := range []int{80, 84, 81, 80, 79, 76, 75, 75} {
+	for tick, c := range []int{80, 84, 81, 80, 79, 76, 75, 75} {
+		if tick == 1 {
+			w.nextFresh = time.Now().Add(-freshPeriod)
+		}
 		s.last = time.Time{}
 		g.core = c
 		s.watchStep(&w, details, fresh, true)
+		if tick == 0 {
+			pausedAt = s.telemetry.HeatPauseUnix
+		}
+		if pausedAt == 0 || s.telemetry.HeatPauseUnix != pausedAt || s.telemetry.FreshDeferred != (tick > 0) {
+			t.Fatal("incorrect heat timer or pending sample", s.telemetry)
+		}
 		if !s.telemetry.HeatPaused || s.stage != "Heat pause" || s.telemetry.HeatPauses != 1 || s.telemetry.HeatRechecks != 0 || g.calls != 0 || g.allocated != HeldBlocks || len(s.owners) != HeldBlocks || !s.unverified {
 			t.Fatal("unexpected changes during heat pause", s.telemetry, g.calls)
 		}
@@ -112,6 +123,10 @@ func TestHoldHeatRetention(t *testing.T) {
 	s.watchStep(&w, details, fresh, false)
 	if s.telemetry.HeatPaused || s.telemetry.HeatRechecks != 1 || !s.unverified || s.liveProbes != 1 || s.stage != "Hold" || len(s.owners) != HeldBlocks || g.allocated != HeldBlocks {
 		t.Fatal("failed to retain earlier warning", s.telemetry)
+	}
+	if s.telemetry.HeatPauseUnix != 0 || s.telemetry.LastProbeUnix < pausedAt || s.telemetry.LastFreshUnix != 0 ||
+		!s.telemetry.FreshDeferred || w.nextFresh.After(time.Now()) || !w.quietSince.IsZero() || len(logs(t, fresh)) != 0 {
+		t.Fatal("heat recheck postponed the fresh check or reported new fresh evidence")
 	}
 	if rows := logs(t, s.monitor); len(rows) != 1 || rows[0][13] != "64" {
 		t.Fatal("not a full recheck", rows)

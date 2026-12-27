@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.11 beta 2"
+const appTitle = "VRAM Live 3.11 beta 3"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -89,7 +89,8 @@ func application() {
 		rollback = changes.open(api, path, updater.CanInstall(), time.Now())
 		return rollback == nil && !changes.unsafePath
 	}
-	c := controller{automatic: login, startJob: launchWorker, startLearning: launchLearning, startAutomatic: launchAutomatic, startCooling: launchCooling}
+	c := controller{login: login, startJob: launchWorker}
+	c.durationHistory = openTimingHistory()
 	err := runTray(func(kind string, id int) trayView {
 		started = true
 		if changes.view.Restarting && kind != "tick" && !(kind == "command" && id == restartUpdatesID) {

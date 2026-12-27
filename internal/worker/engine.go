@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"math/bits"
 	"os"
+	"runtime"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -41,6 +43,8 @@ type block struct {
 }
 type observation struct{ count, mask, bins, first uint32 }
 type test struct {
+	origin                 Origin
+	hostPasses             [2][4]hostTiming
 	learned                learnedPlan
 	loadedTrace            []learningTrace
 	diagnosticComplete     bool
@@ -137,34 +141,69 @@ func params(d *block, pass int) (uint32, uint32) {
 	mode := uint32(pass/2%2) | uint32(pass%2)*8 | uint32((pass/4)%3)*2
 	return seed, mode
 }
-func fill(a []uint32, d *block, pass int) {
-	seed, _ := params(d, pass)
-	if pass < 2 {
+
+// Fill disjoint host slices only. The device context stays on its original
+// thread and no CUDA call can start until the entire buffer is ready.
+func fillRange(a []uint32, offset int, seed, constant uint32, pattern bool) {
+	if pattern {
 		for i := range a {
-			a[i] = hash(uint32(i) ^ seed)
+			a[i] = hash(uint32(i+offset) ^ seed)
 		}
 		return
 	}
+	for i := range a {
+		a[i] = constant
+	}
+}
+
+func fill(a []uint32, d *block, pass int) {
+	seed, _ := params(d, pass)
 	// Replicate a per-block ID across byte lanes, with complementary values
 	// on adjacent blocks. This catches faults hidden by uniform fills.
 	v := uint32(d.index&255)*0x01010101 ^ uint32(d.index>>8)*0x01000100
 	if d.index%2 == 1 {
 		v = ^v
 	}
-	for i := range a {
-		a[i] = v
+	// At most three helpers and at least 1 MiB per job. Small buffers and
+	// single-core machines use the calling thread alone.
+	jobs := min(4, runtime.GOMAXPROCS(0), len(a)/(mib/4))
+	if jobs < 2 {
+		fillRange(a, 0, seed, v, pass < 2)
+		return
 	}
+	var done sync.WaitGroup
+	done.Add(jobs - 1)
+	for j := 1; j < jobs; j++ {
+		go func() {
+			start := len(a) * j / jobs
+			fillRange(a[start:len(a)*(j+1)/jobs], start, seed, v, pass < 2)
+			done.Done()
+		}()
+	}
+	fillRange(a[:len(a)/jobs], 0, seed, v, pass < 2)
+	done.Wait()
 }
+
 func compare(a, b []uint32) observation {
+	// Array equality checks every byte of a clean 4 KiB page with Go's
+	// optimised memory equality routine. Walk every word on a difference
+	// and always check the final partial page. Never sample or hash pages.
 	var o observation
-	for j, v := range a {
-		if z := v ^ b[j]; z != 0 {
-			if o.count == 0 {
-				o.first = uint32(j)
+	const page = 1024
+	for start := 0; start < len(a); start += page {
+		end := min(len(a), start+page)
+		if end-start == page && *(*[page]uint32)(a[start:]) == *(*[page]uint32)(b[start:]) {
+			continue
+		}
+		for j := start; j < end; j++ {
+			if z := a[j] ^ b[j]; z != 0 {
+				if o.count == 0 {
+					o.first = uint32(j)
+				}
+				o.count++
+				o.mask |= z
+				o.bins |= 1 << uint(j>>18)
 			}
-			o.count++
-			o.mask |= z
-			o.bins |= 1 << uint(j>>18)
 		}
 	}
 	return o
@@ -176,6 +215,8 @@ func order(n, i, p int) int {
 	return i
 }
 func (s *test) host(ds []*block, pass int) []observation {
+	var timings hostTiming
+	began := time.Now()
 	obs := make([]observation, len(ds))
 	for i := range ds {
 		d := ds[order(len(ds), i, pass)]
@@ -183,16 +224,37 @@ func (s *test) host(ds []*block, pass int) []observation {
 		// Give the longer read step a larger share of this sweep.
 		s.telemetry.PartPermille = 400 * i / len(ds)
 		s.check()
+		start := time.Now()
 		fill(s.a, d, pass)
+		generated := time.Now()
+		timings.fill += generated.Sub(start)
 		s.write(d.ptr, s.a)
+		timings.write += time.Since(generated)
 	}
+	startWait := time.Now()
 	time.Sleep(320 * time.Millisecond)
+	timings.wait = time.Since(startWait)
 	for i, d := range ds {
 		s.telemetry.PartPermille = 400 + 600*i/len(ds)
 		s.check()
+		start := time.Now()
 		fill(s.a, d, pass)
+		generated := time.Now()
+		timings.fill += generated.Sub(start)
 		s.read(d.ptr, s.b)
+		read := time.Now()
+		timings.read += read.Sub(generated)
 		obs[i] = compare(s.a, s.b)
+		timings.compare += time.Since(read)
+		if d.round > 1 && obs[i].count > 0 {
+			// A desktop change before the end of this sweep must not
+			// turn an observed fresh failure into a retryable interruption.
+			s.caution = true
+		}
+	}
+	if round := s.telemetry.Round; round >= 1 && round <= 2 && s.extraStart.IsZero() {
+		timings.total = time.Since(began)
+		s.hostPasses[round-1][pass] = timings
 	}
 	return obs
 }

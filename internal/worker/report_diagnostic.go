@@ -100,6 +100,8 @@ func (s *test) writeDiagnostic(h *bytes.Buffer, status string, rounds []roundSum
 	}
 	h.WriteString(`</section>`)
 	s.writeScanTemperatures(h)
+	s.writeTimings(h)
+	s.writeComparisons(h, rounds)
 	h.WriteString(`</div><footer><p><b>What this diagnostic can tell you</b> &nbsp; VRAM Live compares data written to and read from buffers it can allocate. Windows and the driver can move memory. One scan cannot test every physical location, prove stability or repair a fault.</p>
 <p><b>Session files</b> &nbsp; <code>blocks.csv</code> lists buffer checks, <code>errors.csv</code> records mismatches and <code>samples.csv</code> contains temperature samples and progress.</p></footer></main></body></html>`)
 }

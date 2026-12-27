@@ -8,9 +8,9 @@ If your games crash, textures flicker or coloured squares appear on screen, part
 
 This free Windows 11 beta supports eligible **desktop NVIDIA GeForce RTX 30 and 40 series** cards. Windows can move the memory, so games can still hit a fault.
 
-[**Download VRAM Live 3.11 beta 2 for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
+[**Download VRAM Live 3.11 beta 3 for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip) · [Illustrated setup](https://willnewcombe.github.io/vram-live/) · [Is my GPU supported?](#will-it-work-on-my-pc) · [Read my result](docs/status-guide.md)
 
-**On 3.11 beta 1 or 3.10?** Choose **Updates → Check now → Download for next launch**. When ready, close games and choose **Update and restart**. Check **Updates → Installed** for `v3.11.0-beta.2`. [Upgrading an older version?](docs/troubleshooting.md#how-do-i-upgrade)
+**On 3.11 beta 2, beta 1 or 3.10?** Choose **Updates → Check now → Download for next launch**. When ready, close games and choose **Update and restart**. Check **Updates → Installed** for `v3.11.0-beta.3`. [Upgrading an older version?](docs/troubleshooting.md#how-do-i-upgrade)
 
 I built this after OCCT found VRAM errors on my own 3090 Ti. I’d happily give up a little video memory for a better chance of finishing a game without a crash.
 
@@ -43,7 +43,7 @@ The app checks the [model, architecture and memory size](internal/worker/profile
 ## First run
 
 1. **Save your work and close games, OCCT and other GPU apps.** Keep cooling clear and stay nearby. [Upgrading?](docs/troubleshooting.md#how-do-i-upgrade) Exit the old tray app first. Leave its sign-in switch alone.
-2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.2), choose **VRAM-Live311-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
+2. [**Download the Windows ZIP**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip). On the [release page](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3), choose **VRAM-Live311-windows-amd64.zip** under **Assets**. The source code downloads are for developers.
 3. [Check the download](#check-the-download). Right-click the ZIP, choose **Extract All** and pick a permanent local folder you can write to. Open **VRAM-Live.exe** there. Keep that filename for updates and sign-in. This beta is unsigned. Windows may warn you.
 4. **Keep games closed.** The scan starts when GPU activity settles and can use up to 85% of VRAM. **Overview** shows what it’s waiting for, then overall progress and a [time estimate](docs/troubleshooting.md#how-long-until-i-can-play). Press **F1** for help. **X** hides the dashboard. Click its tray icon to reopen it.
 5. Choose **View report** for the local results. Check **Overview** for the current status. If you’re on a 3090 Ti and you already have a teal hold, you can [skip learning](#can-i-play-now).
@@ -77,7 +77,7 @@ If the GPU core reaches 80 °C during an active hold, VRAM Live pauses testing a
 
 During either hold scan, choose **Notify when ready** on **Overview** or in the tray for one silent alert at teal. Alerts leave your game in focus. Windows can hide them, so check the dashboard after long sessions. [Read the status guide](docs/status-guide.md)
 
-**After sleep**, the old hold is gone. When an automatic rescan is due, **Overview** can open once without taking focus. **Time to result** uses a previous scan from this app session to estimate the whole wait, including the wake delay and idle checks. If GPU use is high, VRAM is low or the desktop is unavailable, [Overview explains the delay](docs/status-guide.md#before-a-scan).
+**After sleep**, the old hold is gone. When an automatic rescan is due, **Overview** can open once without taking focus. **Time to result** uses the median of up to five recent scans for this GPU model, memory size and mode to estimate the whole wait, including the wake delay and idle checks. If GPU use is high, VRAM is low or the desktop is unavailable, [Overview explains the delay](docs/status-guide.md#before-a-scan).
 
 Turn off **Controls → Show dashboard after wake** to keep it in the tray. [Which scans restart?](docs/troubleshooting.md#does-the-hold-survive-sleep-or-closing-the-window)
 
@@ -86,6 +86,13 @@ Turn off **Controls → Show dashboard after wake** to keep it in the tray. [Whi
 **To leave learning mode**, use **Controls → Return to default** and then **Resume scan** for the usual test. A new launch always starts in the default mode.
 
 **Want your memory back?** Choose **Pause & release** or **Controls → Exit & release memory**. **Rescan when idle** releases the current hold immediately.
+
+## What changed in 3.11 beta 3?
+
+- **Interrupted scan?** When desktop activity interrupts an eligible automatic 3090 Ti scan, the app releases its buffers, explains the interruption and waits for four quiet readings before one fresh attempt. **Pause** cancels it.
+- **How recent is the evidence?** Overview shows separate ages for the last check inside a reservation and the last successful fresh follow-up. Missed samples wait for idle time. In the original 3090 Ti mode choose **Faults by °C** to see how often quick checks saw extra errors at different core temperatures.
+- **Did the faults move?** Choose **View report → Compare discovery scans** to compare the relative pattern with up to eight earlier local discoveries. A refused selection lists all outlying buffers. Earlier scans never select memory.
+- **How long will it take?** Timing estimates now carry across launches. CPU passes generate and compare the same data faster in simulation. The [report](docs/how-it-works.md#check-a-session) breaks down the time spent. The four CPU passes, 64 GPU sweeps, 2 GiB cap and heat limits are unchanged.
 
 ## Keep VRAM Live up to date
 
@@ -115,7 +122,7 @@ Open PowerShell in the folder containing the ZIP and run this command.
 Get-FileHash -Algorithm SHA256 .\VRAM-Live311-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.11 beta 2 checksums](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
+Compare the result with the ZIP line in the [3.11 beta 3 checksums](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. A matching hash checks file contents. The app has no publisher signature.
 
 </details>
 

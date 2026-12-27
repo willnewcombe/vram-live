@@ -105,10 +105,14 @@ func (s *test) logProbe(details *os.File, phase string, seen []uint32, words int
 	}
 	// A weak quick probe may trigger a full retry. Keep every unexpected
 	// location from that first probe even if the retry cannot reproduce it.
+	if phase == "Hold quick" {
+		s.telemetry.recordQuickCheck(core, r.unexpected)
+	}
 	s.rememberHeld(seen)
 	s.telemetry.Primary, s.telemetry.Total = r.main.matched, r.main.bins
 	s.telemetry.Secondary = r.secondaryBins()
 	s.telemetry.LastProbe = now.Format("15:04:05")
+	s.telemetry.LastProbeUnix = now.Unix()
 	s.sendStats()
 	return r
 }

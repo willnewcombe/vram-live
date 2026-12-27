@@ -22,7 +22,7 @@ func TestMain(m *testing.M) {
 }
 func fixture() (*controller, *int) {
 	n := 0
-	c := &controller{startJob: func(now time.Time) (*job, error) {
+	c := &controller{startJob: func(now time.Time, origin worker.Origin) (*job, error) {
 		n++
 		return &job{news: make(chan update, 10), done: make(chan struct{}), heartbeat: now}, nil
 	}}

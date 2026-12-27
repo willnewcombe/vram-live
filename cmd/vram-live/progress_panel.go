@@ -17,6 +17,9 @@ func (d displayState) showProgress() bool {
 
 func (d displayState) progressHero(st stateStyle) (stateStyle, string, string, string) {
 	a, v := d.Stats, d.Progress
+	if v.interruption != "" {
+		st.eyebrow = "AUTOMATIC RETRY    /    NO ACTIVE HOLD"
+	}
 	switch d.Status.code {
 	case "queued":
 		if v.wake && v.seconds > 0 {
@@ -148,6 +151,9 @@ func (p *panel) beforeScan(d displayState) {
 		case a.Idle.LoadPercent >= worker.IdleLoadLimit:
 			detail = fmt.Sprintf("We check every %d s. The scan needs %d quiet readings in a row.", worker.IdleInterval/time.Second, worker.IdleReadings)
 		}
+	}
+	if v.interruption != "" {
+		detail = v.interruption + " One fresh scan when idle."
 	}
 	if v.untilResult != "" {
 		title, value = "Time to result", v.untilResult

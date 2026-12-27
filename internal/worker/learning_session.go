@@ -132,6 +132,7 @@ func (s *test) compareLearned(details *os.File, phase string, traces []learningT
 	s.timeline.probe(now, core, extra)
 	printTo(s.monitor, "%s,%s,%d,%d,%d,%d,%d,%d,0,0,%s,%d,%d,%d,%.3f\n", stamp, phase, kept, s.learned.faulty, matched, s.learned.regions, extra, core, memory, extra, words, nativePasses, now.Sub(s.start).Seconds())
 	s.telemetry.LastProbe = now.Format("15:04:05")
+	s.telemetry.LastProbeUnix = now.Unix()
 	s.telemetry.Primary = matched
 	s.telemetry.Unexpected = extra
 	return s.learned.verify(s.held, traces)
@@ -200,13 +201,7 @@ func (s *test) pollLearned(w *watchSchedule, details, fresh *os.File) {
 		w.nextCheck = now.Add(time.Minute)
 		changed = true
 	}
-	if !now.Before(w.nextFresh) {
-		idle, _ = s.isIdle()
-		s.checkFresh(fresh, idle && w.quiet(now, 20*time.Second), false)
-		w.nextFresh = time.Now().Add(freshPeriod)
-		changed = true
-	}
-	if changed {
+	if s.pollFresh(w, fresh, time.Now()) || changed {
 		s.publishLearned()
 	}
 }

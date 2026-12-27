@@ -242,6 +242,8 @@ func (t *trayShell) event(kind string, id int) {
 		t.wakePanel.cancel()
 	}
 	t.refresh()
+	// The chart switch belongs to the dashboard, not the worker.
+	v.Display.ShowBands = t.dash.state.ShowBands && v.Display.canShowBands() && t.dash.state.Stats.Session == v.Display.Stats.Session
 	if t.dash.visible && t.dash.state != v.Display {
 		t.dash.update(v.Display)
 	}

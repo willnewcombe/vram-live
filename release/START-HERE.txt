@@ -1,8 +1,8 @@
-VRAM Live 3.11 beta 2   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.11 beta 3   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
 On 3.8 or later? Choose Updates > Check now > Download for next launch.
-Once the download is ready, close games and GPU tests. From 3.10 or
-3.11 beta 1, choose Update and restart. This releases any existing
+Once the download is ready, close games and GPU tests. On 3.10
+or later, choose Update and restart. This releases any existing
 hold and starts a new scan. In 3.8 or 3.9, exit from the tray and
 reopen the same VRAM-Live.exe once.
 
@@ -110,9 +110,18 @@ reopen the same VRAM-Live.exe once.
    keep rescans in the tray.
 
    Time to result includes the wake delay, four quiet GPU readings
-   over about six seconds and the scan. It uses a previous scan on
-   this card in the same mode since you opened the app. Without a
-   previous timing, wait for the first long check to finish.
+   over about six seconds and the scan. It uses up to five recent
+   timings for this GPU model, memory size and mode across launches.
+   On the first run, wait for the first long check to finish.
+
+   A desktop interruption during an automatic 3090 Ti scan can
+   trigger one fresh attempt when idle. Pause cancels it.
+
+   During a hold, check when the app last tested the reservation
+   and when it last sampled fresh memory. Missed samples wait for
+   idle time. On the original 3090 Ti hold, choose Faults by °C to
+   see how often extra faults appeared at each core temperature.
+   View report compares local discoveries and explains outliers.
 
    A busy GPU, low free memory or a full-screen app can delay the
    scan. Overview shows the reason and hides the time estimate until
@@ -168,7 +177,7 @@ reopen the same VRAM-Live.exe once.
    remain until you delete them.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.2/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS

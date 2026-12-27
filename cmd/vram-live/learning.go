@@ -59,9 +59,9 @@ func (c *controller) beginLearning(now time.Time) {
 	}
 	c.learnCard = worker.Stats{Model: c.stats.Model, TotalMiB: c.stats.TotalMiB, Learning: true}
 	c.stats = c.learnCard
-	c.deviceReady, c.learnOption, c.automatic = false, false, false
+	c.deviceReady, c.learnOption = false, false
 	c.notice, c.reportSession = "", ""
-	c.queue(now, 0, "Starting Learn & hold. Keep games closed.")
+	c.queue(now, 0, worker.Learn, "Starting Learn & hold. Keep games closed.")
 }
 
 func (c *controller) returnToDefault() {
@@ -70,7 +70,7 @@ func (c *controller) returnToDefault() {
 	c.due = time.Time{}
 	c.stats = worker.Stats{Model: c.learnCard.Model, TotalMiB: c.learnCard.TotalMiB, ScanOnly: c.learnCard.Model != "RTX 3090 Ti"}
 	c.learnCard = worker.Stats{}
-	c.automatic, c.deviceReady, c.readyRequested = false, false, false
+	c.deviceReady, c.readyRequested = false, false
 	c.status = update{"paused", "Default mode restored. Choose Resume scan to start."}
 	c.notice = ""
 }

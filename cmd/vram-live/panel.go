@@ -280,7 +280,14 @@ func (p *panel) overview(d displayState) {
 	}
 	p.readings(d, 223)
 	p.box(20, 321, 484, 161, 14, card)
-	if a.Learning && a.HeldMiB > 0 && len(a.Tiles) > 0 && len(a.Tiles) <= worker.HeldBlocks && a.HeldMiB == len(a.Tiles)*16 {
+	if d.Status.code == "failed" && d.CanLearn && !a.Learning {
+		p.text(39, 334, 444, 27, 16, 600, ink, left, "Why the reservation stopped")
+		p.text(39, 368, 444, 44, 14, 400, muted, wrap, "The errors did not fit the original pattern and its margins. No memory is held. Keep games closed.")
+		p.box(39, 418, 445, 1, 0, stroke)
+		p.text(39, 427, 444, 48, 13, 400, muted, wrap, "Open Discovery summary in the report to see the evidence. Learn & hold starts a separate scan from scratch.")
+	} else if d.ShowBands && d.canShowBands() {
+		p.bandChart(a)
+	} else if a.Learning && a.HeldMiB > 0 && len(a.Tiles) > 0 && len(a.Tiles) <= worker.HeldBlocks && a.HeldMiB == len(a.Tiles)*16 {
 		p.learningMap(a)
 	} else {
 		p.holdMap(d)
@@ -290,7 +297,7 @@ func (p *panel) overview(d displayState) {
 
 func (p *panel) holdMap(d displayState) {
 	a := d.Stats
-	p.text(39, 333, 205, 24, 16, 600, ink, left, "Held buffers")
+	title := "Held buffers"
 	hasMap := !a.Learning && a.HeldMiB > 0 && len(a.Tiles) == worker.HeldBlocks && d.Status.code != "cooling"
 	caption := "No active map"
 	if hasMap {
@@ -301,7 +308,17 @@ func (p *panel) holdMap(d displayState) {
 			caption = fmt.Sprintf("Buffer %d  ·  %s", a.First+i, role[a.Tiles[i]])
 		}
 	}
-	p.text(255, 333, 229, 24, 13, 400, muted, right, caption)
+	if d.canShowBands() {
+		if hasMap && p.hover >= tileHover && p.hover < tileHover+worker.HeldBlocks {
+			title = caption
+		} else if a.Total > 0 {
+			p.text(184, 333, 165, 24, 13, 500, muted, right, fmt.Sprintf("%d / %d main regions", a.Primary, a.Total))
+		}
+		p.viewSwitch("Faults by °C")
+	} else {
+		p.text(255, 333, 229, 24, 13, 400, muted, right, caption)
+	}
+	p.text(39, 333, 309, 24, 16, 600, ink, left, title)
 	for i := 0; i < worker.HeldBlocks; i++ {
 		c := 0x1e2b3f
 		if hasMap {
@@ -350,6 +367,10 @@ func (p *panel) tile(i, colour int, hover bool) {
 
 func (p *panel) overviewActions(d displayState) {
 	a := d.Stats
+	if monitoring(d.Status.code) && a.HeldMiB > 0 && a.Pairs > 0 {
+		p.monitoringFooter(d)
+		return
+	}
 	status := "No reading yet"
 	if a.LastProbe != "" {
 		status = "Last probe   " + a.LastProbe
@@ -394,7 +415,11 @@ func (p *panel) holdActions(d displayState) {
 	}
 	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, d.Status.code == "failed")
 	p.button(8, 350, 530, 154, "View report", d.Report, !d.paused() && d.Status.code != "failed")
-	p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
+	if d.Stats.HeatPaused || d.Status.code == "heat-pause" {
+		p.text(18, 575, 488, 30, 12, 600, amber, centre, fmt.Sprintf("Hold releases at %d °C core or %d °C memory if available.", worker.HoldLimitC, worker.MemoryLimitC))
+	} else {
+		p.text(18, 575, 488, 30, 12, 400, muted, centre, "Experimental   ·   Stability isn’t guaranteed. Stop if you see glitches.")
+	}
 }
 
 func readingColour(t, warning, limit, normal int) int {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/willnewcombe/vram-live/internal/desktop"
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
@@ -24,23 +25,8 @@ type job struct {
 	started, heartbeat time.Time
 }
 
-func launchWorker(now time.Time) (*job, error) {
-	return launchMode(now, "VRAM3 start\n")
-}
-func launchLearning(now time.Time) (*job, error) {
-	return launchMode(now, "VRAM3 learn\n")
-}
-func launchAutomatic(now time.Time) (*job, error) {
-	return launchMode(now, "VRAM3 automatic\n")
-}
-
-func launchCooling(now time.Time, requireMemory bool) (*job, error) {
-	if requireMemory {
-		return launchMode(now, "VRAM3 cool-memory\n")
-	}
-	return launchMode(now, "VRAM3 cool\n")
-}
-func launchMode(now time.Time, line string) (*job, error) {
+func launchWorker(now time.Time, origin worker.Origin) (*job, error) {
+	line := "VRAM3 " + string(origin) + "\n"
 	exe, e := os.Executable()
 	if e != nil {
 		return nil, e
@@ -135,23 +121,23 @@ func (w *wakeClock) sample(stamp uint64, ok bool) bool {
 }
 
 type controller struct {
+	durationHistory                                  timingHistory
+	origin                                           worker.Origin
+	login                                            bool
+	interruption                                     string
 	timings                                          [3]scanTiming
 	learnCard                                        worker.Stats
 	learnOption                                      bool
-	startLearning                                    func(time.Time) (*job, error)
-	automatic                                        bool
-	startAutomatic                                   func(time.Time) (*job, error)
 	startupHint                                      string
 	deviceReady, readyRequested                      bool
 	previewAt                                        time.Time
 	hot, warned, thermalUsed, cooling, requireMemory bool
 	lastStop                                         string
 	pauseProbes                                      int
-	startCooling                                     func(time.Time, bool) (*job, error)
 	history                                          [45]int
 	samples                                          int
 	task                                             *job
-	startJob                                         func(time.Time) (*job, error)
+	startJob                                         func(time.Time, worker.Origin) (*job, error)
 	status                                           update
 	stats                                            worker.Stats
 	reportSession                                    string
@@ -161,7 +147,21 @@ type controller struct {
 	paused, asleep, stopped, retried                 bool
 }
 
-func (c *controller) queue(now time.Time, delay time.Duration, detail string) {
+func (c *controller) queue(now time.Time, delay time.Duration, origin worker.Origin, detail string) {
+	c.origin, c.interruption = origin, ""
+	// A paused cooldown still owes the entire cooling interval. A learned
+	// session can only use its own worker, even after a wake or resume.
+	if c.cooling {
+		c.origin = worker.Cooling
+		if c.requireMemory {
+			c.origin = worker.CoolingMemory
+		}
+	} else if c.learning() {
+		c.origin = worker.Learn
+		if origin == worker.Wake {
+			c.origin = worker.LearnWake
+		}
+	}
 	c.readyRequested, c.learnOption = false, false
 	c.task.stop()
 	c.due = now.Add(delay)
@@ -171,6 +171,7 @@ func (c *controller) queue(now time.Time, delay time.Duration, detail string) {
 	}
 }
 func (c *controller) failClosed(detail string) {
+	c.interruption = ""
 	c.task.stop()
 	c.due = time.Time{}
 	c.cooling, c.hot = false, false
@@ -180,11 +181,42 @@ func (c *controller) failClosed(detail string) {
 		c.notice = "Test stopped. " + detail
 	}
 }
+
+// An interruption is terminal for the current worker. Queue one brand-new
+// scan after cleanup. The normal worker still requires four quiet readings.
+// A retry has its own origin and cannot recursively grant another retry.
+func (c *controller) desktopInterrupted(reason desktop.Reason, now time.Time) {
+	a := c.stats
+	if !reason.ValidBlock() || !c.origin.DesktopRetryAllowed() || !c.deviceReady ||
+		!c.holdProfile() || a.TotalMiB < 22912 || a.Learning || c.cooling || c.thermalUsed ||
+		c.paused || c.asleep || c.stopped || c.hot || c.retried || c.flagged || c.learnOption ||
+		(c.status.code != "scan" && c.status.code != "wait") || a.Round < 0 || a.Round > 2 ||
+		a.CoreC < 1 || worker.NearLimit(a.CoreC, a.MemoryC) || a.ExtendedSeconds != 0 || a.Pairs != 0 ||
+		a.HeatPaused || a.Pending || a.Shifted || a.Unexpected != 0 || a.Probes != 0 {
+		c.failClosed("Scan interrupted. Check the report before rescanning.")
+		return
+	}
+	summary := string(reason) + " before the scan."
+	if a.Round > 0 {
+		summary = fmt.Sprintf("%s. Round %d stopped at %02d:%02d.", reason, a.Round, a.ElapsedSeconds/60, a.ElapsedSeconds%60)
+	}
+	c.queue(now, 0, worker.DesktopRetry, "Scan interrupted. No hold. One fresh scan when idle.")
+	c.interruption = summary
+	c.notice = summary + " No hold. One retry when idle."
+}
+
 func (c *controller) accept(u update, now time.Time) {
 	if c.task == nil || c.task.stopping {
 		return
 	}
 	c.task.heartbeat = now
+	if u.code == "desktop-interruption" {
+		c.desktopInterrupted(desktop.Reason(u.detail), now)
+		return
+	}
+	if monitoring(u.code) {
+		c.interruption = ""
+	}
 	if c.status.code == "scan" && (u.code == "held" || u.code == "partial" || u.code == "learned" || u.code == "clear" || u.code == "faults") {
 		defer c.saveTiming()
 	}
@@ -278,10 +310,9 @@ func (c *controller) accept(u update, now time.Time) {
 	case "ping":
 		return
 	case "lost":
-		if !c.retried {
+		if !c.retried && c.interruption == "" {
 			c.retried = true
-			c.automatic = true
-			c.queue(now, 30*time.Second, "Hold lost. Waiting to rescan.")
+			c.queue(now, 30*time.Second, worker.HoldRecovery, "Hold lost. Waiting to rescan.")
 			c.notice = u.detail + " Close games. One automatic retry when idle."
 			return
 		}
@@ -321,7 +352,6 @@ func (c *controller) wake(now time.Time) {
 	if c.learning() && c.status.code == "failed" {
 		return
 	}
-	c.automatic = !c.learning()
 	if c.stats.ScanOnly {
 		c.task.stop()
 		c.due = time.Time{}
@@ -339,7 +369,7 @@ func (c *controller) wake(now time.Time) {
 		// A report from before sleep cannot explain the upcoming rescan.
 		c.reportSession = ""
 	}
-	c.queue(now, wakeDelay, "Woke from sleep. Waiting for the GPU.")
+	c.queue(now, wakeDelay, worker.Wake, "Woke from sleep. Waiting for the GPU.")
 	c.notice = ""
 	if previouslyFailed {
 		c.notice = "The previous scan failed. Starting a fresh check after wake when the GPU is quiet."
@@ -366,11 +396,13 @@ func (c *controller) dispatch(event string, now time.Time) {
 	case "preview":
 		c.previewAt = now.Add(previewDelay)
 	case "stop":
+		c.interruption = ""
 		c.stopped = true
 		c.task.stop()
 		c.due = time.Time{}
 		return
 	case "sleep":
+		c.interruption = ""
 		c.suspendLearning(now)
 		if !c.asleep {
 			c.sleepAt = now
@@ -395,14 +427,19 @@ func (c *controller) dispatch(event string, now time.Time) {
 		}
 		c.wake(now)
 	case "pause":
+		c.interruption = ""
 		c.paused = true
 		c.notice = ""
 		c.task.stop()
 		c.due = time.Time{}
 		c.status = update{"paused", "Paused until you resume."}
 	case "resume", "rescan", "start":
-		if event != "start" {
-			c.automatic = false
+		origin := worker.Manual
+		if event == "start" {
+			origin = worker.AppLaunch
+			if c.login {
+				origin = worker.SignIn
+			}
 		}
 		if c.cooling && event == "rescan" {
 			return
@@ -413,7 +450,7 @@ func (c *controller) dispatch(event string, now time.Time) {
 		c.paused = false
 		c.retried = false
 		if !c.asleep {
-			c.queue(now, 0, "Starting GPU checks")
+			c.queue(now, 0, origin, "Starting GPU checks")
 		}
 	case "tick":
 		// If Windows issued a suspension but missed the resume, a running
@@ -430,17 +467,16 @@ func (c *controller) dispatch(event string, now time.Time) {
 			// failure already sent and charge a retry to this same session.
 			j := c.task
 			for len(j.news) > 0 {
-				if u := <-j.news; u.code == "failed" || u.code == "thermal" || u.code == "heat-stop" {
+				if u := <-j.news; u.code == "failed" || u.code == "desktop-interruption" || u.code == "thermal" || u.code == "heat-stop" {
 					c.accept(u, now)
 				}
 			}
 			if !j.stopping {
-				if j.ended() || c.retried || c.cooling || c.stats.ScanOnly || c.learning() {
+				if j.ended() || c.retried || c.interruption != "" || c.cooling || c.stats.ScanOnly || c.learning() {
 					c.failClosed("Monitoring interrupted. Review results before rescanning.")
 				} else {
 					c.retried = true
-					c.automatic = true
-					c.queue(now, 12*time.Second, "Clock gap. Waiting for a fresh scan.")
+					c.queue(now, 12*time.Second, worker.HoldRecovery, "Clock gap. Waiting for a fresh scan.")
 					c.notice = "Monitoring interrupted. Previous evidence discarded. One automatic retry."
 				}
 			}
@@ -464,28 +500,14 @@ func (c *controller) dispatch(event string, now time.Time) {
 	}
 	if !c.paused && !c.asleep && c.task == nil && !c.due.IsZero() && !now.Before(c.due) {
 		c.due = time.Time{}
-		var j *job
-		var e error
-		if c.cooling {
-			if c.startCooling == nil {
-				c.failClosed("Cooling monitor unavailable.")
-				return
-			}
-			j, e = c.startCooling(now, c.requireMemory)
-		} else {
+		if !c.cooling {
 			c.reportSession = ""
-			if c.learning() {
-				if c.startLearning == nil {
-					c.failClosed("Learn & hold unavailable.")
-					return
-				}
-				j, e = c.startLearning(now)
-			} else if c.automatic && c.startAutomatic != nil {
-				j, e = c.startAutomatic(now)
-			} else {
-				j, e = c.startJob(now)
-			}
 		}
+		if c.startJob == nil {
+			c.failClosed("GPU worker unavailable.")
+			return
+		}
+		j, e := c.startJob(now, c.origin)
 		if e != nil {
 			c.failClosed(fmt.Sprintf("Could not start the GPU process. %v", e))
 			return

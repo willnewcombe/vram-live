@@ -1,5 +1,14 @@
 # VRAM Live changes
 
+## [3.11 beta 3](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3)
+
+- The original RTX 3090 Ti mode can retry once after desktop activity interrupts an automatic scan. Overview shows the reason and the interrupted stage. Pause cancels the retry. A stop, fault or temperature warning cannot request this retry.
+- Overview separates the most recent held check from the last successful fresh follow-up. Both hold modes catch up on a missed sample when idle. The larger automatic recheck keeps priority.
+- **Faults by °C** groups all quick checks in the current original hold by core temperature. Heat pauses show elapsed time and count.
+- Local reports include the launch trigger, earlier discovery comparisons, every outlying buffer for a refused selection, and CPU pass timings.
+- **Time to result** uses up to five matching local timings across launches. CPU data generation uses up to four threads and clean reads use whole-page comparison. Coverage, selection rules and temperature limits stay the same.
+- Tested with synthetic readings and cross-compiled for Windows x64. Actual timings and native behaviour depend on the PC.
+
 ## [3.11 beta 2](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.2)
 
 - **Time to result** includes the remaining wake delay, quiet GPU checks and estimated scan time. A busy reading hides the estimate until the GPU settles.

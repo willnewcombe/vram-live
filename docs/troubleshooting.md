@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.11 beta 2
+# Troubleshooting VRAM Live 3.11 beta 3
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -90,7 +90,7 @@ For **New errors inside hold**, the recheck needs 30 seconds below 25% GPU load 
 
 The default 3090 Ti mode normally reserves 128 buffers around a repeatable pattern. An extra failing buffer outside that range used to end the scan immediately. Since 3.5 the app can shift the range if the extra errors repeat or sit next to one that repeats, and all the evidence fits with room on both sides. The hold still uses 2 GiB. **Shifted hold** stays amber. Even if all the extra errors repeat inside those buffers, VRAM Live cannot tell where Windows will place a game's memory.
 
-A red **No valid hold** means the app has no usable hold. Check the reason on **Overview**. If the selection failed, **Discovery summary** in the report can show which chunks failed and how far apart they were. Zero full checks is expected when the first round ends before verification. Chunk numbers only make sense within the same scan. [Selection rules](how-it-works.md#what-runs-automatically)
+A red **No valid hold** means the app has no usable hold. Check the reason on **Overview**. If the selection failed, **Discovery summary** in the report lists each outlying buffer, how far it was from the main group and how often it failed. A shift requires repeatable evidence or an immediately adjacent strong failure, and the whole span must fit with both margins. Zero full checks is expected when the first round ends before verification. Chunk numbers only make sense within the same scan. [Selection rules](how-it-works.md#what-runs-automatically)
 
 ## Can I get a notification when the scan finishes?
 
@@ -131,13 +131,17 @@ Close games, OCCT, benchmarks and other GPU apps. Exit fullscreen video or prese
 
 The four marks count quiet readings before the scan. VRAM Live checks immediately, then every two seconds. With no interruptions that takes about six seconds. A windowed or background game can go unnoticed. Keep games closed once scanning begins.
 
+## Why did the scan restart?
+
+An automatic scan on the 24 GB RTX 3090 Ti can retry once if Windows reports desktop activity. A presentation, a fullscreen window, a brief focus change or an unavailable desktop can trigger the guard. The report shows the start trigger. The app releases its allocations and waits for four quiet readings before starting a fresh scan. Choose **Pause** to cancel. A second interruption stops it. This retry never applies to a manual scan, Learn & hold, Scan only, heat recovery or a failed memory test.
+
 ## How long until I can play?
 
 **Overview → Overall progress** covers the whole scan. **Scan only** runs one round of 68 sweeps. A hold scan has three steps on one bar. It looks for errors, tests fresh memory alongside any suspect buffers, then checks those buffers on their own. The separate 60-minute check on the 3090 Ti is optional.
 
-**Time to result** uses the last comparable scan in this app session. After sleep, it adds the remaining wake delay and the time to finish four quiet readings. For example, if the last scan took 2 min 11 s, the initial estimate is about 2 min 30 s with a 12-second delay and six seconds of checks. A busy GPU, low memory or an unavailable desktop can extend the wait. The estimate disappears while a check is blocked.
+**Time to result** uses the median of up to five comparable scans across launches. After sleep, it adds the remaining wake delay and the time to finish four quiet readings. For example, if the typical scan took 2 min 11 s, the initial estimate is about 2 min 30 s with a 12-second delay and six seconds of checks. A busy GPU, low memory or an unavailable desktop can extend the wait. The estimate disappears while a check is blocked.
 
-**Estimating time** is normal until the first long check finishes. VRAM Live uses this scan’s progress and can reuse timings from a completed scan with the same GPU model, memory size and mode. Different steps take different amounts of time, so the estimate can change. Exiting the tray app clears the timing history.
+**Estimating time** is normal until the first long check finishes. VRAM Live uses this scan’s progress and can reuse timings from a completed scan with the same GPU model, memory size and mode. Different steps take different amounts of time, so the estimate can change. To reset saved estimates, exit the tray app and delete only `%LOCALAPPDATA%\VRAM-Live\scan-timings.json`.
 
 For either hold mode, **wait for teal**. Choose **Notify when ready** on **Overview** and check the [result](status-guide.md) before playing, even if the estimate has run out.
 
@@ -161,19 +165,19 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
-**On 3.8 or later, including 3.11 beta 1?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
+**On 3.8 or later, including 3.11 beta 2?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
 
 | Installed version | What to do when ready |
 | --- | --- |
 | **3.8 or 3.9** | Right-click the tray icon and exit to install. Reopen the same `VRAM-Live.exe` once. **X** only hides the dashboard. |
 | **3.10 or later** | Choose **Update and restart** to install now and reopen VRAM Live in place. To install later, leave the update queued until you exit. |
 
-Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for `v3.11.0-beta.2`. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
+Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for `v3.11.0-beta.3`. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
 
-**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. Both 3.11 betas use the same ZIP filename, so check the new download against the beta 2 checksums.
+**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. All 3.11 betas use the same ZIP filename, so check the new download against the beta 3 checksums.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.2/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 

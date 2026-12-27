@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.11 beta 2 | Session report</title><style>`
+<title>VRAM Live 3.11 beta 3 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,7 +29,7 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.11 beta 2</small></div>`
+</svg>VRAM Live <small>3.11 beta 3</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
@@ -66,7 +66,7 @@ type roundSummary struct {
 func (s *test) report(status string) {
 	var h, csv bytes.Buffer
 	var rounds []roundSummary
-	csv.WriteString("round,index,checked,failed,incorrect_words,xor_hex,one_MiB_bins_hex,selected,role\n")
+	csv.WriteString(blockColumns + "\n")
 	for _, ds := range s.history {
 		if len(ds) == 0 {
 			continue
@@ -98,8 +98,8 @@ func (s *test) report(status string) {
 	if !s.telemetry.ScanOnly && !s.telemetry.Learning {
 		model = "RTX 3090 Ti"
 	}
-	printTo(&h, `<div class="stamp"><b>Session snapshot &nbsp; · &nbsp; %s</b>%s &nbsp; / &nbsp; Started %s</div></header>`,
-		time.Now().Format("02 Jan 2006, 15:04:05 Z07:00"), html.EscapeString(model), s.start.Format("02 Jan 2006, 15:04:05 Z07:00"))
+	printTo(&h, `<div class="stamp"><b>Session snapshot &nbsp; · &nbsp; %s</b>%s &nbsp; / &nbsp; Started %s<br>Trigger · %s</div></header>`,
+		time.Now().Format("02 Jan 2006, 15:04:05 Z07:00"), html.EscapeString(model), s.start.Format("02 Jan 2006, 15:04:05 Z07:00"), html.EscapeString(s.origin.label()))
 	if s.telemetry.ScanOnly {
 		s.writeDiagnostic(&h, status, rounds)
 	} else if s.telemetry.Learning {
@@ -141,8 +141,11 @@ func (s *test) writeHoldReport(h *bytes.Buffer, status string, rounds []roundSum
 	h.WriteString(`<div class="grid">`)
 	writeTrends(h, probes)
 	s.writeHeldMap(h)
+	s.telemetry.writeBands(h)
 	s.writeAssessment(h)
 	s.timeline.writeFresh(h, samples, rounds)
+	s.writeTimings(h)
+	s.writeComparisons(h, rounds)
 	for _, r := range rounds {
 		r.writeMap(h)
 	}
@@ -285,6 +288,7 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 	}
 	printTo(h, `<div><dt>Periodic probes</dt><dd>%d</dd></div></dl>`, s.liveProbes)
 	s.writeHeatSummary(h)
+	s.writeCheckTimes(h)
 	if ended {
 		h.WriteString(`<p class="meta"><strong>Historical snapshot.</strong> This session ended and released all its allocations. The readings and maps below describe that session only.</p>`)
 	} else {
