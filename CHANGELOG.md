@@ -1,5 +1,12 @@
 # VRAM Live changes
 
+## [3.13](https://github.com/willnewcombe/vram-live/releases/tag/v3.13.0)
+
+- The original RTX 3090 Ti mode retains the same 128 buffers whenever the standard or shifted selection fits. If only the width fails, it can now keep the smallest complete range with four spare buffers at each end, up to 160 buffers (2.5 GiB). This happens once during discovery. It never grows a live hold.
+- **Expanded hold** shows the exact size in MiB and every selected buffer on the map. Like a shifted hold, it stays amber and unverified. Stop GPU work. Weak outlying evidence, insufficient room for the guards, inadequate fresh coverage or a fresh error can still stop the session.
+- Local reports group discovery sweeps by GPU core temperature in all modes. The original mode also shows where extra faults occurred in discovery and during quick checks, with separate totals for the two kinds of test. Temperature and load may change together.
+- Learn & hold, startup, wake behaviour, heat limits and fresh verification requirements remain unchanged. Tested in simulation and cross-compiled for Windows x64. Expanded holds still need testing on real hardware.
+
 ## [3.12](https://github.com/willnewcombe/vram-live/releases/tag/v3.12.0)
 
 - Version numbers now appear without a beta label. Older installations may still show the old label during this update. Both hold modes remain experimental.

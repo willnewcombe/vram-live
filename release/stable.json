@@ -4,13 +4,13 @@
   "repository": "https://github.com/willnewcombe/vram-live",
   "description": "Windows 11 app that tries to keep games away from faulty VRAM on supported desktop NVIDIA GeForce RTX 30 and 40 series cards. Learn & hold finds repeatable faults, reserves suspect allocations and tests the remaining sample.",
   "release": {
-    "tag": "v3.12.0",
+    "tag": "v3.13.0",
     "prerelease": false,
-    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.12.0",
-    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip",
-    "zip_sha256": "b96084aa0b0a7f7ba4d99bb6e6f45d0a7b36bdc1d7e153e1c7844dc706fc6967",
+    "page": "https://github.com/willnewcombe/vram-live/releases/tag/v3.13.0",
+    "windows_zip": "https://github.com/willnewcombe/vram-live/releases/download/v3.13.0/VRAM-Live313-windows-amd64.zip",
+    "zip_sha256": "0cb6565363772a804e23b17684dbebd7a5739e56858a42e1220ef1130a3dbc00",
     "executable": "VRAM-Live.exe",
-    "exe_sha256": "095e01d60d635116d671e6cf568f4b46d46546d5d0f00d94a18d5fb45341063f",
+    "exe_sha256": "53ac314f6e02741aacfec9bc923f199eb84586a7b66e7dfc31c9317b49ef913d",
     "code_signed": false,
     "published": true
   },
@@ -31,7 +31,7 @@
       "8.9"
     ]
   },
-  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.12.0/docs/status-guide.md",
+  "status_guide": "https://github.com/willnewcombe/vram-live/blob/v3.13.0/docs/status-guide.md",
   "behaviour": {
     "scan_on_launch_when_idle": true,
     "uploads_diagnostics": false,
@@ -121,7 +121,6 @@
       "minimum_shifted_margin_mib_per_side": 64,
       "scan_on_detected_wake_unless_paused": true,
       "minimum_free_mib_to_start": 22912,
-      "held_mib_excluding_overhead": 2048,
       "thermal_recovery": {
         "after": "Eligible heat stop with allocations released",
         "attempts": 1,
@@ -148,7 +147,13 @@
         ],
         "quiet_readings": 4,
         "reuse_evidence": false
-      }
+      },
+      "default_held_mib_excluding_overhead": 2048,
+      "maximum_held_mib_excluding_overhead": 2560,
+      "expanded_hold": "Original mode only. If a shift cannot fit within 2 GiB, use the smallest complete range with both margins in 16 MiB steps, only at discovery. Remains amber and unverified. Never enlarge after selection.",
+      "minimum_fresh_sample_percent_of_discovery": 90,
+      "minimum_fresh_sample_mib": 18432,
+      "expanded_hold_tested_on_physical_gpu": false
     },
     "learn_and_hold": {
       "gpu": "All eligible desktop cards, including the RTX 3090 Ti",
@@ -210,9 +215,9 @@
       "previous_discoveries": 8,
       "comparison_only": true,
       "cpu_pass_timings": true,
-      "quick_checks_by_core_temperature": "Original hold only",
+      "quick_checks_by_core_temperature": "Original mode only. Extra faults by relative buffer position and frequency below and above the 70 °C band boundary. For comparison only.",
       "fault_classification": true,
-      "discovery_temperature": "GPU sweeps by core temperature for learning and one-off tests",
+      "discovery_temperature": "Completed GPU sweeps by core temperature in all modes. Original mode also shows outlying buffers by temperature.",
       "recurrence": "Count comparable discoveries in the latest 24 prior folders and display up to eight. No saved addresses reused."
     },
     "fresh_follow_up": {

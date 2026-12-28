@@ -7,7 +7,10 @@ import (
 
 // All positions count 16 MiB allocations made in *this* discovery round.
 // There is no device address or previous session index in this plan.
+// HeldBlocks is the original reservation. Only a shifted, unverified
+// selection in the default RTX 3090 Ti mode may exceed this size.
 const HeldBlocks = 128
+const MaxOriginalBlocks = 160
 const before = 28
 const active = "Both patterns repeated"
 const diagnostic = "Second region reserved, match incomplete"
@@ -70,6 +73,10 @@ func discoveryAnchor(ds []*block) (int, int) {
 }
 
 func derivePlan(ds []*block) (plan, error) {
+	return derivePlanWithin(ds, MaxOriginalBlocks)
+}
+
+func derivePlanWithin(ds []*block, limit int) (plan, error) {
 	for i, d := range ds {
 		if !d.validDiscovery() || d.index != i || d.kept {
 			return plan{}, fmt.Errorf("Invalid discovery evidence at chunk %d", i)
@@ -79,15 +86,20 @@ func derivePlan(ds []*block) (plan, error) {
 	if strong < 3 {
 		return plan{}, fmt.Errorf("Only %d of 3 required repeatable buffers in the main group. Review the report", strong)
 	}
-	return fitPlan(ds, anchor, len(ds))
+	return fitPlan(ds, anchor, len(ds), limit)
 }
 
 // A shift is a diagnostic fallback only. It must be justified by a repeatable
 // outer failure. Keep every failure, including a weak neighbouring chunk,
-// plus the predicted second window. Never widen the allocation budget.
+// plus the predicted second window. Never resize after discovery.
 const edgeGuard = 4
 
-func (p plan) shifted() bool  { return p.first != p.anchor-before }
+func (p plan) count() int    { return p.last - p.first + 1 }
+func (p plan) shifted() bool { return p.first != p.anchor-before || p.count() != HeldBlocks }
+func (p plan) matchesSize(n int) bool {
+	return n >= HeldBlocks && n <= MaxOriginalBlocks && p.first >= 0 &&
+		p.first <= maxBlocks-n && p.last == p.first+n-1
+}
 func (d *block) strong() bool { return d.hits >= 16 && d.errors >= 32 }
 
 func isolated(ds []*block, k int) bool {
@@ -96,9 +108,9 @@ func isolated(ds []*block, k int) bool {
 
 // ds contains validated, consecutive discovery entries, either the whole
 // discovery or its retained portion when rechecking the choice during probes.
-func fitPlan(ds []*block, anchor, count int) (plan, error) {
+func fitPlan(ds []*block, anchor, count, limit int) (plan, error) {
 	p := plan{first: anchor - before, last: anchor - before + HeldBlocks - 1, anchor: anchor}
-	if p.first < 0 || p.last >= count || HeldBlocks > holdLimit {
+	if p.first < 0 || p.last >= count || count > maxBlocks || limit < HeldBlocks || limit > MaxOriginalBlocks {
 		return plan{}, fmt.Errorf("Cannot cover both ranges with the required margin")
 	}
 	lo, hi := anchor, anchor+56
@@ -122,12 +134,16 @@ func fitPlan(ds []*block, anchor, count int) (plan, error) {
 	if lo >= p.first && hi <= p.last {
 		return p, nil
 	}
-	slack := HeldBlocks - (hi - lo + 1)
-	if slack < 2*edgeGuard {
-		return plan{}, fmt.Errorf("Errors outside the planned hold need %d buffers with margins. Only %d fit in 2 GiB", hi-lo+1+2*edgeGuard, HeldBlocks)
+	// Keep the old centring (including odd slack) whenever 2 GiB fits.
+	// Only the former width refusal can grow. Do not trim either guard,
+	// drop quiet buffers in the span, or widen to rescue an edge refusal.
+	span := hi - lo + 1
+	width := max(HeldBlocks, span+2*edgeGuard)
+	if width > limit {
+		return plan{}, fmt.Errorf("Errors outside the planned hold need %d buffers with margins. Only %d fit in %g GiB", width, limit, float64(limit*size)/(1024*mib))
 	}
-	p.first = lo - slack/2
-	p.last = p.first + HeldBlocks - 1
+	p.first = lo - (width-span)/2
+	p.last = p.first + width - 1
 	if p.first < 0 || p.last >= count || lo < p.first+edgeGuard || hi > p.last-edgeGuard {
 		return plan{}, fmt.Errorf("Cannot cover the extra errors with both margins. No hold")
 	}
@@ -161,8 +177,7 @@ func (r checkResult) overlaps(q checkResult) bool {
 }
 func (r checkResult) valid() bool { return r.outside == 0 && r.main.credible() }
 func assess(p plan, ds []*block, seen []uint32) checkResult {
-	if len(ds) != HeldBlocks || len(seen) != len(ds) || p.first < 0 || p.first >= maxBlocks || p.anchor < p.first || p.anchor > p.last-56 ||
-		p.last != p.first+HeldBlocks-1 || p.last >= maxBlocks {
+	if !p.matchesSize(len(ds)) || len(seen) != len(ds) || p.anchor < p.first || p.anchor > p.last-56 {
 		return checkResult{outside: 1}
 	}
 	var r checkResult
@@ -195,9 +210,15 @@ func assess(p plan, ds []*block, seen []uint32) checkResult {
 	}
 	if r.outside == 0 {
 		// A malformed window must never be accepted as a new selection.
-		expected, err := fitPlan(ds, p.anchor, maxBlocks)
+		expected, err := fitPlan(ds, p.anchor, maxBlocks, MaxOriginalBlocks)
 		if err != nil || expected != p {
 			r.outside++
+		}
+		if len(ds) > HeldBlocks {
+			anchor, strong := discoveryAnchor(ds)
+			if anchor+p.first != p.anchor || strong < 3 {
+				r.outside++
+			}
 		}
 	}
 	return r

@@ -142,13 +142,13 @@ func TestFeedVersions(t *testing.T) {
 	// Older clients derive the ZIP name from numeric major and minor
 	// components. Keep the two-digit minor discoverable.
 	release := Release{Tag: CurrentTag}
-	if release.zipName() != "VRAM-Live312-windows-amd64.zip" {
+	if release.zipName() != "VRAM-Live313-windows-amd64.zip" {
 		t.Fatal("wrong archive name", release.zipName())
 	}
 	for _, tc := range []struct{ from, to string }{
 		{"v3.8.0-beta.1", release.Tag}, {"v3.9.0-beta.1", release.Tag}, {"v3.10.0-beta.1", release.Tag},
 		{"v3.11.0-beta.1", release.Tag}, {"v3.11.0-beta.2", release.Tag}, {"v3.11.0-beta.3", release.Tag},
-		{"v3.12.0-beta.1", release.Tag}, {"v3.12.0-beta.99999", release.Tag},
+		{"v3.12.0", release.Tag}, {"v3.12.0-beta.1", release.Tag}, {"v3.12.0-beta.99999", release.Tag},
 		{"v3.9.0", "v3.10.0"}, {"v3.8.9", "v3.8.10"},
 		{"v3.8.0-beta.9", "v3.8.1"}, {"v3.99.0", "v4.0.0"},
 	} {
@@ -358,7 +358,7 @@ func TestCurrentFeed(t *testing.T) {
 // clients use their original feed and have separate upgrade tests.
 func smokeRelease(t *testing.T, client *http.Client, want Release) {
 	t.Helper()
-	for _, previous := range []string{"v3.12.0-beta.1", "v3.11.0-beta.3", "v3.11.0-beta.2", "v3.11.0-beta.1", "v3.10.0-beta.1", "v3.9.0-beta.1", "v3.8.0-beta.1"} {
+	for _, previous := range []string{"v3.12.0", "v3.12.0-beta.1", "v3.11.0-beta.3", "v3.11.0-beta.2", "v3.11.0-beta.1", "v3.10.0-beta.1", "v3.9.0-beta.1", "v3.8.0-beta.1"} {
 		got, err := checkFeed(context.Background(), client, previous)
 		if err != nil || got != want {
 			t.Fatal("release not available or differs from checkout", previous, got.Tag, err)

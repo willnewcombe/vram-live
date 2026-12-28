@@ -42,13 +42,17 @@ func (s *test) writeDiscovery(h *bytes.Buffer, r roundSummary) {
 		writeRefusal(h, r.blocks)
 	}
 	p := s.selection
-	if s.selectionFailed && span > HeldBlocks-2*edgeGuard {
-		printTo(h, `<p><strong class="mismatch">A shifted range needs %d spare buffers at each end.</strong> The fixed limit of %d buffers (%d MiB) leaves room for a span of at most %d buffers.</p>`, edgeGuard, HeldBlocks, HeldBlocks*size/mib, HeldBlocks-2*edgeGuard)
-	} else if len(s.held) == HeldBlocks && p.last == p.first+HeldBlocks-1 {
+	if s.selectionFailed && span > MaxOriginalBlocks-2*edgeGuard {
+		printTo(h, `<p><strong class="mismatch">A shifted range needs %d spare buffers at each end.</strong> The limit of %d buffers (%d MiB) leaves room for a span of at most %d buffers.</p>`, edgeGuard, MaxOriginalBlocks, MaxOriginalBlocks*size/mib, MaxOriginalBlocks-2*edgeGuard)
+	} else if p.matchesSize(len(s.held)) {
 		if p.shifted() {
 			original := p.anchor - before
 			printTo(h, `<p>Original range <strong>%d to %d</strong> &nbsp; · &nbsp; Adjusted range <strong>%d to %d</strong></p>`, original, original+HeldBlocks-1, p.first, p.last)
-			h.WriteString(`<p><strong class="unexpected">Shifted hold</strong> &nbsp; VRAM Live moved the selection to include every affected buffer within 2 GiB. Errors outside the two expected patterns keep this session unverified.</p>`)
+			if p.count() > HeldBlocks {
+				printTo(h, `<p><strong class="unexpected">Expanded hold</strong> &nbsp; The usual 2 GiB was too small. Allowing %d buffers at each end needed %d buffers (%d MiB), an extra %d MiB. This selection stays unverified even after clean fresh checks. Stop GPU work.</p>`, edgeGuard, p.count(), p.count()*size/mib, (p.count()-HeldBlocks)*size/mib)
+			} else {
+				h.WriteString(`<p><strong class="unexpected">Shifted hold</strong> &nbsp; VRAM Live moved the selection to include every affected buffer within 2 GiB. Errors outside the two expected patterns keep this session unverified.</p>`)
+			}
 		} else {
 			printTo(h, `<p>Selected range <strong>%d to %d</strong></p>`, p.first, p.last)
 		}
@@ -119,7 +123,7 @@ func recentProbes(dir string) []probeRecord {
 				continue
 			}
 			v, err := strconv.Atoi(a[i])
-			if err != nil || v < 0 || v > HeldBlocks*16 {
+			if err != nil || v < 0 || v > MaxOriginalBlocks*16 {
 				ok = false
 				break
 			}
@@ -307,6 +311,7 @@ func writeChart(h *bytes.Buffer, points []probeRecord) {
 // the bounded charts. These counters are observational and never drive the GPU.
 type reportTimeline struct {
 	discoveryTemps                        [4]sweepBand
+	quickPositions                        [MaxOriginalBlocks]bandCounts
 	comparisons                           *priorScans
 	lastReading                           time.Time
 	peakCore, peakMemory                  int

@@ -29,6 +29,10 @@ type displayState struct {
 
 type stateStyle struct{ colour, caption, eyebrow, heading string }
 
+func expandedHold(a worker.Stats) bool {
+	return a.OriginalHoldSize() && a.HeldMiB > worker.HeldBlocks*16
+}
+
 func style(code string) stateStyle {
 	switch code {
 	case "learned":
@@ -117,7 +121,7 @@ func (d displayState) visualCode() string {
 	case "learned":
 		return "failed"
 	case "held", "partial":
-		if d.Stats.HeldMiB != worker.HeldBlocks*16 {
+		if !d.Stats.OriginalHoldSize() {
 			return "queued"
 		}
 		if d.Stats.Unexpected > 0 || d.Stats.Pending || d.Stats.Shifted {
@@ -142,7 +146,17 @@ func (d displayState) stateStyle() stateStyle {
 	if d.scanOnly() {
 		return d.resultStyle(d.visualCode())
 	}
-	return style(d.visualCode())
+	code := d.visualCode()
+	st := style(code)
+	if code == "unverified" && d.Stats.Shifted {
+		st.heading = "Shifted hold"
+		if expandedHold(d.Stats) {
+			st.heading = "Expanded hold"
+			st.eyebrow = "VRAM RESERVED    /    UNVERIFIED"
+			st.caption = "Expanded hold · stop GPU work"
+		}
+	}
+	return st
 }
 
 func (c *controller) canCheck() bool {
@@ -219,11 +233,11 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 	if d.scanOnly() {
 		return d.diagnosticHero(code)
 	}
-	st, body = style(code), d.Status.detail
+	st, body = d.stateStyle(), d.Status.detail
 	a := d.Stats
 	if a.HeldMiB > 0 {
 		number, unit = fmt.Sprintf("%.1f", float64(a.HeldMiB)/1024), "GiB held"
-		if a.Learning {
+		if a.Learning || expandedHold(a) {
 			number, unit = fmt.Sprint(a.HeldMiB), "MiB held"
 		}
 	}
@@ -238,14 +252,18 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 		body = fmt.Sprintf("Stop GPU work. Checks resume after %d s at %d °C core or cooler and below %d °C memory if available.", worker.HoldCoolInterval/time.Second, worker.HoldResumeC, worker.MemoryWarningC)
 	case "heat-recheck":
 		body = "Stop GPU work. VRAM Live is checking the same buffers again. Wait for a teal result."
+		if expandedHold(a) {
+			body = "Stop GPU work. We’re checking the same buffers again. This expanded hold stays unverified."
+		}
 	case "hot":
 		body = fmt.Sprintf("Stop GPU work and let the card cool. Testing stops at %d °C core or %d °C memory.", worker.CoreLimitC, worker.MemoryLimitC)
 		if monitoring(d.Status.code) {
 			body = fmt.Sprintf("Stop GPU work. Testing pauses at %d °C core. The hold ends at %d °C core or %d °C memory.", worker.CoreLimitC, worker.HoldLimitC, worker.MemoryLimitC)
 		}
 	case "unverified":
-		if a.Shifted {
-			st.heading = "Shifted hold"
+		if expandedHold(a) {
+			body = fmt.Sprintf("Stop GPU work. Extra faults and their margins needed %d MiB more than 2 GiB. This hold stays unverified.", a.HeldMiB-worker.HeldBlocks*16)
+		} else if a.Shifted {
 			body = "Stop GPU work. Extra errors changed which 2 GiB we kept. This hold remains unverified."
 		} else if a.Pending || d.Status.code != "unverified" {
 			body = "Stop GPU work. The memory stays reserved while VRAM Live waits to recheck it when idle."

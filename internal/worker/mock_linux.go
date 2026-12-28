@@ -35,7 +35,7 @@ func (g *board) free(p uintptr) {
 	}
 	// The first free from a large batch separates discovery from the
 	// fresh allocation. The earlier one-buffer self-check does not count.
-	if g.learningCard() && len(g.m) > 100 {
+	if (g.learningCard() || g.expandedCase()) && len(g.m) > 100 {
 		g.round = 1
 	}
 	delete(g.m, p)
@@ -64,13 +64,19 @@ func (g *board) read(p uintptr, a []uint32) {
 	copy(a, g.m[p])
 }
 func (g *board) learningCard() bool { return strings.HasPrefix(g.cfg, "learn-") }
+func (g *board) expandedCase() bool { return strings.HasPrefix(g.cfg, "expanded-") }
 
 func (g *board) mem() (uint64, uint64) {
 	total := 24576
 	if g.cfg == "scanonly" || g.learningCard() {
 		total = 8192
 	}
-	return uint64(total-1024-16*len(g.m)) * mib, uint64(total) * mib
+	free := total - 1024 - 16*len(g.m)
+	if g.cfg == "expanded-short" && g.round > 0 {
+		// A competing app leaves room for only 1,174 fresh buffers.
+		free -= 640
+	}
+	return uint64(free) * mib, uint64(total) * mib
 }
 func (g *board) profile() (Stats, error) {
 	_, total := g.mem()
@@ -110,6 +116,15 @@ func (g *board) close() {
 	}
 }
 func (g *board) change(p uintptr) {
+	if g.expandedCase() {
+		// Main and secondary patterns keep matching, even if the
+		// outlier that triggered expansion goes quiet after discovery.
+		if p == 374 || p == 377 || p == 380 || p == 428 ||
+			g.cfg == "expanded-limit" && p == 374+151 {
+			g.m[p][42] ^= 1
+		}
+		return
+	}
 	if g.learningCard() {
 		// From 319 discovery buffers, one isolated fault retains 17.
 		// A second, distant fault reaches the sample cap of 31.
@@ -183,7 +198,13 @@ func (g *board) dispatch(p uintptr, slot int, seed, mode, verify uint32) {
 	}
 	if verify == 0 {
 		g.change(p)
-		if p == 700 && (g.cfg == "escaped" || g.cfg == "shiftedescape") && g.round > 0 {
+		if p == 374+120 && g.expandedCase() && g.cfg != "expanded-limit" && g.round == 0 && mode&9 == 0 {
+			// Two bad words in every fourth GPU sweep, right at the
+			// minimum strong evidence of 16 hits and 32 bad words.
+			a[15] ^= 1
+			a[16] ^= 1
+		}
+		if p == 700 && (g.cfg == "escaped" || g.cfg == "shiftedescape" || g.cfg == "expanded-fresh") && g.round > 0 {
 			a[12] ^= 1
 		}
 		// Block 438 first fails when the selected buffers are probed alone.

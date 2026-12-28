@@ -43,7 +43,7 @@ func (c *controller) canRequestReady() bool {
 	case "wait", "queued":
 		return true
 	case "scan":
-		return c.stats.Round <= 2 && !strings.HasPrefix(c.status.detail, "Extended") && !strings.HasPrefix(c.status.detail, "Preparing the extended")
+		return !expandedHold(c.stats) && c.stats.Round <= 2 && !strings.HasPrefix(c.status.detail, "Extended") && !strings.HasPrefix(c.status.detail, "Preparing the extended")
 	}
 	return false
 }

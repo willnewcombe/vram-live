@@ -136,9 +136,12 @@ func (s *test) waitForIdle() {
 }
 
 func (s *test) mode() (string, string) {
-	if s.unverified {
+	if s.unverified || len(s.held) > HeldBlocks {
 		if s.recheckResult != "" {
 			return "unverified", s.recheckResult
+		}
+		if len(s.held) > HeldBlocks {
+			return "unverified", fmt.Sprintf("Expanded hold. %d MiB reserved. Stop GPU work and review the report.", len(s.held)*16)
 		}
 		if len(s.held) == HeldBlocks && s.selection.shifted() {
 			return "unverified", "Shifted hold. Stop GPU work and review the report."

@@ -19,7 +19,7 @@ const reportHeader = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRAM Live 3.12 | Session report</title><style>`
+<title>VRAM Live 3.13 | Session report</title><style>`
 
 const reportBrand = `</style></head><body><main>
 <header><div class="brand">
@@ -29,7 +29,7 @@ const reportBrand = `</style></head><body><main>
 <path d="M10 4v24m4-24v24m4-24v24m4-24v24M4 10h24M4 14h24M4 18h24M4 22h24" stroke="url(#chip)" stroke-width="2"/>
 <rect x="7" y="7" width="18" height="18" rx="3" fill="url(#chip)"/>
 <path d="M10 11h4l2.1 6 2.5-6h3.8L18 21.5h-4Z" fill="#0b2140"/>
-</svg>VRAM Live <small>3.12</small></div>`
+</svg>VRAM Live <small>3.13</small></div>`
 
 const reportFooter = `</div>
 <footer><p><b>What this test can tell you</b> &nbsp; The map follows allocation order. Windows and the driver can move buffers. Matching patterns cannot establish physical isolation, game stability or freedom from silent corruption. Closing the worker releases the allocations. External tests such as OCCT are separate.</p>
@@ -146,6 +146,7 @@ func (s *test) writeHoldReport(h *bytes.Buffer, status string, rounds []roundSum
 	s.writeAssessment(h)
 	s.timeline.writeFresh(h, samples, rounds)
 	s.writeTimings(h)
+	s.writeQuickPositions(h)
 	s.writeComparisons(h, rounds)
 	for _, r := range rounds {
 		r.writeMap(h)
@@ -186,7 +187,8 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 	thermal := ended && (strings.HasPrefix(status, "GPU core reached ") || strings.HasPrefix(status, "VRAM reached "))
 	heatTitle, heatAdvice := s.heatSnapshot()
 	hot := NearLimit(s.telemetry.CoreC, s.telemetry.MemoryC)
-	degraded := s.unverified || s.decision.mode == unverified || s.telemetry.Unexpected > 0 || s.telemetry.Pending
+	expanded := len(s.held) > HeldBlocks
+	degraded := expanded || s.unverified || s.decision.mode == unverified || s.telemetry.Unexpected > 0 || s.telemetry.Pending
 	colour, state, headline := "scan", "Verifying", "Verification in progress"
 	switch {
 	case thermal:
@@ -204,6 +206,8 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 		status = ""
 	case weak:
 		colour, state, headline = "warn", "Degraded · stop GPU work", "Main pattern changed"
+	case expanded:
+		colour, state, headline = "warn", "Unverified · stop GPU work", "Expanded hold"
 	case degraded:
 		colour, state, headline = "warn", "Degraded · stop GPU work", "Unexpected faults inside the hold"
 	case hot:
@@ -301,7 +305,7 @@ func (s *test) writeOverview(h *bytes.Buffer, status string, failedFresh, weak b
 
 func (s *test) writeHeldMap(h *bytes.Buffer) {
 	h.WriteString(`<section><div class="title"><h2>Selected allocations</h2>`)
-	if len(s.held) != HeldBlocks {
+	if !s.selection.matchesSize(len(s.held)) {
 		h.WriteString(`</div><p class="empty">No complete set of buffers was selected.</p></section>`)
 		return
 	}

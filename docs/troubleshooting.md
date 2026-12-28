@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.12
+# Troubleshooting VRAM Live 3.13
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -38,7 +38,7 @@ Two tests may receive different allocations, write different patterns or spend d
 
 If you chose **Scan only**, the test always releases its memory. Close games and GPU tests before choosing **Controls → Learn & hold** or using the tray menu. This starts over with new allocations.
 
-The option appears after **Errors detected** in a completed Scan only test. On the 24 GB RTX 3090 Ti, you can also choose it after the default scan finds errors it cannot fit to the original pattern, or while a **Partial match**, **Both patterns matched** or **Shifted hold** is active. **Switching releases your current hold.** Keep a working hold if you want to continue that session.
+The option appears after **Errors detected** in a completed Scan only test. On the 24 GB RTX 3090 Ti, you can also choose it after the default scan finds errors it cannot fit to the original pattern, or while a **Partial match**, **Both patterns matched**, **Shifted hold** or **Expanded hold** is active. **Switching releases your current hold.** Keep a working hold if you want to continue that session.
 
 If the scan was clean, interrupted or stopped by heat, or if errors appeared in fresh memory, read the report. The app cannot use these results to start learning. Avoid rescanning just to force a match.
 
@@ -58,7 +58,7 @@ The [matching rules](how-it-works.md#automatic-fault-pattern-learning) explain t
 
 ## Why did the size of my hold change?
 
-The size depends on the current discovery sample and how spread out the errors are. On an RTX 4060, one affected buffer normally leads to a 272 MiB reservation, including the margin. Two separate groups can need more. VRAM Live uses at most a tenth of the tested sample, rounded down to 16 MiB buffers and capped at 2 GiB. If even one observed error or required neighbour would be left out, the attempt stops. The [sizing examples](how-it-works.md#what-counts-as-a-pattern) show how this works. The original RTX 3090 Ti hold still keeps 2 GiB.
+The size depends on the current discovery sample and how spread out the errors are. On an RTX 4060, one affected buffer normally leads to a 272 MiB reservation, including the margin. Two separate groups can need more. VRAM Live uses at most a tenth of the tested sample, rounded down to 16 MiB buffers and capped at 2 GiB. If even one observed error or required neighbour would be left out, the attempt stops. The [sizing examples](how-it-works.md#what-counts-as-a-pattern) show how this works. The [original RTX 3090 Ti mode](#why-did-selection-stop-or-move) normally keeps 2 GiB and can expand to 2.5 GiB for a wider pattern.
 
 ## Will it remember the bad areas next time?
 
@@ -91,6 +91,7 @@ Stop GPU work and read **Overview**. All modes can show a temperature warning. B
 | **Near temperature limit** | Let the card cool. The app warns at 78 °C core or 92 °C memory. |
 | **Heat pause** or **Heat recheck** | Keep VRAM Live open and wait. The buffers stay reserved. [See the cooldown rules](#what-is-a-heat-pause). |
 | **Shifted hold** | The app selected a different range to include extra errors found in discovery. Check the report. This session stays unverified. |
+| **Expanded hold** | The same selection needed more than 2 GiB. Check the exact size in Overview. This session stays unverified. |
 | **New errors inside hold** | Leave the app running and the GPU idle for an automatic recheck. The memory stays reserved while the main pattern holds. |
 | **Main pattern changed** | Wait while the app checks whether the original errors still repeat. |
 
@@ -98,11 +99,17 @@ For **New errors inside hold**, the recheck needs 30 seconds below 25% GPU load 
 
 ## Why did selection stop or move?
 
-The default 3090 Ti mode normally reserves 128 buffers around a repeatable pattern. An extra failing buffer outside that range used to end the scan immediately. Since 3.5 the app can shift the range if the extra errors repeat or sit next to one that repeats, and all the evidence fits with room on both sides. The hold still uses 2 GiB. **Shifted hold** stays amber. Even if all the extra errors repeat inside those buffers, VRAM Live cannot tell where Windows will place a game's memory.
+The default 3090 Ti mode normally reserves 128 buffers (2 GiB). If an error outside that range repeats strongly or sits next to a strong failure, the app first tries moving the 128-buffer range. If that still needs more space, 3.13 can reserve the smallest range that fits, up to 160 buffers (2.5 GiB). The app decides once at discovery. It never adds memory while you play.
+
+**Shifted hold** and **Expanded hold** stay amber. Keep games closed. Even when all extra faults repeat inside the selection and fresh memory passes, VRAM Live cannot tell where Windows will place game data.
 
 A red **No valid hold** means the app has no usable hold. Check the reason on **Overview**. If the selection failed, **Discovery summary** in the report lists each outlying buffer, how far it was from the main group and how often it failed. A shift requires repeatable evidence or an immediately adjacent strong failure, and the whole span must fit with both margins. Zero full checks is expected when the first round ends before verification. Chunk numbers only make sense within the same scan. [Selection rules](how-it-works.md#what-runs-automatically)
 
-**“Only 128 fit in 2 GiB”** refers to the span of the reservation. Each buffer is 16 MiB. A shifted hold must cover every buffer from the first error to the last, the predicted second region and four buffers on either side. That leaves room for a span of up to 120 buffers before adding the margins. A single outlying error can push the total over budget. The count includes gaps and does not measure how much VRAM is faulty.
+**“Only 128 fit in 2 GiB”** was the old limit. Each buffer is 16 MiB. A shifted or expanded hold must cover every observed error, the predicted windows and four buffers on each side. A span of 121 buffers plus eight for the margins now uses 129 buffers (2,064 MiB). The span includes clean gaps. It does not measure the amount of damaged memory.
+
+## Are errors more common when the GPU is warm?
+
+Open **View report**. For the original 3090 Ti mode, compare the number of quick checks with extra errors against all checks at that temperature. The report also shows which offsets recur and separates discovery from monitoring. The 70 °C comparison is for reading the results only. It does not set a new heat limit. Core temperature, workload and test pattern can change together. Memory temperature may be unavailable. Never heat the GPU deliberately to collect readings.
 
 ## Can I get a notification when the scan finishes?
 
@@ -118,7 +125,7 @@ Right-click the tray icon and choose **Test silent notification in 10 seconds**.
 
 **Why is it still paused?** The core must stay at or below **75 °C** and memory below **92 °C** if available for **30 continuous seconds**. A warmer reading restarts the countdown. You can use the desktop while waiting.
 
-**Heat recheck** automatically tests the same buffers again. Fresh memory samples still wait for an idle GPU. Wait for teal before trying a game. Earlier extra errors or a shifted hold can keep the session amber. A manual **Pause & release**, a rescan, sleep or exiting the tray app ends the reservation.
+**Heat recheck** automatically tests the same buffers again. Fresh memory samples still wait for an idle GPU. Wait for teal before trying a game. Earlier extra errors, including shifted and expanded holds, keep the session amber. A manual **Pause & release**, a rescan, sleep or exiting the tray app ends the reservation.
 
 ## What happens after a heat stop?
 
@@ -184,12 +191,12 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 | **3.8 or 3.9** | Right-click the tray icon and exit to install. Reopen the same `VRAM-Live.exe` once. **X** only hides the dashboard. |
 | **3.10 or later** | Choose **Update and restart** to install now and reopen VRAM Live in place. To install later, leave the update queued until you exit. |
 
-Restarting stops any test and releases the current hold. Windows keeps running. An older app may show a beta label during this one-time update. After restarting, check **Updates → Installed** for `v3.12.0`. A fresh scan starts in your card’s default mode when the GPU is idle. Only on a 3090 Ti do you need to choose **Learn & hold** again after an eligible result.
+Restarting stops any test and releases the current hold. Windows keeps running. Versions 3.8 to 3.11 update to 3.12 first. Choose **Check now** again after restarting to get 3.13. Check **Updates → Installed** for `v3.13.0`. A fresh scan starts in your card’s default mode when the GPU is idle. Only on a 3090 Ti do you need to choose **Learn & hold** again after an eligible result.
 
-**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. Check the download against the 3.12 checksums.
+**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. Check the download against the 3.13 checksums.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live312-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.13.0/VRAM-Live313-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live313-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 

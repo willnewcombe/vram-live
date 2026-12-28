@@ -293,6 +293,9 @@ func (d displayState) waitHero(st stateStyle) (stateStyle, string, string, strin
 }
 
 func (d displayState) tipDetail() string {
+	if d.visualCode() == "unverified" && expandedHold(d.Stats) {
+		return fmt.Sprintf("%d MiB reserved · Unverified. Review the report.", d.Stats.HeldMiB)
+	}
 	if d.Progress.interruption != "" && d.showProgress() {
 		return "No hold. One retry when idle. " + d.Progress.interruption
 	}

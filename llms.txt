@@ -1,4 +1,4 @@
-# VRAM Live 3.12
+# VRAM Live 3.13
 
 > VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. Learn & hold finds repeatable VRAM errors on your own desktop NVIDIA GeForce RTX 30 or 40 series card. It reserves suspect allocations and a margin while you play. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
 
@@ -9,8 +9,8 @@ One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, c
 - **Learn & hold** starts automatically on a normal launch for eligible GPUs other than the 24 GB RTX 3090 Ti. The first 68 sweeps target up to 85% of reported VRAM while keeping a 2 GiB reserve. A clean first round ends in blue with no active hold. If errors repeat and are local, the same scan can proceed directly to verification. Teal Learned hold active requires the same faults under load and in the held buffers alone with no errors in fresh memory. Lost or changed evidence or fresh errors end the attempt.
 - **Learned reservation size** depends on the current sample. Keep every failing buffer plus four neighbours on each side in allocation order, combining overlaps. Add up to eight more nearest buffers per group. Limit the hold to one tenth of the tested buffers rounded down or 128 buffers (2 GiB), whichever is smaller. One isolated affected buffer usually holds 17 × 16 MiB (272 MiB). Reject a pattern if all the required margins cannot fit. Manual learning on a 3090 Ti still fills the budget.
 - **Scan only** is optional on other supported cards. Choose Controls → Scan only or use the tray menu while learning. This releases any hold and pauses. Resume scan starts a single round ending in a local report. No hold, sign-in registration or automatic wake scan in this mode. No errors observed applies only to the sample. Errors detected means values differed. Scan stopped means the test did not finish. Learn & hold is available after Errors detected. Reopening restores automatic learning.
-- **Default 3090 Ti hold** only on the 24 GB RTX 3090 Ti. Looks for a specific pattern seen on one card. Reserves 2 GiB if matched and tests fresh allocations. A teal Partial match reserves the second region without confirming it. Both patterns matched is also teal. A shifted hold stays amber and unverified.
-- **Manual learning on the RTX 3090 Ti** remains available through Controls → Learn & hold or the tray action after a selection failure with observed errors, a Partial match, Both patterns matched or a Shifted hold. This releases any existing hold and starts a new scan. Controls → Return to default releases and pauses. Resume scan starts the original test.
+- **Default 3090 Ti hold** only on the 24 GB RTX 3090 Ti. Looks for a specific pattern seen on one card. Normally reserves 2 GiB and tests fresh allocations. A teal Partial match reserves the second region without confirming it. Both patterns matched is also teal. If a shifted selection needs more than 2 GiB, discovery reserves only the extra 16 MiB buffers needed for all faults and four neighbours on each side, up to 2.5 GiB. Shifted and expanded holds stay amber and unverified. A live hold cannot grow.
+- **Manual learning on the RTX 3090 Ti** remains available through Controls → Learn & hold or the tray action after a selection failure with observed errors, a Partial match, Both patterns matched, Shifted hold or Expanded hold. This releases any existing hold and starts a new scan. Controls → Return to default releases and pauses. Resume scan starts the original test.
 - **Heat pause** during either active hold. At 80 °C core, testing pauses, the allocations stay reserved and temperature checks continue. Stop GPU work. Keep the app open and wait for teal. After 30 continuous seconds at or below 75 °C core and below 92 °C memory if available, Heat recheck tests the held buffers. Both stages are amber and unverified. Earlier fault warnings can keep a hold amber. The app releases the hold at 85 °C core or 96 °C memory. Scans, initial verification and the extended check still stop at 80 °C core.
 - **Sleep** ends the hold. A detected wake starts over when idle for an active learned hold or the default 3090 Ti hold unless paused manually. An interrupted or failed learning session needs a manual restart. Learn & hold never changes sign-in settings, offers no extended 60-minute check and uses no saved addresses. Launching the app always selects the default mode.
 
@@ -18,7 +18,7 @@ One desktop RTX 30 or 40 series card visible to CUDA, nominal 8 to 24 GB VRAM, c
 
 **Controls → Show dashboard after wake** defaults to On. For an automatic rescan, Overview can open once without taking focus. It waits while the desktop is locked or a game or fullscreen app is detected. Turning this off leaves automatic rescans unchanged. Waking up gives the GPU 12 seconds to settle before idle checks.
 
-A desktop interruption during an automatic original 3090 Ti scan can trigger one new attempt when idle. Pause cancels it. Overview shows separate ages for held checks and successful fresh follow-ups. Both hold modes catch up on overdue samples when idle. Faults by °C groups original-mode quick checks by core temperature. Local reports summarise comparable discoveries in up to 24 recent folders and show up to eight detailed comparisons. Recurrence counts use earlier dates and relative spacing. Learning and Scan only reports also group discovery errors by core temperature. Historical data never selects buffers.
+A desktop interruption during an automatic original 3090 Ti scan can trigger one new attempt when idle. Pause cancels it. Overview shows separate ages for held checks and successful fresh follow-ups. Both hold modes catch up on overdue samples when idle. Faults by °C groups original-mode quick checks by core temperature. Local reports summarise comparable discoveries in up to 24 recent folders and show up to eight detailed comparisons. Recurrence counts use earlier dates and relative spacing. All modes group discovery errors by GPU core temperature. Original mode also breaks down extra faults by buffer and core temperature separately for discovery and completed quick checks. These counts do not establish a thermal cause. Historical data never selects buffers.
 
 **Game journal** opens from the tray. Enter play time, crashes and glitches by hand to compare rates per 10 hours under similar settings. Use sessions you’ve already played. Never disable a working hold for a comparison. The browser profile holds private entries. Export a backup before clearing browser data. View report → Game journal & compatibility prepares a summary you can review before sharing manually. Keep backups, reports and ZIPs private.
 
@@ -28,9 +28,9 @@ Only consider trying a game cautiously at teal with the app running. Stop on vis
 
 ## Windows download and setup
 
-On 3.8 or later, choose Updates → Check now → Download for next launch. Once ready, close games. On 3.10 or later, choose Update and restart. In 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once. Older versions may show a beta label during this one-time update. Confirm `v3.12.0` under Updates → Installed after restarting.
+On 3.8 or later, choose Updates → Check now → Download for next launch. Once ready, close games. On 3.10 or later, choose Update and restart. In 3.8 or 3.9, exit from the tray and reopen the same `VRAM-Live.exe` once. Versions 3.8 to 3.11 install 3.12 first. Check again after restarting to get 3.13. Confirm `v3.13.0` under Updates → Installed after restarting.
 
-For manual installation, use the Windows ZIP under Assets for v3.12.0. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live312-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
+For manual installation, use the Windows ZIP under Assets for v3.13.0. It is unsigned. Save work and close games and other GPU tests before launching. Exit the old tray app. Extract `VRAM-Live313-windows-amd64.zip` to a permanent local folder you can write to. Open `VRAM-Live.exe`. Keep that filename for sign-in and updates. Results stay in `%LOCALAPPDATA%\VRAM-Live\Results`. Keep raw results private.
 
 On the 3090 Ti, automatic startup defaults to On after the first GPU and sensor checks. Leave its switch alone when upgrading on that GPU. The app can update one recognised startup entry and remembers Off from 3.4 onwards. Windows can also disable startup separately. Turn it off before changing GPUs. On other cards, launch the app manually.
 
@@ -45,8 +45,8 @@ Updates rely on this project's GitHub account and HTTPS. The updater compares re
 ## Start here
 
 - [Download page and interactive status guide](https://willnewcombe.github.io/vram-live/)
-- [Windows x64 ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
-- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.12.0/release/SHA256SUMS)
+- [Windows x64 ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.13.0/VRAM-Live313-windows-amd64.zip) is the runnable distribution. GitHub source archives require a build.
+- [Verify the download](https://github.com/willnewcombe/vram-live/blob/v3.13.0/release/SHA256SUMS)
 - [Setup](README.md#first-run)
 - [Status guide](docs/status-guide.md) covers each heading, response and limitation. Press F1 for in-app help.
 - [Quick start](release/START-HERE.txt)

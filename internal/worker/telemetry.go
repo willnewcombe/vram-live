@@ -90,7 +90,7 @@ func (a Stats) validMonitorTimes() bool {
 func (s *test) snapshot(now time.Time) Stats {
 	a := s.telemetry
 	a.First = s.selection.first
-	a.Shifted = !a.Learning && len(s.held) == HeldBlocks && s.selection.shifted()
+	a.Shifted = !a.Learning && s.selection.matchesSize(len(s.held)) && s.selection.shifted()
 	if s.dir != "" {
 		a.Session = filepath.Base(s.dir)
 	}
@@ -200,6 +200,39 @@ func (a *Stats) decode(detail string) bool {
 	return true
 }
 
+// OriginalHoldSize checks capacity only. An expanded hold must always
+// carry the shifted warning. No size alone establishes readiness.
+func (a Stats) OriginalHoldSize() bool {
+	return !a.ScanOnly && !a.Learning && (a.HeldMiB == HeldBlocks*16 ||
+		a.Shifted && a.HeldMiB > HeldBlocks*16 && a.HeldMiB <= MaxOriginalBlocks*16 && a.HeldMiB%16 == 0)
+}
+
+func (a Stats) validOriginalMap() bool {
+	if a.HeldMiB == 0 {
+		return a.Tiles == "" && !a.Shifted
+	}
+	if !a.OriginalHoldSize() || strings.Trim(a.Tiles, ".msx") != "" {
+		return false
+	}
+	n := a.HeldMiB / 16
+	if n == HeldBlocks {
+		return a.Tiles == "" || len(a.Tiles) == n
+	}
+	// Wider selections are contiguous and keep all discovery evidence
+	// on the map, even after a quiet check. An outlier must remain visible
+	// in addition to the three or more original main buffers. The first
+	// and last faults still mark the inner edges of the two fixed guards.
+	// A later fault may appear anywhere, including within a guard.
+	return a.Model == holdModel && a.TotalMiB >= 22912 && ValidSessionName(a.Session) &&
+		a.First >= 0 && a.First <= (a.TotalMiB*85/100+1)/16-n &&
+		a.Round >= 1 && (a.Round > 1 || a.Sweep == Passes && a.Pairs == 0) &&
+		a.Pairs >= 0 && a.Probes >= 0 && (a.Probes == 0 || a.Pairs > 0) &&
+		a.Unexpected > 0 && a.Unexpected <= a.HeldMiB &&
+		len(a.Tiles) == n && a.Tiles[n-1-edgeGuard] == 'x' &&
+		(a.Tiles[edgeGuard] == 'm' || a.Tiles[edgeGuard] == 'x') &&
+		strings.Count(a.Tiles, "m")+strings.Count(a.Tiles, "x") >= 4
+}
+
 func ReadStats(detail string) (Stats, bool) {
 	var a Stats
 	if !a.decode(detail) || !a.validMonitorTimes() || !a.validBands() ||
@@ -209,11 +242,11 @@ func ReadStats(detail string) (Stats, bool) {
 		a.HeatPaused && (a.HeldMiB == 0 || a.ScanOnly || a.Pairs < 1 || !ValidSessionName(a.Session) ||
 			a.CoreC < 1 || a.CoreC >= HoldLimitC || a.MemoryC < 0 || a.MemoryC >= MemoryLimitC) ||
 		a.Learning && !a.validLearningStats() ||
-		!a.Learning && (a.Clusters != 0 || a.Tiles != "" && (len(a.Tiles) != HeldBlocks || strings.Trim(a.Tiles, ".msx") != "")) ||
+		!a.Learning && (a.Clusters != 0 || !a.validOriginalMap()) ||
 		a.Model != "" && (architecture(a.Model) == 0 || a.ScanOnly != (!a.Learning && a.Model != holdModel) || a.TotalMiB < 7680 || a.TotalMiB > 24576) ||
 		a.ScanOnly && (a.Model == "" || a.HeldMiB != 0 || a.Tiles != "" || a.Round > 1 || a.Pairs != 0 || a.Probes != 0 || a.Pending || a.Shifted) ||
 		a.ElapsedSeconds < 0 || a.ElapsedSeconds > 24*60*60 ||
-		a.HeldMiB < 0 || a.HeldMiB > 2048 || a.Sweep < 0 || a.Sweep > Passes {
+		a.HeldMiB < 0 || a.HeldMiB > MaxOriginalBlocks*16 || a.Sweep < 0 || a.Sweep > Passes {
 		return Stats{}, false
 	}
 	return a, true
@@ -224,7 +257,7 @@ func ReadStats(detail string) (Stats, bool) {
 func (a Stats) CompletedSweeps() int {
 	switch a.Round {
 	case 1:
-		if a.HeldMiB == HeldBlocks*16 || a.Learning && a.HeldMiB > 0 {
+		if a.OriginalHoldSize() || a.Learning && a.HeldMiB > 0 {
 			return Passes
 		}
 		return max(0, a.Sweep-1)

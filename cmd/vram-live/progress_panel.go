@@ -65,6 +65,9 @@ func (d displayState) progressHero(st stateStyle) (stateStyle, string, string, s
 			body = "A clean sample ends the scan here. The estimate includes extra checks if errors repeat."
 		}
 	}
+	if expandedHold(a) {
+		body = fmt.Sprintf("Extra faults needed a wider hold of %d MiB. Keep games closed. Even a clean check leaves it unverified.", a.HeldMiB)
+	}
 	return st, body, fmt.Sprintf("%d%%", v.percent), unit
 }
 

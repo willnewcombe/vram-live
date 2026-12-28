@@ -21,6 +21,10 @@ const (
 	guideBack    = 105
 	toggleWakeID = 19
 	tileHover    = 1000
+	mapX         = 38
+	mapY         = 368
+	mapColumns   = 32
+	mapPitchX    = 14
 
 	ink    = 0xf0f5fc
 	muted  = 0x9eafc6
@@ -70,9 +74,19 @@ func (p *panel) text(x, y, w, h, sz, weight, c, align int, t string) {
 	p.Labels = append(p.Labels, label{rect{x, y, w, h}, sz, weight, c, align, t})
 }
 func (p *panel) dot(x, y, diam, c int) { p.box(x, y, diam, diam, diam/2, c) }
+
+// Five rows fit the expanded hold in the same card. Ordinary holds and
+// learned selections keep their original spacing and pointer targets.
+func (p *panel) mapPitchY() int {
+	if p.tileCount > worker.HeldBlocks {
+		return 13
+	}
+	return 16
+}
+
 func (p *panel) hit(x, y int) int {
-	if p.hasMap && x >= 38 && x < 38+14*32 && y >= 368 && y < 368+16*4 {
-		if i := ((y-368)/16)*32 + (x-38)/14; i < p.tileCount {
+	if p.hasMap && x >= mapX && x < mapX+mapPitchX*mapColumns && y >= mapY {
+		if i := ((y-mapY)/p.mapPitchY())*mapColumns + (x-mapX)/mapPitchX; i < p.tileCount {
 			return tileHover + i
 		}
 	}
@@ -298,28 +312,33 @@ func (p *panel) overview(d displayState) {
 func (p *panel) holdMap(d displayState) {
 	a := d.Stats
 	title := "Held buffers"
-	hasMap := !a.Learning && a.HeldMiB > 0 && len(a.Tiles) == worker.HeldBlocks && d.Status.code != "cooling"
+	hasMap := a.OriginalHoldSize() && len(a.Tiles)*16 == a.HeldMiB && d.Status.code != "cooling"
 	caption := "No active map"
 	if hasMap {
-		caption = "128 buffers  ×  16 MiB"
-		p.hasMap, p.tileCount = true, worker.HeldBlocks
-		if i := p.hover - tileHover; i >= 0 && i < worker.HeldBlocks {
+		p.hasMap, p.tileCount = true, len(a.Tiles)
+		caption = fmt.Sprintf("%d buffers  ×  16 MiB", p.tileCount)
+		if i := p.hover - tileHover; i >= 0 && i < p.tileCount {
 			role := map[byte]string{'m': "Main pattern", 's': "Second pattern", 'x': "Extra error", '.': "Reserved"}
 			caption = fmt.Sprintf("Buffer %d  ·  %s", a.First+i, role[a.Tiles[i]])
 		}
 	}
 	if d.canShowBands() {
-		if hasMap && p.hover >= tileHover && p.hover < tileHover+worker.HeldBlocks {
+		if hasMap && p.hover >= tileHover && p.hover < tileHover+p.tileCount {
 			title = caption
-		} else if a.Total > 0 {
-			p.text(184, 333, 165, 24, 13, 500, muted, right, fmt.Sprintf("%d / %d main regions", a.Primary, a.Total))
+		} else {
+			if p.tileCount > worker.HeldBlocks {
+				title = fmt.Sprintf("%d held buffers", p.tileCount)
+			}
+			if a.Total > 0 {
+				p.text(184, 333, 165, 24, 13, 500, muted, right, fmt.Sprintf("%d / %d main regions", a.Primary, a.Total))
+			}
 		}
 		p.viewSwitch("Faults by °C")
 	} else {
 		p.text(255, 333, 229, 24, 13, 400, muted, right, caption)
 	}
 	p.text(39, 333, 309, 24, 16, 600, ink, left, title)
-	for i := 0; i < worker.HeldBlocks; i++ {
+	for i := 0; i < max(worker.HeldBlocks, p.tileCount); i++ {
 		c := 0x1e2b3f
 		if hasMap {
 			switch a.Tiles[i] {
@@ -356,12 +375,13 @@ func (p *panel) holdMap(d displayState) {
 	}
 }
 func (p *panel) tile(i, colour int, hover bool) {
-	x, y := 39+14*(i%32), 369+16*(i/32)
+	pitch := p.mapPitchY()
+	x, y := mapX+1+mapPitchX*(i%mapColumns), mapY+1+pitch*(i/mapColumns)
 	if hover {
-		p.box(x-1, y-1, 13, 15, 3, ink)
-		p.box(x+1, y+1, 9, 11, 2, colour)
+		p.box(x-1, y-1, mapPitchX-1, pitch-1, 3, ink)
+		p.box(x+1, y+1, mapPitchX-5, pitch-5, 2, colour)
 	} else {
-		p.box(x, y, 11, 13, 3, colour)
+		p.box(x, y, mapPitchX-3, pitch-3, 3, colour)
 	}
 }
 

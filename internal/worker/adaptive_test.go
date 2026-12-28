@@ -64,7 +64,7 @@ func TestAdaptiveRefusesUnsafeShifts(t *testing.T) {
 		offset, hits int
 		extra        bool
 	}{
-		{100, 15, false}, {120, 16, false}, {117, 16, true},
+		{100, 15, false}, {120, 15, false}, {152, 16, false}, {117, 16, true},
 	} {
 		ds := splitDiscovery()
 		extraFailure(ds, 372+tc.offset, tc.hits, 1)
@@ -81,6 +81,7 @@ func TestAdaptiveRefusesUnsafeShifts(t *testing.T) {
 		t.Fatal("no guard at end", p)
 	}
 	extraFailure(ds, 372-27, 1, 1)
+	extraFailure(ds, 372+125, 16, 1)
 	if p, err := derivePlan(ds); err == nil {
 		t.Fatal("lost earlier weak observation", p)
 	}

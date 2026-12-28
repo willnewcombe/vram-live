@@ -63,20 +63,20 @@ func TestDiscoverySweepTemperatures(t *testing.T) {
 	now := s.start
 	fail := []observation{{count: 2}, {count: 1}}
 	quiet := []observation{{}, {}}
-	s.timeline.discoverySweep(0, fail)
-	s.timeline.discoverySweep(CoreLimitC, fail)
-	s.timeline.discoverySweep(57, nil)
-	s.timeline.discoverySweep(57, quiet)
-	s.timeline.discoverySweep(57, fail)
+	s.timeline.discoverySweep(0, 0, fail)
+	s.timeline.discoverySweep(0, CoreLimitC, fail)
+	s.timeline.discoverySweep(0, 57, nil)
+	s.timeline.discoverySweep(0, 57, quiet)
+	s.timeline.discoverySweep(1, 57, fail)
 	// Count repeated sensor timestamps once, even across different sweeps.
 	renderSession(t, s, learnedActive, "Only one band sampled", "2 / 64 GPU sweeps",
 		"<td>Below 65 °C</td><td>1</td><td>1 / 2</td><td>1.50</td>")
 	for i, core := range []int{65, 69, 70, 74, 75, 79} {
 		s.timeline.reading(now.Add(time.Duration(i+1)*time.Second), core, 0)
 		if core < 70 {
-			s.timeline.discoverySweep(core, quiet)
+			s.timeline.discoverySweep(i+2, core, quiet)
 		} else {
-			s.timeline.discoverySweep(core, fail)
+			s.timeline.discoverySweep(i+2, core, fail)
 		}
 	}
 	page := renderSession(t, s, learnedActive,
@@ -96,7 +96,7 @@ func TestDiscoveryInterruptedProfile(t *testing.T) {
 	s := &test{dir: t.TempDir(), history: [][]*block{ds}, telemetry: Stats{Model: "RTX 4070", ScanOnly: true}}
 	ds[19].checks--
 	s.timeline.reading(time.Now(), 70, 0)
-	s.timeline.discoverySweep(70, []observation{{count: 1}})
+	s.timeline.discoverySweep(0, 70, []observation{{count: 1}})
 	page := renderDiagnostic(t, s, "Stopped", "1 / 64 GPU sweeps", "Discovery pattern inconclusive")
 	if strings.Contains(page, "Compare discovery scans") || s.timeline.comparisons != nil {
 		t.Fatal("interrupted discovery compared against history")

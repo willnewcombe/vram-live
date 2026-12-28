@@ -5,26 +5,28 @@ import (
 	"time"
 )
 
-// A reading can cover several sweeps. Keep only counts, sums and the last
-// reading timestamp per band. Quick checks in the dedicated mode measure a
-// different event (unexpected errors inside a hold), so never pool them.
+// Each bit corresponds to one GPU sweep in block.gpuHits. Keeping the
+// sweep numbers lets the report describe outliers after discovery without
+// saving new addresses or assuming that every sweep has its own reading.
 type sweepBand struct {
 	last                     time.Time
 	readings, sweeps, failed int
 	words                    int64
+	passes                   uint64
 }
 
-func (t *reportTimeline) discoverySweep(core int, out []observation) {
-	if len(out) == 0 || core <= 0 || core >= CoreLimitC || t.lastReading.IsZero() {
+func (t *reportTimeline) discoverySweep(pass, core int, out []observation) {
+	if pass < 0 || pass >= nativePasses || len(out) == 0 || core <= 0 || core >= CoreLimitC || t.lastReading.IsZero() {
 		return
 	}
-	i := 0
-	for _, limit := range [...]int{65, 70, 75} {
-		if core >= limit {
-			i++
+	bit := uint64(1) << pass
+	for _, b := range t.discoveryTemps {
+		if b.passes&bit != 0 {
+			return
 		}
 	}
-	b := &t.discoveryTemps[i]
+	b := &t.discoveryTemps[coreBand(core)]
+	b.passes |= bit
 	if b.last != t.lastReading {
 		b.last = t.lastReading
 		b.readings++
@@ -53,7 +55,7 @@ func (t *reportTimeline) writeDiscoveryTemperatures(h *bytes.Buffer) {
 	}
 	printTo(h, `<section class="comparison"><div class="title"><h2>Discovery errors by core temperature</h2><span class="tag">%d / %d GPU sweeps</span></div>`, sweeps, nativePasses)
 	h.WriteString(`<div class="scroller" tabindex="0" role="region" aria-label="Discovery sweeps by core temperature"><table><thead><tr><th>GPU core</th><th>Readings used</th><th>Sweeps with errors</th><th>Mean incorrect words per sweep</th></tr></thead><tbody>`)
-	for i, label := range [...]string{"Below 65 °C", "65–69 °C", "70–74 °C", "75 °C and up"} {
+	for i, label := range coreBandLabels {
 		b := t.discoveryTemps[i]
 		if b.sweeps == 0 {
 			continue
