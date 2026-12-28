@@ -21,12 +21,12 @@ def windows_text(path):
 def package():
     root = Path(__file__).resolve().parents[1]
     release = root / "release"
-    info = json.loads((release / "vram-live.json").read_text(encoding="utf-8"))["release"]
+    info = json.loads((release / "stable.json").read_text(encoding="utf-8"))["release"]
     exe = info["executable"]
     filename = info["windows_zip"].rsplit("/", 1)[-1]
     if not all(n and n == Path(n).name and "/" not in n and "\\" not in n
                and ":" not in n for n in (exe, filename)):
-        raise ValueError("Use plain filenames in release/vram-live.json")
+        raise ValueError("Use plain filenames in release/stable.json")
     if not exe.endswith(".exe") or not filename.endswith(".zip"):
         raise ValueError("Expected a Windows executable and a ZIP")
     output = root / "dist"
@@ -50,7 +50,7 @@ def package():
     (output / "SHA256SUMS.txt").write_bytes(manifest.encode("ascii"))
     print(manifest, end="")
     if digest(files[exe]) != info["exe_sha256"] or digest(archive.read_bytes()) != info["zip_sha256"]:
-        print("Checksums differ from release/vram-live.json. Review the build before publishing.")
+        print("Checksums differ from release/stable.json. Review the build before publishing.")
 
 
 if __name__ == "__main__":

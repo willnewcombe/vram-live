@@ -60,7 +60,12 @@ func TestDiagnosticProcess(t *testing.T) {
 			t.Setenv("SIM", tc.sim)
 			t.Setenv("LOCALAPPDATA", t.TempDir())
 			c := &controller{startJob: launchWorker, login: tc.login}
-			c.dispatch("start", time.Now())
+			if tc.login {
+				c.dispatch("start", time.Now())
+			} else {
+				c.diagnosticOnly = true
+				c.dispatch("rescan", time.Now())
+			}
 			defer func() { c.dispatch("stop", time.Now()) }()
 			deadline := time.Now().Add(30 * time.Second)
 			for c.task != nil && time.Now().Before(deadline) {
@@ -74,7 +79,7 @@ func TestDiagnosticProcess(t *testing.T) {
 				t.Fatal(c.status, c.stats)
 			}
 			if tc.login {
-				if c.reportSession != "" || !strings.Contains(c.status.detail, "manual test") {
+				if c.reportSession != "" || !strings.Contains(c.status.detail, "start Learn & hold") {
 					t.Fatal(c.status, c.reportSession)
 				}
 				return

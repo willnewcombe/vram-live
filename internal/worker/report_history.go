@@ -306,6 +306,7 @@ func writeChart(h *bytes.Buffer, points []probeRecord) {
 // Keep session-wide facts even after the relevant rows have scrolled out of
 // the bounded charts. These counters are observational and never drive the GPU.
 type reportTimeline struct {
+	discoveryTemps                        [4]sweepBand
 	comparisons                           *priorScans
 	lastReading                           time.Time
 	peakCore, peakMemory                  int

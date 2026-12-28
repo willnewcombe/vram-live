@@ -1,4 +1,4 @@
-// Package updater checks the public VRAM Live beta feed. Trust is in the
+// Package updater checks the public VRAM Live release feed. Trust is in the
 // publisher's GitHub repository over HTTPS. Matching hashes cover integrity,
 // not a compromise of the publisher's account.
 package updater
@@ -17,20 +17,21 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
 const (
-	CurrentTag = "v3.11.0-beta.3"
+	CurrentTag = "v3.12.0"
 	Program    = "VRAM-Live.exe"
 	MaxExeSize = 32 << 20
 
 	projectPath  = "/willnewcombe/vram-live"
 	repository   = "https://github.com" + projectPath
 	metadataHost = "https://raw.githubusercontent.com" + projectPath + "/refs/"
-	manifestFile = "/release/vram-live.json"
+	manifestFile = "/release/stable.json"
 	mainFeed     = metadataHost + "heads/main" + manifestFile
 	assetPrefix  = repository + "/releases/download/"
 	sumsFile     = "SHA256SUMS.txt"
@@ -52,15 +53,16 @@ var (
 	errIntegrity = errors.New("The update failed verification. No update.")
 )
 
-type version [4]int
+type version [3]int
 
+// Only a canonical, numbered release may be downloaded or installed.
 func parseTag(tag string) (v version, ok bool) {
-	if len(tag) > 40 {
+	if len(tag) > len("v99999.99999.99999") {
 		return v, false
 	}
-	const format = "v%d.%d.%d-beta.%d"
-	n, err := fmt.Sscanf(tag, format, &v[0], &v[1], &v[2], &v[3])
-	if err != nil || n != 4 || v[0] < 1 || v[3] < 1 {
+	const format = "v%d.%d.%d"
+	n, err := fmt.Sscanf(tag, format, &v[0], &v[1], &v[2])
+	if err != nil || n != 3 || v[0] < 1 {
 		return v, false
 	}
 	for _, part := range v {
@@ -69,13 +71,26 @@ func parseTag(tag string) (v version, ok bool) {
 		}
 	}
 	// Reject extra paths, alternate encodings, leading zeros and suffixes.
-	return v, tag == fmt.Sprintf(format, v[0], v[1], v[2], v[3])
+	return v, tag == fmt.Sprintf(format, v[0], v[1], v[2])
 }
 
 func newer(tag, installed string) bool {
-	current, valid := parseTag(installed)
+	// A legacy suffix is valid only on the installed side. The numbered
+	// release supersedes every preview of the same major.minor.patch.
+	base, suffix, preview := strings.Cut(installed, "-beta.")
+	if preview {
+		if len(suffix) > 5 {
+			return false
+		}
+		n, err := strconv.Atoi(suffix)
+		if err != nil || n < 1 || strconv.Itoa(n) != suffix {
+			return false
+		}
+	}
+	current, valid := parseTag(base)
 	next, ok := parseTag(tag)
-	return valid && ok && slices.Compare(next[:], current[:]) > 0
+	cmp := slices.Compare(next[:], current[:])
+	return valid && ok && (cmp > 0 || cmp == 0 && preview)
 }
 
 func (r Release) zipName() string {
@@ -134,7 +149,9 @@ func readFields(data []byte, required map[string]any) bool {
 
 func decodeManifest(data []byte) (Release, error) {
 	var name, repo, page, archive, program string
-	var published, beta bool
+	var published bool
+	// JSON null must never be interpreted as an explicit false.
+	var prerelease *bool
 	var info json.RawMessage
 	var r Release
 	if !utf8.Valid(data) || !readFields(data, map[string]any{
@@ -143,8 +160,8 @@ func decodeManifest(data []byte) (Release, error) {
 		!readFields(info, map[string]any{
 			"tag": &r.Tag, "windows_zip": &archive, "zip_sha256": &r.ZipSHA256,
 			"executable": &program, "exe_sha256": &r.ExeSHA256, "published": &published,
-			"prerelease": &beta, "page": &page,
-		}) || !published || !beta || !r.valid() || program != Program ||
+			"prerelease": &prerelease, "page": &page,
+		}) || !published || prerelease == nil || *prerelease || !r.valid() || program != Program ||
 		page != repository+"/releases/tag/"+r.Tag || archive != r.asset(r.zipName()) {
 		return Release{}, errMetadata
 	}
@@ -199,8 +216,8 @@ func fetch(ctx context.Context, client *http.Client, endpoint string, limit int6
 	return data, nil
 }
 
-// Check returns a zero Release if there is no upgrade. GitHub's "latest"
-// endpoint excludes prereleases, so main nominates an explicit beta tag.
+// Check returns a zero Release if there is no upgrade. The stable feed on
+// main nominates a release which must match its tagged manifest.
 // Every network destination is derived locally, never taken from JSON.
 func Check(ctx context.Context) (Release, error) {
 	client := feedClient()

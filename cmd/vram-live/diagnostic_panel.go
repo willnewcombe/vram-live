@@ -6,6 +6,20 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
+// Releasing a clean automatic sample does not select Scan only for
+// the next launch. Keep this distinction visible after a sleep or stop.
+func (d displayState) resultStyle(code string) stateStyle {
+	if d.AutoDiscovery {
+		switch code {
+		case "clear":
+			return stateStyle{"blue", "No errors observed · No memory held", "LEARN & HOLD    /    SCAN COMPLETE", "No errors observed"}
+		case "paused", "failed", "sleep":
+			return style(code)
+		}
+	}
+	return diagnosticStyle(code)
+}
+
 // Diagnostics end with a sample result. They never create a reservation or
 // make a recommendation about gaming, including when all sweeps were clean.
 func diagnosticStyle(code string) stateStyle {
@@ -30,10 +44,13 @@ func diagnosticStyle(code string) stateStyle {
 }
 
 func (d displayState) diagnosticHero(code string) (st stateStyle, body, number, unit string) {
-	st = diagnosticStyle(code)
+	st = d.resultStyle(code)
 	switch code {
 	case "clear":
 		body = "The sample matched. Intermittent faults and errors elsewhere are still possible."
+		if d.AutoDiscovery {
+			body = "No memory held. No fault appeared in this sample. Intermittent faults are still possible."
+		}
 	case "faults":
 		body = "Stop GPU work. The data read back differed from what the scan wrote. Review the report."
 	case "failed":
@@ -117,10 +134,17 @@ func (p *panel) diagnosticOverview(d displayState) {
 			p.text(247, 333, 238, 26, 13, 500, muted, right, fmt.Sprintf("%d MiB total", a.TotalMiB))
 		}
 		p.text(39, 372, 446, 44, 14, 400, ink, wrap, "The scan checks a sample of available VRAM. It cannot test every physical location.")
-		p.text(39, 429, 446, 40, 14, 400, muted, wrap, "When the test finishes, the app releases the sample. It cannot repair or disable faulty memory.")
+		next := "When the test finishes, the app releases the sample. It cannot repair or disable faulty memory."
+		if d.AutoDiscovery {
+			next = "The next scan will try to reserve repeatable faults and test fresh memory. No memory is held now."
+		}
+		p.text(39, 429, 446, 40, 14, 400, muted, wrap, next)
 	}
 
 	detail := "Single scan    ·    68 sweeps"
+	if d.AutoDiscovery {
+		detail = "Learn & hold    ·    Up to two rounds of 68 sweeps"
+	}
 	if d.finishedScan() {
 		detail = "Scan complete    ·    Monitoring off"
 	}
@@ -142,6 +166,9 @@ func (p *panel) diagnosticActions(d displayState) {
 	p.button(2, 185, 530, 154, "Rescan when idle", d.CanRescan, false)
 	p.button(8, 350, 530, 154, "View report", d.Report, false)
 	foot := "Diagnostic only   ·   A scan cannot guarantee stability."
+	if d.AutoDiscovery {
+		foot = "The next scan starts Learn & hold. Close games first."
+	}
 	if d.CanLearn {
 		foot = "Learn & hold starts a new experimental scan. Close games first."
 	}
@@ -149,10 +176,19 @@ func (p *panel) diagnosticActions(d displayState) {
 }
 
 func (p *panel) diagnosticControls(d displayState) {
-	p.text(21, 66, 455, 32, 19, 600, ink, left, "Scan only")
+	title, detail := "Scan only", "A diagnostic checks a sample of VRAM and then finishes. The app does not reserve memory between tests."
+	scope := "One round of 68 sweeps"
+	if d.AutoDiscovery {
+		scope = "Up to two rounds of 68 sweeps"
+		title, detail = "Learn & hold", "The next scan looks for repeatable errors. If a pattern qualifies, the app reserves the suspect buffers and tests fresh memory."
+		if d.Status.code == "clear" {
+			detail = "No errors appeared in this sample, so there was no pattern to reserve. Rescan starts a fresh discovery."
+		}
+	}
+	p.text(21, 66, 455, 32, 19, 600, ink, left, title)
 	p.box(20, 105, 484, 138, 12, card)
-	p.text(38, 118, 448, 24, 15, 600, ink, left, "One round of 68 sweeps")
-	p.text(38, 150, 448, 45, 14, 400, muted, wrap, "A diagnostic checks a sample of VRAM and then finishes. The app does not reserve memory between tests.")
+	p.text(38, 118, 448, 24, 15, 600, ink, left, scope)
+	p.text(38, 150, 448, 45, 14, 400, muted, wrap, detail)
 	p.text(38, 201, 448, 28, 14, 500, blue, left, "No automatic scans at sign-in or after sleep.")
 	p.box(20, 304, 484, 124, 12, card)
 	if d.CanLearn {

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="532" viewBox="0 0 1200 532" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif" fill="#f0f5fc">
-  <title id="title">VRAM Live 3.11 beta for Windows 11 x64</title>
-  <desc id="desc">VRAM Live tries to keep games away from faulty video memory on supported desktop RTX 30 and 40 series cards. This example of Learn &amp; hold shows six buffers that repeatedly returned bad data. The app reserves them and another 122 buffers as a margin. Windows can still move the memory.</desc>
+  <title id="title">VRAM Live 3.12 for Windows 11 x64</title>
+  <desc id="desc">VRAM Live tries to keep games away from faulty video memory on supported desktop RTX 30 and 40 series cards. This example of Learn &amp; hold shows six buffers that repeatedly returned bad data. The app reserves them and another 26 buffers as a margin. Windows can still move the memory.</desc>
   <defs>
     <radialGradient id="sky" cx="10%" cy="20%" r="85%">
       <stop stop-color="#184f63"/>
@@ -21,10 +21,10 @@
       <stop offset=".55" stop-color="#35f6d1"/>
       <stop offset="1" stop-color="#0075ff"/>
     </linearGradient>
-    <pattern id="buffers" patternUnits="userSpaceOnUse" width="18" height="22">
-      <rect width="14" height="18" rx="3" fill="#3b506a"/>
+    <pattern id="buffers" patternUnits="userSpaceOnUse" width="36" height="44">
+      <rect width="28" height="36" rx="5" fill="#3b506a"/>
     </pattern>
-    <rect id="buffer" width="14" height="18" rx="3"/>
+    <rect id="buffer" width="28" height="36" rx="5"/>
     <path id="pins" d="M10 4.8V8m4-3.2V8m4-3.2V8m4-3.2V8"/>
   </defs>
   <rect width="1200" height="532" rx="24" fill="url(#sky)"/>
@@ -58,7 +58,7 @@
   <text x="54" y="439" font-size="25" font-weight="600">Desktop RTX 30 &amp; 40 series</text>
   <g font-size="20" font-weight="600">
     <text x="54" y="478" fill="#b3c7dd">Windows 11 x64</text>
-    <text x="266" y="478" fill="#72b8ff" letter-spacing="1.3">3.11 BETA</text>
+    <text x="266" y="478" fill="#72b8ff" letter-spacing="1.3">Version 3.12</text>
   </g>
   <rect x="476" y="30" width="688" height="472" rx="22" fill="#0c1220" stroke="#324559" stroke-width="2"/>
   <g font-size="19" font-weight="600">
@@ -80,22 +80,22 @@
   </g>
   <g text-anchor="middle">
     <circle cx="1050" cy="178" r="58" stroke="#54e5c2" stroke-width="9" stroke-dasharray="3.1 2.2594" fill="none"/>
-    <text x="1050" y="181" font-size="38" font-weight="600">2.0</text>
-    <text x="1050" y="205" font-size="16" fill="#bdd0df">GiB held</text>
+    <text x="1050" y="181" font-size="34" font-weight="600">512</text>
+    <text x="1050" y="205" font-size="16" fill="#bdd0df">MiB held</text>
   </g>
   <rect x="500" y="270" width="640" height="208" rx="18" fill="#141f30"/>
   <text x="532" y="310" font-size="23" font-weight="600">Selected buffers</text>
-  <text x="1106" y="310" font-size="18" fill="#afc1d7" text-anchor="end">128 buffers × 16 MiB</text>
+  <text x="1106" y="310" font-size="18" fill="#afc1d7" text-anchor="end">32 buffers × 16 MiB</text>
   <g transform="translate(534 332)">
     <rect width="576" height="88" fill="url(#buffers)"/>
     <g fill="#72b8ff">
-      <use xlink:href="#buffer" x="540"/><use xlink:href="#buffer" x="558"/><use xlink:href="#buffer" y="22"/>
-      <use xlink:href="#buffer" x="540" y="44"/><use xlink:href="#buffer" x="558" y="44"/><use xlink:href="#buffer" y="66"/>
+      <use xlink:href="#buffer" x="252"/><use xlink:href="#buffer" x="288"/><use xlink:href="#buffer" x="324"/>
+      <use xlink:href="#buffer" x="252" y="44"/><use xlink:href="#buffer" x="288" y="44"/><use xlink:href="#buffer" x="324" y="44"/>
     </g>
   </g>
   <g font-size="18" fill="#cbd7e7">
     <rect x="534" y="440" width="13" height="13" rx="3" fill="#72b8ff"/><text x="557" y="453">Suspect 6</text>
-    <rect x="753" y="440" width="13" height="13" rx="3" fill="#526880"/><text x="776" y="453">Reserve 122</text>
+    <rect x="753" y="440" width="13" height="13" rx="3" fill="#526880"/><text x="776" y="453">Reserve 26</text>
     <text x="1106" y="453" text-anchor="end" fill="#afc1d7">2 groups</text>
   </g>
 </svg>

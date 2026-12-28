@@ -52,7 +52,14 @@ func (s *test) writeDiagnostic(h *bytes.Buffer, status string, rounds []roundSum
 	if !complete {
 		stage = "Stopped early"
 	}
-	printTo(h, `<section class="mast %s"><div class="label">Scan only · %s</div><h1>%s</h1>`, colour, stage, headline)
+	mode := "Scan only"
+	if s.finishedWithoutHold {
+		mode = "Learn &amp; hold"
+	}
+	printTo(h, `<section class="mast %s"><div class="label">%s · %s</div><h1>%s</h1>`, colour, mode, stage, headline)
+	if complete && !errorsFound && s.finishedWithoutHold {
+		h.WriteString(`<p class="flag">No memory held. No errors appeared in discovery, so there was no pattern to reserve or verify.</p>`)
+	}
 	if !complete {
 		// Filter out monitor-specific cleanup wording and local file paths.
 		reason := strings.TrimSuffix(status, " No active hold.")

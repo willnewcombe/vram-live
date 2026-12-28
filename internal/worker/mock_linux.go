@@ -111,15 +111,14 @@ func (g *board) close() {
 }
 func (g *board) change(p uintptr) {
 	if g.learningCard() {
-		// Two independent faults farther apart than the entire old hold.
-		// The 8 GiB mock gets 319 discovery buffers and keeps 31. The
-		// larger batch includes fresh allocations and retained buffers.
+		// From 319 discovery buffers, one isolated fault retains 17.
+		// A second, distant fault reaches the sample cap of 31.
 		loaded := g.round > 0 && len(g.m) > 100
 		alone := g.round > 0 && len(g.m) <= 100
 		switch {
 		case p == 47 && !(loaded && g.cfg == "learn-loaded-lost"):
 			g.m[p][18] ^= 4
-		case p == 249:
+		case p == 249 && g.cfg != "learn-single":
 			if alone && g.cfg == "learn-alone-mask" {
 				g.m[p][42] ^= 2
 			} else {

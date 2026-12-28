@@ -9,6 +9,7 @@ const (
 	SignIn        Origin = "automatic"
 	Wake          Origin = "wake"
 	Manual        Origin = "manual"
+	Diagnostic    Origin = "diagnostic"
 	DesktopRetry  Origin = "retry"
 	HoldRecovery  Origin = "recover"
 	Learn         Origin = "learn"
@@ -27,6 +28,8 @@ func (o Origin) label() string {
 		return "Wake"
 	case Manual:
 		return "Manual rescan or resume"
+	case Diagnostic:
+		return "Manual scan only"
 	case DesktopRetry:
 		return "Desktop retry"
 	case HoldRecovery:

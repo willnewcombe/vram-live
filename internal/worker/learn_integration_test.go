@@ -26,7 +26,7 @@ func TestLearningProcess(t *testing.T) {
 		t.Skip("set VRAM_INTEGRATION=1 for process tests")
 	}
 	for _, sim := range []string{
-		"fault", "learn-small", "learn-weak", "learn-fresh",
+		"fault", "learn-single", "learn-small", "learn-weak", "learn-fresh",
 		"learn-loaded-lost", "learn-alone-mask", "learn-reserve",
 	} {
 		t.Run(sim, func(t *testing.T) {
@@ -37,12 +37,15 @@ func TestLearningProcess(t *testing.T) {
 }
 
 func testLearningProcess(t *testing.T, sim string) {
-	wantHold := sim == "learn-small" || sim == "fault"
-	// Check both the memory-limited path and the card that would normally
-	// use the built-in profile. The latter must still use learned evidence.
+	wantHold := sim == "learn-single" || sim == "learn-small" || sim == "fault"
+	// Check adaptive and memory-limited sizes, plus explicit learning
+	// on the card that would normally use the built-in profile.
 	model, capacity, groups, affected := "RTX 4060", 8192, 2, 2
 	sample, retained, second := 319, 31, 288
-	if sim == "fault" {
+	switch sim {
+	case "learn-single":
+		groups, affected, retained, second = 1, 1, 17, 302
+	case "fault":
 		model, capacity, groups, affected = "RTX 3090 Ti", 24576, 1, 3
 		sample, retained, second = 1305, 128, 1215
 	}

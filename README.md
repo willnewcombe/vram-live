@@ -2,14 +2,14 @@
 
 **VRAM Live is a free video memory test for desktop NVIDIA GeForce RTX 30 and 40 series cards.** If errors repeat, it can try to keep games away from the faulty areas by reserving up to 2 GiB while you play. That’s a **hold**.
 
-[**Download 3.11 beta 3 for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip) · [Setup guide](https://willnewcombe.github.io/vram-live/) · [Check my GPU](#will-it-work-on-my-pc) · [First run](#first-run) · [Read my result](#can-i-play-now)
+[**Download 3.12 for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip) · [Setup guide](https://willnewcombe.github.io/vram-live/) · [Check my GPU](#will-it-work-on-my-pc) · [First run](#first-run) · [Read my result](#can-i-play-now)
 
-**Updating from 3.11 beta 2?** Choose **Updates → Check now → Download for next launch**. When ready, close games and GPU tests, then choose **Update and restart**. [Other versions](#keep-vram-live-up-to-date)
+**Updating from 3.11?** Choose **Updates → Check now → Download for next launch**. When ready, close games and GPU tests, then choose **Update and restart**. [Other versions](#keep-vram-live-up-to-date)
 
 > [!WARNING]
-> A scan can crash an unstable PC. Save your work and back up important files. This experiment cannot repair VRAM. Windows can move memory, so crashes and corruption remain possible. Avoid critical work on a faulty GPU.
+> A scan can crash an unstable PC. Save your work and back up important files. Both hold modes are experimental and cannot repair VRAM. Windows can move memory, so crashes and corruption remain possible. Avoid critical work on a faulty GPU.
 
-![Example learned hold with six suspect buffers and 122 in reserve.](docs/overview.svg)
+![Example learned hold with six suspect buffers and 26 in reserve.](docs/overview.svg)
 
 ## Will it work on my PC?
 
@@ -18,9 +18,9 @@ In Task Manager (**Ctrl + Shift + Esc**), check **Performance → GPU** for the 
 | Desktop GPU | First scan |
 | --- | --- |
 | **RTX 3090 Ti, 24 GB** | **Original hold** looks for a pattern seen on one 3090 Ti. A match triggers a 2 GiB reservation and a fresh memory test. |
-| **Other eligible RTX 30 and 40 series, 8 to 24 GB** | **Scan only** runs 68 checks, releases all test memory and saves a local report. Monitoring ends there. |
+| **Other eligible RTX 30 and 40 series, 8 to 24 GB** | **Learn & hold** starts automatically. If the first 68 sweeps find a repeatable, local pattern, the app tries to hold it and checks fresh memory. |
 
-[Learn & hold](#learn-a-fault-pattern) is optional on both. Learning and heat pauses have only been tested in simulation.
+Prefer a one-off test? On cards other than the 3090 Ti, select [Scan only](#learn-a-fault-pattern) in Controls. Learning and heat pauses have only been tested in simulation.
 
 <details>
 <summary>Supported models and driver requirements</summary>
@@ -28,7 +28,7 @@ In Task Manager (**Ctrl + Shift + Esc**), check **Performance → GPU** for the 
 - **RTX 30 series** · 3050, 3060, 3060 Ti, 3070, 3070 Ti, 3080, 3080 Ti, 3090 and 3090 Ti.
 - **RTX 40 series** · 4060, 4060 Ti, 4070, 4070 SUPER, 4070 Ti, 4070 Ti SUPER, 4080, 4080 SUPER, 4090 and 4090 D.
 
-You need Windows 11 x64, exactly one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. Laptop GPUs and 6 GB cards are outside this beta. No CUDA Toolkit, administrator access or GitHub account needed.
+You need Windows 11 x64, exactly one GPU visible to CUDA, compute capability 8.6 or 8.9 and an NVIDIA driver with CUDA and NVML. Laptop GPUs and 6 GB cards are unsupported. No CUDA Toolkit, administrator access or GitHub account needed.
 
 [How VRAM Live checks your GPU](internal/worker/profile.go) · [Request another card](https://github.com/willnewcombe/vram-live/issues/new?template=feature_request.md)
 
@@ -37,7 +37,7 @@ You need Windows 11 x64, exactly one GPU visible to CUDA, compute capability 8.6
 ## First run
 
 1. **Close games, OCCT and fullscreen apps.** Keep cooling clear and stay nearby. The scan can use up to 85% of VRAM.
-2. [Download the Windows ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip) and [check its hash](#check-the-download). Windows may warn you about this unsigned beta.
+2. [Download the Windows ZIP](https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip) and [check its hash](#check-the-download). Windows may warn you about this unsigned app.
 3. Right-click the ZIP, choose **Extract All** and select a permanent local folder you can write to. Run `VRAM-Live.exe` there. Keep the filename for updates and sign-in.
 4. Scanning starts automatically when idle. **Keep games closed** through the final checks. Press **F1** for help. **X** hides the dashboard. Click the tray icon to reopen it.
 
@@ -50,7 +50,7 @@ Check **Overview** for the live result. **Overall progress** reaching 100% only 
 | What you see | What to do |
 | --- | --- |
 | **Blue · Waiting or scanning** | Keep games closed. [See what’s delaying the scan](docs/status-guide.md#before-a-scan). |
-| **Blue · No errors observed** | This sample passed. **Scan only** leaves nothing reserved and can miss intermittent faults. |
+| **Blue · No errors observed** | The sample passed and all memory was released. Intermittent faults can still slip through. |
 | **Teal · Active hold** | Try a game cautiously. Keep VRAM Live running. A 3090 Ti [partial match](docs/troubleshooting.md#can-i-play-with-a-partial-match) reserves the second region without confirming it. |
 | **Amber · Heat, changed errors or a shifted hold** | Stop GPU work. Leave VRAM Live open. A shifted hold stays unverified. |
 | **Red · Errors, stopped test or released hold** | Stop GPU work. Check the reason and report. No valid hold remains. |
@@ -62,11 +62,12 @@ Check **Overview** for the live result. **Overall progress** reaching 100% only 
 
 ## Learn a fault pattern
 
-Close GPU apps. Choose **Learn & hold** on **Overview** after **Errors detected**. On a 3090 Ti, look under **Controls** during a hold or after a failed pattern match with errors. Switching modes releases your current hold.
+**Most supported cards start here automatically.** Keep games closed. When every affected area fails repeatedly and fits within the budget, VRAM Live keeps those buffers and a margin. A single affected buffer usually reserves **272 MiB**. Larger patterns can use up to 10% of the tested sample, capped at 2 GiB.
 
-Each attempt starts from scratch. **Learned hold active** means the errors repeated under load and again in isolation, while a fresh sample stayed clean. [Why did learning stop?](docs/troubleshooting.md#why-did-learning-stop) · [How learning works](docs/how-it-works.md#automatic-fault-pattern-learning)
+**Learned hold active** means the errors repeated under load and in isolation, while a fresh sample stayed clean. An error-free first scan ends in blue, with no hold. Weak, scattered or changing errors can stop the attempt. [Why did learning stop?](docs/troubleshooting.md#why-did-learning-stop) · [How learning works](docs/how-it-works.md#automatic-fault-pattern-learning)
 
-To switch back, choose **Controls → Return to default**, then **Resume scan**.
+- **Just testing?** On other cards, **Controls → Scan only** releases any hold and pauses. Choose **Resume scan** for one round and a local report. After **Errors detected**, choose **Learn & hold** to start over. Exiting and reopening the app restores automatic learning.
+- **RTX 3090 Ti** keeps its original routine. Learning remains optional under **Controls** during a hold or after a failed pattern match with observed errors. Switching releases the hold. Use **Return to default → Resume scan** to restore the original routine.
 
 ## How long after waking my PC?
 
@@ -77,11 +78,11 @@ Allow **about 18 seconds before scanning** on an idle PC. That includes a 12-sec
 - **Show dashboard after wake** opens Overview once without taking focus when the desktop is clear. Turn it off in **Controls** to stay in the tray.
 - **Notify when ready** requests one silent alert if this scan reaches teal. Windows may hide it. Check Overview before playing.
 
-## What changed in 3.11 beta 3?
+## What changed in 3.12?
 
-- If desktop activity interrupts an automatic scan in the original 3090 Ti mode, it can [retry once](docs/troubleshooting.md#why-did-the-scan-restart) when idle. **Pause** cancels it.
-- **Held check** and **Fresh follow-up** show the ages of the latest check inside the hold and the last successful sample outside it. Missed samples wait for idle time.
-- **Faults by °C** shows how often extra errors appeared at each core temperature in the original hold. **View report → Compare discovery scans** compares up to eight earlier local scans. [Read a session](docs/how-it-works.md#check-a-session)
+- Automatic learning on supported desktop cards other than the RTX 3090 Ti. Localised errors can now need a much smaller reservation.
+- **View report** explains the fault pattern, groups discovery errors by core temperature for learning and Scan only, and shows which relative positions recur across earlier dates. History never chooses buffers. [Read a session](docs/how-it-works.md#check-a-session)
+- **Open game journal** in the tray to compare crashes and visual glitches per 10 hours of play. Record sessions you’ve already played. Keep a working hold in place.
 
 ## Keep VRAM Live up to date
 
@@ -93,7 +94,7 @@ Allow **about 18 seconds before scanning** on an idle PC. That includes a 12-sec
 | 3.8 or 3.9 | Download as above. When ready, close GPU apps, exit from the tray and reopen `VRAM-Live.exe`. |
 | 3.7 or earlier | [Upgrade manually once](docs/troubleshooting.md#how-do-i-upgrade). |
 
-Restarting releases any hold and starts a fresh default scan when idle. Check **Updates → Installed** for `v3.11.0-beta.3`. [How updates work](docs/how-it-works.md#how-updates-work) · [Cancel an update](docs/troubleshooting.md#how-do-i-cancel-an-update)
+Restarting releases any hold and starts a fresh default scan when idle. An older app may show a beta label during this one-time update. After restarting, check **Updates → Installed** for `v3.12.0`. [How updates work](docs/how-it-works.md#how-updates-work) · [Cancel an update](docs/troubleshooting.md#how-do-i-cancel-an-update)
 
 ## Check the download
 
@@ -103,10 +104,10 @@ Restarting releases any hold and starts a fresh default scan when idle. Check **
 Run this command in PowerShell from the download folder.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VRAM-Live311-windows-amd64.zip
+Get-FileHash -Algorithm SHA256 .\VRAM-Live312-windows-amd64.zip
 ```
 
-Compare the result with the ZIP line in the [3.11 beta 3 checksums](https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. The updater checks both ZIP and executable hashes against this GitHub project. There is no independent publisher signature.
+Compare the result with the ZIP line in the [3.12 checksums](https://github.com/willnewcombe/vram-live/blob/v3.12.0/release/SHA256SUMS), ignoring capitalisation. If it differs, do not run the file. The updater checks both ZIP and executable hashes against this GitHub project. There is no independent publisher signature.
 
 </details>
 
@@ -116,9 +117,9 @@ I built this after OCCT found VRAM errors on my 3090 Ti. Flickering textures, co
 
 ## Share a result or get help
 
-Scans work offline and reports stay on your PC. [Share a GPU result](https://github.com/willnewcombe/vram-live/issues/new?template=card_report.md) or [report a problem](https://github.com/willnewcombe/vram-live/issues/new/choose) with your card model, app version and status text. **Keep reports, ZIPs, logs and personal details private.**
+Scans work offline. The optional journal saves entries in your browser profile. **View report → Game journal & compatibility** lets you review a short summary before you copy it. Sharing is manual. [Share a GPU result](https://github.com/willnewcombe/vram-live/issues/new?template=card_report.md) or [report a problem](https://github.com/willnewcombe/vram-live/issues/new/choose) with your card model, app version and status text. **Keep reports, ZIPs, logs, journal backups and personal details private.**
 
-[Status guide](docs/status-guide.md) · [Troubleshooting](docs/troubleshooting.md) · [How it works](docs/how-it-works.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Beta 3 release](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3) · [Plain-text guide](llms.txt) · [Release metadata](release/vram-live.json)
+[Status guide](docs/status-guide.md) · [Troubleshooting](docs/troubleshooting.md) · [How it works](docs/how-it-works.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [3.12 release](https://github.com/willnewcombe/vram-live/releases/tag/v3.12.0) · [Plain-text guide](llms.txt) · [Release metadata](release/stable.json)
 
 ## Licence
 

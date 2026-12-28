@@ -30,7 +30,7 @@ func syntheticPE() []byte {
 }
 
 func syntheticRelease(exe []byte) Release {
-	return Release{Tag: "v9.10.0-beta.11", ZipSHA256: hashOf([]byte("zip")), ExeSHA256: hashOf(exe)}
+	return Release{Tag: "v9.10.11", ZipSHA256: hashOf([]byte("zip")), ExeSHA256: hashOf(exe)}
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -70,7 +70,7 @@ func feedManifest(t *testing.T, r Release) []byte {
 			"tag": r.Tag, "page": repository + "/releases/tag/" + r.Tag,
 			"windows_zip": r.asset(r.zipName()), "executable": Program,
 			"zip_sha256": r.ZipSHA256, "exe_sha256": r.ExeSHA256,
-			"published": true, "prerelease": true,
+			"published": true, "prerelease": false,
 		},
 	})
 	if err != nil {
@@ -142,25 +142,48 @@ func TestFeedVersions(t *testing.T) {
 	// Older clients derive the ZIP name from numeric major and minor
 	// components. Keep the two-digit minor discoverable.
 	release := Release{Tag: CurrentTag}
-	if release.zipName() != "VRAM-Live311-windows-amd64.zip" {
+	if release.zipName() != "VRAM-Live312-windows-amd64.zip" {
 		t.Fatal("wrong archive name", release.zipName())
 	}
 	for _, tc := range []struct{ from, to string }{
 		{"v3.8.0-beta.1", release.Tag}, {"v3.9.0-beta.1", release.Tag}, {"v3.10.0-beta.1", release.Tag},
-		{"v3.11.0-beta.1", release.Tag}, {"v3.11.0-beta.2", release.Tag},
-		{"v3.9.0-beta.2", "v3.10.0-beta.1"}, {"v3.8.0-beta.9", "v3.8.0-beta.10"},
-		{"v3.8.0-beta.9", "v3.8.1-beta.1"}, {"v3.99.0-beta.1", "v4.0.0-beta.1"},
+		{"v3.11.0-beta.1", release.Tag}, {"v3.11.0-beta.2", release.Tag}, {"v3.11.0-beta.3", release.Tag},
+		{"v3.12.0-beta.1", release.Tag}, {"v3.12.0-beta.99999", release.Tag},
+		{"v3.9.0", "v3.10.0"}, {"v3.8.9", "v3.8.10"},
+		{"v3.8.0-beta.9", "v3.8.1"}, {"v3.99.0", "v4.0.0"},
 	} {
 		if !newer(tc.to, tc.from) || newer(tc.from, tc.to) || newer(tc.to, tc.to) {
 			t.Fatal("bad version order", tc)
 		}
 	}
-	for _, tag := range []string{"", "v3.8.0", "v3.8.0-rc.2", "v03.9.0-beta.1", "v3.9.0-beta.01",
+	if newer("v3.11.9", "v3.12.0-beta.1") || newer("v4.0.0-beta.1", CurrentTag) {
+		t.Fatal("downgrade or prerelease accepted as an upgrade")
+	}
+	for _, tag := range []string{"", "3.12.0", "v3.12", "v3.12.0.0", "v0.1.0", "v03.11.0", "v3.01.0", "v3.11.00",
+		"v3.11.0/../main", "v3.11.0?x", "v3.11.0%2f", "v3.11.0\n", "v+3.11.0", "v3.-1.0", "v3.100000.0",
+		"v3.8.0-rc.2", "v03.9.0-beta.1", "v3.9.0-beta.01", "v3.9.0-beta.+1", "v3.9.0-beta.100000",
 		"v3.9.0-beta.0", "v3.9.0-beta.1/../main", "v3.9.0-beta.1?x", "v3.9.0-beta.1\n",
 		"v3.9.0-beta.1%2f", "v3.9.-1-beta.1", "v+3.9.0-beta.1", "v999999999999999999.0.0-beta.1"} {
-		if _, ok := parseTag(tag); ok {
+		if _, ok := parseTag(tag); ok || newer(CurrentTag, tag) {
 			t.Fatal("accepted", tag)
 		}
+	}
+}
+
+func TestStableFeedOnly(t *testing.T) {
+	if mainFeed != metadataHost+"heads/main/release/stable.json" {
+		t.Fatal("stable updates must be independent of the old feed")
+	}
+	exe := syntheticPE()
+	preview := syntheticRelease(exe)
+	preview.Tag = "v9.10.11-beta.1"
+	// A preview cannot be relabelled as a numbered release, or passed
+	// directly to the installer to skip the metadata and asset checks.
+	if _, err := decodeManifest(feedManifest(t, preview)); err == nil || VerifyExecutable(preview, exe) {
+		t.Fatal("prerelease target accepted")
+	}
+	if _, err := downloadFeed(context.Background(), responses{}.client(t), preview, CurrentTag); !errors.Is(err, errMetadata) {
+		t.Fatal("prerelease download was not rejected before the request", err)
 	}
 }
 
@@ -180,7 +203,7 @@ func TestFeedUpgrade(t *testing.T) {
 	if VerifyExecutable(got, data) {
 		t.Fatal("changed staged bytes accepted")
 	}
-	for _, installed := range []string{r.Tag, "v10.0.0-beta.1"} {
+	for _, installed := range []string{r.Tag, "v10.0.0", "v10.0.0-beta.1"} {
 		onlyMain := responses{mainFeed: files[mainFeed]}.client(t)
 		if got, err := checkFeed(ctx, onlyMain, installed); err != nil || got != (Release{}) {
 			t.Fatal("replay", got, err)
@@ -198,7 +221,12 @@ func TestFeedInvalidMetadata(t *testing.T) {
 		m + "{}", m[:len(m)-1], strings.Replace(m, `"release":`, `"release":{},"release":`, 1),
 		strings.Replace(m, `"tag":`, `"Tag": "other","tag":`, 1),
 		strings.Replace(m, `"published":true`, `"published":false`, 1),
-		strings.Replace(m, `"prerelease":true`, `"prerelease":false`, 1),
+		strings.Replace(m, `"published":true`, `"published":null`, 1),
+		strings.Replace(m, `"prerelease":false`, `"prerelease":true`, 1),
+		strings.Replace(m, `"prerelease":false`, `"prerelease":null`, 1),
+		strings.Replace(m, `"prerelease":false`, `"prerelease":"false"`, 1),
+		strings.Replace(m, `"prerelease":false,`, "", 1),
+		strings.Replace(m, `"prerelease":false`, `"prerelease":false,"prerelease":true`, 1),
 		strings.Replace(m, r.ZipSHA256, strings.Repeat("0", 64), 1),
 		strings.Replace(m, r.ExeSHA256, "abc", 1), strings.Replace(m, r.ExeSHA256, r.ZipSHA256, 1),
 		strings.Replace(m, "github.com/", "github.com.invalid/", 1),
@@ -238,7 +266,7 @@ func TestFeedBadPackage(t *testing.T) {
 
 func TestFeedRequests(t *testing.T) {
 	const cdn = "https://release-assets.githubusercontent.com/github-production-release-asset/123/asset?token=hidden"
-	const asset = assetPrefix + "v9.1.0-beta.1/SHA256SUMS.txt"
+	const asset = assetPrefix + "v9.1.0/SHA256SUMS.txt"
 	for _, tc := range []struct {
 		from, to string
 		ok       bool
@@ -299,9 +327,17 @@ func TestFeedRequests(t *testing.T) {
 
 func checkedRelease(t *testing.T) (Release, []byte) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "release", "vram-live.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "release", "stable.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Private previews must be rejected by real clients. Simulate the
+	// publication flag for offline package tests only.
+	if bytes.Contains(data, []byte(`"published": false`)) && os.Getenv("VRAM_PUBLISHED") != "1" {
+		if _, err := decodeManifest(data); err == nil {
+			t.Fatal("private preview was installable")
+		}
+		data = bytes.Replace(data, []byte(`"published": false`), []byte(`"published": true`), 1)
 	}
 	r, err := decodeManifest(data)
 	if err != nil || r.Tag != CurrentTag {
@@ -318,11 +354,11 @@ func TestCurrentFeed(t *testing.T) {
 	}
 }
 
-// Check both the previous minor version and a beta with the same ZIP name.
-// Neither check runs the downloaded executable or updates any file.
+// Simulate older installed versions against the numeric feed. The archived
+// clients use their original feed and have separate upgrade tests.
 func smokeRelease(t *testing.T, client *http.Client, want Release) {
 	t.Helper()
-	for _, previous := range []string{"v3.11.0-beta.2", "v3.11.0-beta.1", "v3.10.0-beta.1"} {
+	for _, previous := range []string{"v3.12.0-beta.1", "v3.11.0-beta.3", "v3.11.0-beta.2", "v3.11.0-beta.1", "v3.10.0-beta.1", "v3.9.0-beta.1", "v3.8.0-beta.1"} {
 		got, err := checkFeed(context.Background(), client, previous)
 		if err != nil || got != want {
 			t.Fatal("release not available or differs from checkout", previous, got.Tag, err)

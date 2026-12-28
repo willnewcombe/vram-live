@@ -2,6 +2,7 @@ package main
 
 const (
 	dashboardID       = 7
+	journalID         = 31
 	disablePreviousID = 11
 )
 
@@ -44,13 +45,14 @@ func (c *controller) menuItems(d displayState, registered bool) []trayItem {
 		items = append(items, trayItem{ID: learnID, Text: "Learn & hold"})
 	}
 	if c.learning() {
-		items = append(items, trayItem{ID: returnDefaultID, Text: "Return to default", Disabled: c.asleep})
+		items = append(items, trayItem{ID: returnDefaultID, Text: returnLabel(c.learnCard.Model), Disabled: c.asleep})
 	}
 	if c.holdProfile() {
 		items = append(items, trayItem{ID: 6, Text: "Run 60-minute check on this hold", Disabled: !d.CanCheck})
 	}
 	items = append(items, trayItem{},
 		trayItem{ID: 8, Text: "Open latest report", Disabled: !d.Report},
+		trayItem{ID: journalID, Text: "Open game journal"},
 		trayItem{ID: 3, Text: "Open results folder"},
 	)
 	if c.holdProfile() {

@@ -1,23 +1,25 @@
-VRAM Live 3.11 beta 3   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.12   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
-On 3.8 or later? Choose Updates > Check now > Download for next launch.
-Once the download is ready, close games and GPU tests. On 3.10
-or later, choose Update and restart. This releases any existing
-hold and starts a new scan. In 3.8 or 3.9, exit from the tray and
-reopen the same VRAM-Live.exe once.
+On 3.8 or later, choose Updates > Check now > Download for next launch.
+When ready, close games and GPU tests. On 3.10 or later, choose
+Update and restart. This releases any hold and starts a fresh scan.
+In 3.8 or 3.9, exit from the tray and reopen the same VRAM-Live.exe.
+
+Older versions may show a beta label during this one-time update.
+After restarting, check Updates > Installed for v3.12.0.
 
 1. Check your GPU
 
    You need one desktop GeForce RTX 30 or 40 series card visible to
    CUDA, 8 to 24 GB of VRAM and an NVIDIA driver with CUDA and NVML.
    The app checks the model, capacity and compute capability (8.6 or 8.9).
-   Laptop GPUs are outside this beta.
+   Laptop GPUs are unsupported.
 
-   RTX 3090 Ti 24 GB     Two rounds with an experimental 2 GiB hold
-   Other eligible cards  One test and a local report by default.
+   RTX 3090 Ti 24 GB     Original two-round test and 2 GiB hold.
+   Other eligible cards  Learn & hold starts automatically.
 
-   Learn & hold can try to keep games away from faulty memory on any
-   eligible card. It is an optional experiment. See step 4 below.
+   Both holds are experimental. If no errors appear on another
+   eligible card, the first scan ends without reserving memory.
 
 2. Prepare and open the app
 
@@ -28,9 +30,9 @@ reopen the same VRAM-Live.exe once.
    Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
    3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live311-windows-amd64.zip and choose Extract All.
+   Right-click VRAM-Live312-windows-amd64.zip and choose Extract All.
    Choose a permanent local folder you can write to. Open VRAM-Live.exe
-   there. Keep that filename for sign-in and updates. This beta is
+   there. Keep that filename for sign-in and updates. The app is
    unsigned. Windows may warn you. No installer is required.
 
    The test begins automatically when the GPU is idle. Keep games and
@@ -44,17 +46,27 @@ reopen the same VRAM-Live.exe once.
 
 3. Read your result
 
-   SCAN ONLY
-   Wait for 68 sweeps. Choose View report. The test ends and releases
-   its memory. No ongoing monitoring, startup or automatic wake scan.
+   OTHER ELIGIBLE CARDS
 
-   Blue   No errors observed. This sample found no mismatches.
+   The first 68 sweeps look for faults. If every affected area
+   repeats often enough and the errors are local, the app can keep
+   those buffers and test fresh memory immediately. Leave games closed
+   through the second round and the final check.
+
+   Blue   Wait while scanning. No errors observed means the sample
+          finished without a hold.
           Other tests, apps or parts of memory may still fail.
-   Red    Errors detected. Stop GPU work. Review the report.
-          Scan stopped means the test could not finish. Read the reason.
+   Teal   Learned hold active. Try gaming cautiously. Keep the app open.
+   Amber  Stop GPU work. Check the temperature and status message.
+   Red    Stop GPU work. View report explains why a hold is unavailable.
+   Grey   Paused or suspended.
 
-   The result cannot certify a healthy GPU or identify a faulty chip.
-   To quit, choose Controls > Exit VRAM Live.
+   Just want a test? Choose Scan only in Controls or from the tray.
+   This releases any hold and pauses. Choose Resume scan for one
+   68-sweep test. Blue means No errors observed. Red can mean Errors
+   detected or Scan stopped. Check the reason in Overview. Scan only
+   ends all monitoring and never starts a new scan after wake.
+   Reopening the app restores automatic learning.
 
    RTX 3090 Ti 24 GB ONLY
    The first round looks for a specific pattern from one card. If the
@@ -81,17 +93,18 @@ reopen the same VRAM-Live.exe once.
    checks. Controls remembers Off from 3.4 onwards. Earlier versions
    did not record Off. Windows can also disable startup independently.
 
-4. Learn & hold (optional)
+4. Learn & hold
 
-   On other eligible cards, choose Learn & hold after Errors detected.
-   On a 3090 Ti, look under Controls after a pattern mismatch or during
-   a hold. If your default hold works, you can keep it. Switching modes
-   releases it immediately. Close games and other GPU apps first.
+   On a 3090 Ti this remains optional. Look under Controls after a
+   pattern mismatch or during a hold. Keep a working original hold.
+   Close games before switching. Changing modes releases the hold.
 
-   A new scan looks for errors that return on your card. The app keeps
-   affected buffers plus a margin, up to 2 GiB. It checks for the same
-   errors under load and again on their own. It also tests fresh memory.
-   A weak, changed or scattered pattern can stop the attempt.
+   Each scan starts fresh. VRAM Live keeps every affected buffer and
+   a margin, up to 10% of the sample or 2 GiB, whichever is smaller.
+   Other cards can use less for local faults. For example, one affected
+   buffer normally reserves 272 MiB. A weak, changed or widespread
+   pattern can stop the attempt. Fresh memory must pass and the same
+   faults must repeat under load and again in the held buffers alone.
 
    Wait for teal "Learned hold active" before trying a game cautiously.
    Leave the tray app running. Stop if you see glitches, a driver reset,
@@ -100,9 +113,9 @@ reopen the same VRAM-Live.exe once.
 
    The pattern lasts for this session only. After an active learned
    hold, waking the PC starts a new learning scan when idle. A manual
-   pause, interrupted scan or failure needs a manual restart. Choosing
-   Return to default releases memory and pauses. Choose Resume scan
-   to start the normal test. Learning does not change sign-in settings.
+   pause, interrupted scan or failure needs a manual restart. Returning
+   to the default mode releases memory and pauses. Choose Resume scan
+   to start again. Learning does not change sign-in settings.
 
    After wake, the GPU has 12 seconds to settle. For either hold,
    an automatic rescan can show Overview once without taking focus.
@@ -121,14 +134,15 @@ reopen the same VRAM-Live.exe once.
    and when it last sampled fresh memory. Missed samples wait for
    idle time. On the original 3090 Ti hold, choose Faults by °C to
    see how often extra faults appeared at each core temperature.
-   View report compares local discoveries and explains outliers.
+   View report compares local discoveries from the same model, mode
+   and sample size. Earlier results never choose buffers for a hold.
 
    A busy GPU, low free memory or a full-screen app can delay the
    scan. Overview shows the reason and hides the time estimate until
    the GPU settles. Wait for a teal hold before trying a game.
 
-   This beta has been tested with simulated GPUs. Native Windows and
-   real GPU behaviour still need independent testing.
+   The new hold behaviour has simulation coverage. It still needs
+   testing on real GPUs in Windows.
 
 5. Updates (optional)
 
@@ -148,7 +162,7 @@ reopen the same VRAM-Live.exe once.
    or choose Cancel update for a manual download.
 
    The updater checks the ZIP and executable against this project's
-   GitHub checksums. Betas are unsigned. Reports stay on your PC.
+   GitHub checksums. The app is unsigned. Reports stay on your PC.
    Updates replace only the app. This guide and the checksums in its
    folder still describe the original ZIP.
 
@@ -157,6 +171,13 @@ reopen the same VRAM-Live.exe once.
    Choose View report or open %LOCALAPPDATA%\VRAM-Live\Results.
    Keep reports, ZIPs and personal paths private. Avoid critical work
    on a GPU with known errors.
+
+   Open View report > Game journal & compatibility to record play
+   time, crashes and glitches by hand. Use earlier sessions for
+   comparison. Never release a working hold just to reproduce a crash.
+   Entries stay in your browser profile. Export a private backup
+   before clearing browser data. Review any compatibility summary
+   before copying it. Nothing is posted automatically.
 
    Heat pause (amber) during either hold
    At 80 C core, VRAM Live keeps the memory reserved and pauses testing.
@@ -174,10 +195,11 @@ reopen the same VRAM-Live.exe once.
    To remove the app, cancel pending updates and switch off automatic
    updates. Turn off Start at Windows sign-in where available.
    Exit from the tray and delete the extracted folder. Local reports
-   remain until you delete them.
+   remain until you delete them. To clear journal entries, use
+   Privacy & backups > Clear journal. Delete exported backups separately.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.12.0/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.11.0-beta.3/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.12.0/release/SHA256SUMS

@@ -1,7 +1,7 @@
 // This guide uses the visitor's selections only. Device checks stay in the Windows app.
 const card = document.getElementById('card');
 const capacity = document.getElementById('capacity');
-const results = ['general', 'original', 'diagnose', 'unsupported'];
+const results = ['general', 'original', 'automatic', 'unsupported'];
 
 function explainMode() {
   const model = card.value;
@@ -20,7 +20,8 @@ function explainMode() {
 
   let result = 'general';
   if (reason) result = 'unsupported';
-  else if (model && size) result = original ? 'original' : 'diagnose';
+  else if (model && size) result = original ? 'original' : 'automatic';
+  document.getElementById('selected-model').textContent = result === 'automatic' ? model : '';
   document.getElementById('reason').textContent = reason;
   for (const id of results) document.getElementById(id).hidden = id !== result;
   document.getElementById('condition').hidden = Boolean(reason);

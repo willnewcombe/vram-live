@@ -1,4 +1,4 @@
-# Troubleshooting VRAM Live 3.11 beta 3
+# Troubleshooting VRAM Live 3.12
 
 [Download and setup](../README.md#first-run) · [Status guide](status-guide.md) · [Upgrade](#how-do-i-upgrade) · [Remove the app](#how-do-i-uninstall)
 
@@ -12,7 +12,11 @@ A broken texture, a flicker or a DirectX crash is a symptom. VRAM Live can answe
 2. Extract the ZIP. Open **VRAM-Live.exe** and wait for the automatic test when the GPU is idle. Keep other GPU apps closed. Press **F1** for the status guide.
 3. Open **View report**. Check the amount tested, how many sweeps finished and whether any values came back wrong. Keep the report private. If you need help, a short description of the result is enough.
 
-**Scan only** runs once by default on eligible desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti. It ends after one round of 68 sweeps. The 3090 Ti can continue into the [hold experiment](how-it-works.md#what-runs-automatically) if the first round finds a specific pattern. After eligible results on either path, [Learn & hold](status-guide.md#learn-and-hold) can look for repeatable errors on your own card.
+On eligible desktop RTX 30 and 40 series cards other than the 24 GB RTX 3090 Ti, [Learn & hold](status-guide.md#learn-and-hold) starts automatically. A clean first round ends after 68 sweeps and releases all memory. If errors appear, the same run checks for a pattern it can hold. On the 3090 Ti the first round still looks for the [original pattern](how-it-works.md#what-runs-automatically).
+
+## How can I run just one test?
+
+On a supported card other than the 3090 Ti, use **Controls → Scan only** or the tray menu while learning. Switching releases any hold and pauses. Choose **Resume scan** for one round and a local report. Exiting and reopening VRAM Live restores automatic learning.
 
 ## What do the error counts mean?
 
@@ -30,7 +34,9 @@ Two tests may receive different allocations, write different patterns or spend d
 
 ## Why can't I reserve faulty VRAM on my card?
 
-**Scan only** releases its memory at the end of the test. [Check your GPU model](../README.md#will-it-work-on-my-pc). To try the workaround, close games and other GPU tests and select **Controls → Learn & hold**. You can also right-click the tray icon. This starts a new scan. The app has to find the pattern again, even if a previous scan or OCCT recorded thousands of errors.
+[Check your GPU model](../README.md#will-it-work-on-my-pc). Most supported cards try automatically. A completed blue **No errors observed** result means that sample had no errors to hold. A previous OCCT failure still matters. A red **No valid hold** means the attempt failed. Check **View report** for the reason.
+
+If you chose **Scan only**, the test always releases its memory. Close games and GPU tests before choosing **Controls → Learn & hold** or using the tray menu. This starts over with new allocations.
 
 The option appears after **Errors detected** in a completed Scan only test. On the 24 GB RTX 3090 Ti, you can also choose it after the default scan finds errors it cannot fit to the original pattern, or while a **Partial match**, **Both patterns matched** or **Shifted hold** is active. **Switching releases your current hold.** Keep a working hold if you want to continue that session.
 
@@ -50,11 +56,15 @@ Check **Overview** and **View report**. A red **No valid hold** means the workar
 
 The [matching rules](how-it-works.md#automatic-fault-pattern-learning) explain the repeat counts and memory budget. If you see repeated errors at manufacturer settings, check your warranty or ask a repair specialist. Keep important work off this GPU.
 
+## Why did the size of my hold change?
+
+The size depends on the current discovery sample and how spread out the errors are. On an RTX 4060, one affected buffer normally leads to a 272 MiB reservation, including the margin. Two separate groups can need more. VRAM Live uses at most a tenth of the tested sample, rounded down to 16 MiB buffers and capped at 2 GiB. If even one observed error or required neighbour would be left out, the attempt stops. The [sizing examples](how-it-works.md#what-counts-as-a-pattern) show how this works. The original RTX 3090 Ti hold still keeps 2 GiB.
+
 ## Will it remember the bad areas next time?
 
 Windows and the driver can move the memory. A buffer number from a report is meaningful only during that scan. VRAM Live learns a new pattern each time. It never uses old reports to reserve memory.
 
-**Rescan when idle** starts learning from scratch while you’re in Learn & hold. **Controls → Return to default** releases any hold and pauses. Choose **Resume scan** for your usual mode. The next app launch also uses your card’s default.
+**Rescan when idle** starts learning from scratch while you’re in Learn & hold. Switching to **Scan only** on other cards or **Return to default** on a 3090 Ti releases any hold and pauses. Choose **Resume scan** to start the selected mode. The next launch restores the card’s default.
 
 ## Can I play with a partial match?
 
@@ -91,6 +101,8 @@ For **New errors inside hold**, the recheck needs 30 seconds below 25% GPU load 
 The default 3090 Ti mode normally reserves 128 buffers around a repeatable pattern. An extra failing buffer outside that range used to end the scan immediately. Since 3.5 the app can shift the range if the extra errors repeat or sit next to one that repeats, and all the evidence fits with room on both sides. The hold still uses 2 GiB. **Shifted hold** stays amber. Even if all the extra errors repeat inside those buffers, VRAM Live cannot tell where Windows will place a game's memory.
 
 A red **No valid hold** means the app has no usable hold. Check the reason on **Overview**. If the selection failed, **Discovery summary** in the report lists each outlying buffer, how far it was from the main group and how often it failed. A shift requires repeatable evidence or an immediately adjacent strong failure, and the whole span must fit with both margins. Zero full checks is expected when the first round ends before verification. Chunk numbers only make sense within the same scan. [Selection rules](how-it-works.md#what-runs-automatically)
+
+**“Only 128 fit in 2 GiB”** refers to the span of the reservation. Each buffer is 16 MiB. A shifted hold must cover every buffer from the first error to the last, the predicted second region and four buffers on either side. That leaves room for a span of up to 120 buffers before adding the margins. A single outlying error can push the total over budget. The count includes gaps and does not measure how much VRAM is faulty.
 
 ## Can I get a notification when the scan finishes?
 
@@ -137,7 +149,7 @@ An automatic scan on the 24 GB RTX 3090 Ti can retry once if Windows reports des
 
 ## How long until I can play?
 
-**Overview → Overall progress** covers the whole scan. **Scan only** runs one round of 68 sweeps. A hold scan has three steps on one bar. It looks for errors, tests fresh memory alongside any suspect buffers, then checks those buffers on their own. The separate 60-minute check on the 3090 Ti is optional.
+**Overview → Overall progress** covers the whole scan. **Scan only** runs one round of 68 sweeps. An automatic learning scan can also finish after one round if the sample is clean. A successful hold scan has three steps on one bar. It looks for errors, tests fresh memory alongside any suspect buffers, then checks those buffers on their own. The separate 60-minute check on the 3090 Ti is optional.
 
 **Time to result** uses the median of up to five comparable scans across launches. After sleep, it adds the remaining wake delay and the time to finish four quiet readings. For example, if the typical scan took 2 min 11 s, the initial estimate is about 2 min 30 s with a 12-second delay and six seconds of checks. A busy GPU, low memory or an unavailable desktop can extend the wait. The estimate disappears while a check is blocked.
 
@@ -165,19 +177,19 @@ A previous RTX 3090 Ti sign-in entry can still open the tray. On a card that sup
 
 ## How do I upgrade?
 
-**On 3.8 or later, including 3.11 beta 2?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
+**On 3.8 or later?** Open **Updates → Check now → Download for next launch**, or switch on **Automatic updates**. When **Ready for next launch** appears, finish playing and close games and other GPU tests. Automatic downloads never force a restart.
 
 | Installed version | What to do when ready |
 | --- | --- |
 | **3.8 or 3.9** | Right-click the tray icon and exit to install. Reopen the same `VRAM-Live.exe` once. **X** only hides the dashboard. |
 | **3.10 or later** | Choose **Update and restart** to install now and reopen VRAM Live in place. To install later, leave the update queued until you exit. |
 
-Restarting stops any test and releases the current hold. Windows keeps running. Check **Updates → Installed** for `v3.11.0-beta.3`. A fresh scan starts in your card’s default mode when the GPU is idle. If you were using **Learn & hold**, choose it again after an eligible result.
+Restarting stops any test and releases the current hold. Windows keeps running. An older app may show a beta label during this one-time update. After restarting, check **Updates → Installed** for `v3.12.0`. A fresh scan starts in your card’s default mode when the GPU is idle. Only on a 3090 Ti do you need to choose **Learn & hold** again after an eligible result.
 
-**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. All 3.11 betas use the same ZIP filename, so check the new download against the beta 3 checksums.
+**On 3.7 or earlier?** Install the new version manually once. You can also use these steps if an update fails. Check the download against the 3.12 checksums.
 
 1. Save your work and close games and GPU tests. Exit the old tray app. When upgrading on a 3090 Ti, leave **Start at Windows sign-in** alone.
-2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.11.0-beta.3/VRAM-Live311-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live311-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
+2. [Download](https://github.com/willnewcombe/vram-live/releases/download/v3.12.0/VRAM-Live312-windows-amd64.zip) and [check](../README.md#check-the-download) `VRAM-Live312-windows-amd64.zip`. Extract it to a new, permanent local folder you can write to. Open `VRAM-Live.exe` there as your usual Windows user. Update any desktop shortcut to point to that file.
 3. **RTX 3090 Ti** users should check **Controls → Start at Windows sign-in**. If startup was on, look for the message **Registered here. Windows can still disable it.** The app can update one recognised startup entry in place. Once the transfer succeeds, you can remove the old app folder. Your older reports stay in their original folders.
 4. **All cards** · Open **Updates**. Automatic updates start Off unless you previously switched them on. Your choice here is independent of Windows sign-in.
 
@@ -201,7 +213,7 @@ Updates replace only the executable. `START-HERE.txt` and `SHA256SUMS.txt` in th
 
 ## Why didn't the app start at sign-in?
 
-**Scan only** requires a manual launch. If you are replacing a 3090 Ti, turn off **Start at Windows sign-in** before swapping cards if possible. Scan only leaves older startup entries alone. Check **Windows Settings → Apps → Startup** to disable an old item if needed.
+On supported cards other than the RTX 3090 Ti, open VRAM Live yourself. Automatic learning starts once the app opens and the GPU is quiet. If you are replacing a 3090 Ti, turn off **Start at Windows sign-in** before swapping cards if possible. Scan only leaves older startup entries alone. Check **Windows Settings → Apps → Startup** to disable an old item if needed.
 
 **Using a 3090 Ti?** First check the tray, including the hidden icons. Signing in starts the app quietly. A blue icon means it is waiting or scanning.
 
@@ -214,7 +226,7 @@ Updates replace only the executable. `START-HERE.txt` and `SHA256SUMS.txt` in th
 
 Open **Updates** and [cancel any pending update](#how-do-i-cancel-an-update). Leave **Automatic updates** off.
 
-If you’re in **Learn & hold**, choose **Controls → Return to default** first. In **Scan only**, choose **Controls → Exit VRAM Live**. On the 3090 Ti, turn off **Controls → Start at Windows sign-in** and choose **Exit & release memory**. Then delete the extracted folder. The saved Off choice and your [local reports](#where-are-my-logs-and-what-should-i-share) remain on your PC.
+On a 3090 Ti, choose **Controls → Return to default** if you were learning, then turn off **Start at Windows sign-in**. On any card, use **Exit & release memory** or **Exit VRAM Live**. Delete the extracted folder. Your startup preference and [local reports](#where-are-my-logs-and-what-should-i-share) remain on your PC. To remove journal entries, open the journal and choose **Privacy & backups → Clear journal**. Delete private backup files separately.
 
 ## Does the hold survive sleep or closing the window?
 
@@ -226,10 +238,14 @@ Sleep ends the session. In **Scan only**, start another test manually if you nee
 
 Closing the dashboard keeps the tray app running. To release an active hold, choose **Pause & release** on **Overview** or **Exit & release memory** under **Controls**.
 
+## Where did my game journal go?
+
+Choose **Open game journal** in the tray. The journal uses this browser profile on this PC. Try the original browser, profile and local page location. Private browsing, blocked storage or clearing browser data can remove entries. If the journal warns that entries are temporary, export a private backup before closing the tab. Restoring a backup replaces the entries in the current browser after confirmation. [How comparisons and backups work](how-it-works.md#game-journal)
+
 ## Where are my logs and what should I share?
 
 Choose **Controls → Open results folder** or paste `%LOCALAPPDATA%\VRAM-Live\Results` into File Explorer. Open the dated folder and refresh `Report.html` for the latest snapshot. Check the dashboard for live status. Pre-3.4 reports stay in versioned folders such as `%LOCALAPPDATA%\VRAM-Live33\Results`.
 
-VRAM Live does not upload logs. Review timestamps, diagnostic messages and any personal paths before sharing. Start with the exact warning and a short description of what you were doing. See [how to report a problem](../CONTRIBUTING.md).
+Choose **View report → Game journal & compatibility** to prepare a short summary. Use the original local report because the journal page lives outside the session ZIP. Review the text before copying it. Submitting an issue on GitHub is public. Keep raw reports, logs, ZIPs and journal backups private. Start with the exact warning and a short description of what you were doing. See [how to report a problem](../CONTRIBUTING.md).
 
 [Setup and requirements](../README.md) · [How the checks work](./how-it-works.md)

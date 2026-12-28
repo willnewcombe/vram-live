@@ -1,11 +1,11 @@
-# VRAM Live 3.11 beta 3 status guide
+# VRAM Live 3.12 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
 Click the tray icon beside the Windows clock to see **Overview**. Press **F1** for the in-app guide. Press **Esc** there to return. Use the current heading for your next step. The report is a snapshot.
 
-- **[Scan only](#scan-only)** runs by default on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. One test ends with a report.
-- **[Learn & hold](#learn-and-hold)** is optional on all supported models after eligible results. Look for a repeatable pattern on your card.
+- **[Learn & hold](#learn-and-hold)** starts automatically on eligible desktop RTX 30 and 40 series cards except the 24 GB RTX 3090 Ti. It looks for a repeatable pattern on your own card.
+- **[Scan only](#scan-only)** is a one-round test you can select on those cards. It releases all test memory.
 - **[Experimental hold](#experimental-hold)** runs by default on the 24 GB RTX 3090 Ti. It checks a specific pattern seen on one card.
 - **[Heat pause](troubleshooting.md#what-is-a-heat-pause)** keeps the memory reserved while it cools. It can occur during either active hold.
 - **[Updates](#updates)** shows whether a newer version of VRAM Live is available. Check **Overview** for the status of your VRAM.
@@ -44,6 +44,8 @@ An **Automatic retry** starts a new scan when the desktop and GPU are quiet. No 
 
 ## Scan only
 
+On a supported card other than the 3090 Ti, select **Scan only** in Controls or from the tray while learning. This releases any hold and pauses. Choose **Resume scan** for a one-off test. Exit and reopen the app to restore automatic learning.
+
 | Heading | What to do |
 | --- | --- |
 | **Waiting for an idle GPU** | Close games, benchmarks and fullscreen apps. Keep cooling clear. [Still waiting?](troubleshooting.md#why-is-it-stuck-on-waiting-for-an-idle-gpu) |
@@ -58,7 +60,7 @@ An **Automatic retry** starts a new scan when the desktop and GPU are quiet. No 
 
 ## Learn and hold
 
-Close games and other GPU tests. Choose **Controls → Learn & hold** or right-click the tray icon and choose **Learn & hold**. This releases any current hold and starts a fresh test.
+Close games and other GPU tests. **Most cards start here automatically.** You can also choose **Learn & hold** in Controls or from the tray after a qualifying result. This releases any current hold and starts a fresh test.
 
 - **After Scan only**, the option also appears on **Overview** when you see **Errors detected**.
 - **On the 3090 Ti**, learning is available after a failed pattern selection with observed errors, a **Shifted hold**, a **Partial match** or **Both patterns matched**. You can keep a working hold without trying learning.
@@ -67,6 +69,7 @@ Close games and other GPU tests. Choose **Controls → Learn & hold** or right-c
 | Heading | What to do |
 | --- | --- |
 | **Learning your pattern** · Blue | Keep games closed. The app is looking for areas that keep returning bad data. |
+| **No errors observed** · Blue | On eligible cards other than the RTX 3090 Ti, a clean discovery ends the test. No memory stays reserved. Intermittent faults can still occur. |
 | **Testing fresh memory** · Blue | The app tests new allocations alongside the buffers it reserved. Keep games closed. |
 | **Checking the hold** · Blue | The app checks the reserved buffers on their own. Wait for the result. |
 | **Learned hold active** · Teal | You can try a game cautiously. Keep the tray app running. The suspect areas repeated their errors in two checks and the fresh sample was clean. Windows can still move memory. |
@@ -79,7 +82,9 @@ Close games and other GPU tests. Choose **Controls → Learn & hold** or right-c
 
 **Pause & release** ends the hold. **Rescan when idle** starts learning again from scratch. Sleep discards the hold. An active learned hold starts learning again on a detected wake when idle. If the scan was interrupted, paused manually or failed, start again manually after checking the reason. Check the new result before playing.
 
-**Controls → Return to default** releases the memory and pauses. Choose **Resume scan** to start your card’s usual test. The next app launch always uses the default mode. Learning does not change sign-in settings and has no 60-minute check.
+**Controls → Scan only** switches other cards to a one-off test. On a 3090 Ti, **Controls → Return to default** restores the original mode. Both release memory and pause until you choose **Resume scan**. Learning does not change sign-in settings and has no 60-minute check.
+
+**Selected buffers** shows the suspect buffers and the reserve around them. A single affected buffer on an RTX 4060 usually means 272 MiB held. The [size depends on the pattern and the sample](how-it-works.md#what-counts-as-a-pattern). A larger reservation does not make a result more reliable.
 
 ## Experimental hold
 
@@ -147,15 +152,19 @@ Close the game if the app warned or the graphics glitched. Check **Controls → 
 
 Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cannot stop a game for you. [What to share in a public issue](troubleshooting.md#where-are-my-logs-and-what-should-i-share)
 
+## Game journal
+
+Right-click the tray icon and choose **Open game journal** to record play time, crashes and glitches by hand. For a shareable summary of a scan, open **View report → Game journal & compatibility** in the local results folder. Check the text before copying. Nothing posts automatically. [Privacy and backups](how-it-works.md#game-journal)
+
 ## Updates
 
 Open **Updates** in the dashboard or from the tray menu. [Upgrading an older version?](troubleshooting.md#how-do-i-upgrade) **Automatic updates** start Off. Choose **Check now** for a one-time check.
 
 | Heading | What to do |
 | --- | --- |
-| **Update status** | Look for `v3.11.0-beta.3` in the top corner. Choose **Check now** to look for a newer version. |
+| **Update status** | Older versions may show a beta label during this one-time update. After restarting, look for `v3.12.0` in the top corner. Choose **Check now** to look for a newer version. |
 | **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
-| **New version available** | Read **Release notes**. To get the new beta manually, choose **Download for next launch**. |
+| **New version available** | Read **Release notes**. To get the update manually, choose **Download for next launch**. |
 | **Ready for next launch** | Close games and choose **Update and restart** to install now. Still playing? Leave it queued for installation on exit. **X** only hides the dashboard. |
 | **Restarting VRAM Live** | Leave games closed while the app stops testing and releases any hold. Check **Updates → Installed** when it reopens. |
 | **Update problem** | Check the reason shown. Your VRAM status is still on **Overview**. [Troubleshoot the update](troubleshooting.md#why-didnt-my-update-install) |

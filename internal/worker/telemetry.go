@@ -128,10 +128,12 @@ func (s *test) finishSweep(round, pass int, elapsed time.Duration) {
 	}
 }
 
-func (s *test) sendStats() {
+func (s *test) sendStats() { s.sendSnapshot("stats") }
+
+func (s *test) sendSnapshot(kind string) {
 	b, err := json.Marshal(s.snapshot(time.Now()))
 	if err == nil {
-		signalUI("stats", string(b))
+		signalUI(kind, string(b))
 	}
 }
 
@@ -235,6 +237,33 @@ func (a Stats) CompletedSweeps() int {
 	return 0
 }
 
+// Removing unselected buffers never shortens a gap within a group. The
+// four required neighbours on each side also keep different groups at
+// least nine tiles apart. This lets the tray check the exact reservation
+// using the compact map, without receiving any discovery positions.
+func (a Stats) validLearnedMap() bool {
+	if len(a.Tiles) == 0 || len(a.Tiles) > holdLimit || a.HeldMiB != 16*len(a.Tiles) {
+		return false
+	}
+	var footprint learnedFootprint
+	faulty := 0
+	for i, tile := range a.Tiles {
+		switch tile {
+		case '.':
+		case 'm':
+			if i < edgeGuard || i+edgeGuard >= len(a.Tiles) {
+				return false
+			}
+			footprint.include(i)
+			faulty++
+		default:
+			return false
+		}
+	}
+	return faulty == a.Faulty && footprint.clusters == a.Clusters &&
+		len(a.Tiles) == footprint.reservation(a.Model, a.TestedMiB/16)
+}
+
 // The learned map represents selection order, not physical addresses.
 func (a Stats) validLearningStats() bool {
 	if !a.Learning || a.ScanOnly || architecture(a.Model) == 0 ||
@@ -251,8 +280,7 @@ func (a Stats) validLearningStats() bool {
 	return a.Round >= 1 && (a.Round == 2 || a.Sweep == Passes && a.Pairs == 0) &&
 		a.TestedMiB >= a.minimumBlocks()*16 && a.TestedMiB <= a.TotalMiB*85/100+1 &&
 		a.TestedMiB%16 == 0 && a.TestedMiB+scanReserve/mib <= a.TotalMiB &&
-		len(a.Tiles) == min(holdLimit, a.TestedMiB/16/10) && a.HeldMiB == 16*len(a.Tiles) &&
-		strings.Trim(a.Tiles, ".m") == "" && strings.Count(a.Tiles, "m") == a.Faulty &&
+		a.validLearnedMap() &&
 		a.Faulty > 0 && a.Faulty <= maxLearnedFaulty && a.Total >= a.Faulty &&
 		a.Total <= min(maxLearnedRegions, 16*a.Faulty) && a.Clusters > 0 && a.Clusters <= min(a.Faulty, maxLearnedClusters) &&
 		a.Primary >= 0 && a.Primary <= a.Total

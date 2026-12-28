@@ -11,7 +11,7 @@ const (
 	returnDefaultID = 13
 )
 
-// Learning is a deliberate, in-memory choice. Preserve the selected model
+// Learning is scoped to this app session. Preserve the selected model
 // across worker restarts, but never copy an allocation map into a new run.
 func (c *controller) learning() bool { return c.learnCard.Learning }
 
@@ -58,6 +58,7 @@ func (c *controller) beginLearning(now time.Time) {
 		}
 	}
 	c.learnCard = worker.Stats{Model: c.stats.Model, TotalMiB: c.stats.TotalMiB, Learning: true}
+	c.diagnosticOnly = false
 	c.stats = c.learnCard
 	c.deviceReady, c.learnOption = false, false
 	c.notice, c.reportSession = "", ""
@@ -69,9 +70,13 @@ func (c *controller) returnToDefault() {
 	c.paused = true
 	c.due = time.Time{}
 	c.stats = worker.Stats{Model: c.learnCard.Model, TotalMiB: c.learnCard.TotalMiB, ScanOnly: c.learnCard.Model != "RTX 3090 Ti"}
+	c.diagnosticOnly = c.stats.ScanOnly
 	c.learnCard = worker.Stats{}
 	c.deviceReady, c.readyRequested = false, false
 	c.status = update{"paused", "Default mode restored. Choose Resume scan to start."}
+	if c.diagnosticOnly {
+		c.status = update{"paused", "Scan only selected. Resume to test without holding memory."}
+	}
 	c.notice = ""
 }
 

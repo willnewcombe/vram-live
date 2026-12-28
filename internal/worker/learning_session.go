@@ -41,7 +41,7 @@ func (s *test) checkLearningRound(n int, total uint64) {
 }
 
 func (s *test) selectLearned(ds []*block) {
-	p, err := learnPlan(ds)
+	p, err := learnPlan(ds, s.telemetry.Model)
 	s.selectionFailed = err != nil
 	must(err)
 	// Publish the map only after all nonselected buffers have been freed.

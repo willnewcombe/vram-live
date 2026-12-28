@@ -48,6 +48,7 @@ type test struct {
 	learned                learnedPlan
 	loadedTrace            []learningTrace
 	diagnosticComplete     bool
+	finishedWithoutHold    bool
 	diagnosticFailures     int
 	selectionFailed        bool
 	timeline               reportTimeline
@@ -475,6 +476,9 @@ func (s *test) scanRound(n int) bool {
 			}
 		}
 		s.record(ds, out, label, p)
+		if n == 1 && label == "GPU" && (s.telemetry.ScanOnly || s.telemetry.Learning) {
+			s.timeline.discoverySweep(s.telemetry.CoreC, out)
+		}
 		s.finishSweep(n, pass, time.Since(started))
 		for _, o := range out {
 			total += int64(o.count)
@@ -489,13 +493,16 @@ func (s *test) scanRound(n int) bool {
 		}
 	}
 	fmt.Println()
-	if s.telemetry.Learning && n == 1 {
+	// A clean discovery needs no reservation. Only the general learner
+	// can end this way. Both 3090 Ti modes retain their original rules.
+	clean := n == 1 && s.telemetry.Learning && s.telemetry.Model != holdModel && total == 0
+	if s.telemetry.Learning && n == 1 && !clean {
 		s.selectLearned(ds)
 		return false
 	}
 	// A diagnostic finishes here, even if the result looks exactly like
 	// the 3090 Ti fingerprint. No plan selection or background probing.
-	if s.telemetry.ScanOnly {
+	if s.telemetry.ScanOnly || clean {
 		for i, d := range ds {
 			if i%16 == 0 {
 				s.check()
@@ -511,6 +518,10 @@ func (s *test) scanRound(n int) bool {
 		s.check()
 		if len(s.owners) != 0 || (s.diagnosticFailures > 0) != (total > 0) {
 			fail("Inconsistent diagnostic results.")
+		}
+		if clean {
+			s.finishedWithoutHold = true
+			s.telemetry.Learning, s.telemetry.ScanOnly = false, true
 		}
 		s.telemetry.TestedMiB = len(ds) * 16
 		s.telemetry.Faulty = s.diagnosticFailures

@@ -106,7 +106,7 @@ func (u *appUpdates) open(api updateBackend, path string, permitted bool, now ti
 	}
 	u.prefs = saved
 	u.view.Auto = fields[0] == "on"
-	u.view.Detail = "Choose Check now to look for a newer beta on GitHub."
+	u.view.Detail = "Choose Check now to look for a newer version on GitHub."
 	if !permitted || path == "" {
 		u.view.Blocked = true
 		u.view.Detail = updateFolder
@@ -167,7 +167,7 @@ func (u *appUpdates) begin(now time.Time, r updater.Release) {
 		return
 	}
 	u.next = now.Add(updateInterval)
-	u.view = updateView{Auto: u.view.Auto, Blocked: u.view.Blocked, Busy: true, Version: r.Tag, Detail: "Looking for the latest VRAM Live beta on GitHub."}
+	u.view = updateView{Auto: u.view.Auto, Blocked: u.view.Blocked, Busy: true, Version: r.Tag, Detail: "Looking for the latest VRAM Live release on GitHub."}
 	if r.Tag != "" {
 		u.view.Detail = "Downloading the Windows ZIP and checking both SHA-256 hashes."
 	}
@@ -211,9 +211,9 @@ func (u *appUpdates) complete(now time.Time, result updateResult) {
 	}
 	u.release = r
 	if r.Tag == "" {
-		u.view.Detail = "No newer beta found. Checked " + now.Format("2 Jan at 15:04") + "."
+		u.view.Detail = "No newer version found. Checked " + now.Format("2 Jan at 15:04") + "."
 		if u.view.Blocked {
-			u.view.Detail = "No new beta. Use a writable local folder and standard permissions to update."
+			u.view.Detail = "No new version. Use a writable local folder and standard permissions to update."
 		}
 		return
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestLearnedVerdictRequiresCompleteEvidence(t *testing.T) {
-	good := Stats{Model: "RTX 4060", TotalMiB: 8192, Learning: true, Session: "20000101-000000.000", Round: 2, Sweep: Passes, Pairs: 1, CoreC: 51, Stage: "Hold", TestedMiB: 4096, HeldMiB: 400, Tiles: strings.Repeat(".", 12) + "m" + strings.Repeat(".", 12), Faulty: 1, Primary: 1, Total: 1, Clusters: 1, LastProbe: "00:00:30"}
+	good := Stats{Model: "RTX 4060", TotalMiB: 8192, Learning: true, Session: "20000101-000000.000", Round: 2, Sweep: Passes, Pairs: 1, CoreC: 51, Stage: "Hold", TestedMiB: 4096, HeldMiB: 272, Tiles: strings.Repeat(".", 8) + "m" + strings.Repeat(".", 8), Faulty: 1, Primary: 1, Total: 1, Clusters: 1, LastProbe: "00:00:30"}
 	for _, stage := range []string{"Hold", "Checking learned hold", "Fresh sample"} {
 		good.Stage = stage
 		b, e := json.Marshal(good)
@@ -25,7 +25,7 @@ func TestLearnedVerdictRequiresCompleteEvidence(t *testing.T) {
 		func(a *Stats) { a.HeldMiB += 16 }, func(a *Stats) { a.TestedMiB -= 16 },
 		func(a *Stats) { a.TestedMiB = 7000 }, func(a *Stats) { a.Pairs = 0 },
 		func(a *Stats) { a.ScanOnly = true }, func(a *Stats) { a.Clusters = 2 },
-		func(a *Stats) { a.Faulty = 0 }, func(a *Stats) { a.Tiles = strings.Repeat(".", 25) },
+		func(a *Stats) { a.Faulty = 0 }, func(a *Stats) { a.Tiles = strings.Repeat(".", 17) },
 		func(a *Stats) { a.Total = 2 }, func(a *Stats) { a.Unexpected = 1 },
 		func(a *Stats) { a.CoreC = CoreLimitC }, func(a *Stats) { a.MemoryC = MemoryLimitC },
 		func(a *Stats) { a.Model = "RTX 3090 Ti" }, func(a *Stats) { a.Model = "RTX 4060 Laptop GPU" },
