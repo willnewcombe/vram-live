@@ -37,7 +37,7 @@ func (g *holdGate) ready(now time.Time, core, memory int) bool {
 func (s *test) requireBuffers() {
 	if !s.live || !s.monitoring || s.verifications == 0 || s.caution || s.testingFresh ||
 		len(s.owners) != len(s.held) || len(s.held) == 0 || s.telemetry.ScanOnly ||
-		!s.telemetry.Learning && len(s.held) != HeldBlocks ||
+		!s.telemetry.Learning && !s.selection.matchesSize(len(s.held)) ||
 		s.telemetry.Learning && len(s.held) != len(s.learned.indices) {
 		fail("Incomplete hold during temperature check.")
 	}

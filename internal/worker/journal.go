@@ -14,7 +14,7 @@ import (
 )
 
 const journalFile = "Game-journal.html"
-const journalVersion = "v3.12.0"
+const journalVersion = "v3.13.0"
 
 // The journal is always the same offline page. No session data, personal
 // entries or storage snapshots go into the generated document or the ZIP.

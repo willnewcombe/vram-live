@@ -292,9 +292,7 @@ func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
 		return
 	}
 	original := !a.ScanOnly && !a.Learning
-	if !original {
-		s.timeline.writeDiscoveryTemperatures(h)
-	}
+	s.timeline.writeDiscoveryTemperatures(h)
 	var now scanPattern
 	var ok bool
 	if len(rounds) > 0 && rounds[0].number == 1 && rounds[0].complete == len(rounds[0].blocks) {
@@ -303,6 +301,9 @@ func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
 	if !ok {
 		h.WriteString(`<section class="comparison"><h2>Discovery pattern inconclusive</h2><p>There is no complete, consistent discovery sample. Classification and comparison require every buffer to finish all checks.</p></section>`)
 		return
+	}
+	if original {
+		s.timeline.writeDiscoveryPositions(h, rounds[0].blocks)
 	}
 	if s.timeline.comparisons == nil {
 		s.timeline.comparisons = compareHistory(s.dir, a, now, rounds[0].complete)

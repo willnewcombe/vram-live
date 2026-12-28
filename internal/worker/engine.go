@@ -14,7 +14,7 @@ const mib = 1 << 20
 const size = 16 * mib
 const maxBlocks = 1536
 const stride = 8
-const holdLimit = 128
+const holdLimit = 128 // Learn & hold, including manual learning on the RTX 3090 Ti.
 const scanReserve = 2048 * mib
 const minBlocks = 1152
 const nativePasses = 64
@@ -73,7 +73,7 @@ type test struct {
 	lastStats                                time.Time
 	loadedWords                              int64
 	recheckResult                            string
-	reportedBins                             [HeldBlocks]uint32
+	reportedBins                             [MaxOriginalBlocks]uint32
 	selection                                plan
 	heavy, light                             checkResult
 	pairs                                    *os.File
@@ -267,8 +267,8 @@ func (s *test) native(ds []*block, pass int, pause time.Duration) []observation 
 	if n > maxBlocks || n == 0 {
 		fail("Invalid batch")
 	}
-	// Live batches contain at most 128 buffers. Once we begin verification
-	// consume the complete result before a heat pause can unwind it. This
+	// Live batches contain at most MaxOriginalBlocks buffers. Once verification
+	// starts, consume all results before a heat pause can unwind it. This
 	// keeps real mismatches, including fresh-memory errors, authoritative.
 	liveBatch := s.monitoring && s.extraStart.IsZero()
 	if liveBatch {
@@ -476,8 +476,8 @@ func (s *test) scanRound(n int) bool {
 			}
 		}
 		s.record(ds, out, label, p)
-		if n == 1 && label == "GPU" && (s.telemetry.ScanOnly || s.telemetry.Learning) {
-			s.timeline.discoverySweep(s.telemetry.CoreC, out)
+		if n == 1 && label == "GPU" {
+			s.timeline.discoverySweep(p, s.telemetry.CoreC, out)
 		}
 		s.finishSweep(n, pass, time.Since(started))
 		for _, o := range out {
@@ -548,24 +548,34 @@ func (s *test) scanRound(n int) bool {
 		signalUI("learn-option", "")
 	}
 	must(err)
-	s.selection = p
+	if p.count() > HeldBlocks && (s.telemetry.Model != holdModel || s.telemetry.TotalMiB < 22912 ||
+		s.telemetry.TotalMiB > 24576 || int(t/mib) != s.telemetry.TotalMiB) {
+		fail("Expanded hold requires the original 24 GB RTX 3090 Ti profile.")
+	}
+	// Progress checks may send a snapshot during release. Never publish
+	// a partial reservation or a map before ownership has been checked.
+	keep := make([]*block, 0, p.count())
 	for i, d := range ds {
 		if i%16 == 0 {
 			s.check()
 		}
 		if i >= p.first && i <= p.last {
 			d.kept = true
-			s.held = append(s.held, d)
+			keep = append(keep, d)
 			if d.hits > 0 && p.secondary(i) {
 				s.secondAtDiscovery++
 			}
 		} else {
+			if d.hits != 0 {
+				fail("Selection omitted a failing buffer.")
+			}
 			s.release(d.ptr)
 		}
 	}
-	if len(s.held) != HeldBlocks || len(s.owners) != HeldBlocks {
+	if !p.matchesSize(len(keep)) || len(s.owners) != len(keep) {
 		fail("Unexpected retained buffer count.")
 	}
+	s.selection, s.held = p, keep
 	s.discoveryStats()
 	return false
 }

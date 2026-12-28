@@ -11,7 +11,7 @@ const temperatureViewID = 106
 
 func (d displayState) canShowBands() bool {
 	a := d.Stats
-	return !a.ScanOnly && !a.Learning && a.HeldMiB == worker.HeldBlocks*16 && a.Pairs > 0 && monitoring(d.Status.code)
+	return a.OriginalHoldSize() && a.Pairs > 0 && monitoring(d.Status.code)
 }
 
 // Times are local presentation only. No estimate or old check drives status.

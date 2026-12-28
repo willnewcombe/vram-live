@@ -1,12 +1,12 @@
-VRAM Live 3.12   |   Windows 11 x64   |   NVIDIA desktop GPUs
+VRAM Live 3.13   |   Windows 11 x64   |   NVIDIA desktop GPUs
 
 On 3.8 or later, choose Updates > Check now > Download for next launch.
 When ready, close games and GPU tests. On 3.10 or later, choose
 Update and restart. This releases any hold and starts a fresh scan.
 In 3.8 or 3.9, exit from the tray and reopen the same VRAM-Live.exe.
 
-Older versions may show a beta label during this one-time update.
-After restarting, check Updates > Installed for v3.12.0.
+Versions 3.8 to 3.11 install 3.12 first. Check again for 3.13.
+After restarting, check Updates > Installed for v3.13.0.
 
 1. Check your GPU
 
@@ -15,7 +15,7 @@ After restarting, check Updates > Installed for v3.12.0.
    The app checks the model, capacity and compute capability (8.6 or 8.9).
    Laptop GPUs are unsupported.
 
-   RTX 3090 Ti 24 GB     Original two-round test and 2 GiB hold.
+   RTX 3090 Ti 24 GB     Original test, normally a 2 GiB hold.
    Other eligible cards  Learn & hold starts automatically.
 
    Both holds are experimental. If no errors appear on another
@@ -30,7 +30,7 @@ After restarting, check Updates > Installed for v3.12.0.
    Upgrading from 3.7 or earlier? Exit the old tray app. Leave the
    3090 Ti sign-in setting alone. This version can transfer one entry.
 
-   Right-click VRAM-Live312-windows-amd64.zip and choose Extract All.
+   Right-click VRAM-Live313-windows-amd64.zip and choose Extract All.
    Choose a permanent local folder you can write to. Open VRAM-Live.exe
    there. Keep that filename for sign-in and updates. The app is
    unsigned. Windows may warn you. No installer is required.
@@ -70,15 +70,18 @@ After restarting, check Updates > Installed for v3.12.0.
 
    RTX 3090 Ti 24 GB ONLY
    The first round looks for a specific pattern from one card. If the
-   pattern fits, the second round tests new memory while 2 GiB stays
-   allocated. One progress bar covers both rounds of 68 sweeps.
+   pattern fits, the second round tests new memory while the selected
+   buffers stay allocated. One progress bar covers both 68-sweep rounds.
+   The usual hold is 2 GiB. If a shifted range needs more space, the
+   app can reserve just enough extra buffers for both margins, in
+   16 MiB steps up to 2.5 GiB. A live hold never grows.
    The separate 60-minute check is optional.
 
    Blue   Waiting or scanning. Keep games closed.
    Teal   Hold active. You can try gaming cautiously. A partial match
           means the second region is reserved but unconfirmed.
    Amber  Stop GPU work. Read Overview for heat or changed errors.
-          A shifted hold includes extra faults and stays unverified.
+          Shifted and expanded holds stay unverified. Keep games closed.
    Red    No valid hold. Stop GPU work and check the report.
    Grey   Paused or suspended.
 
@@ -134,6 +137,8 @@ After restarting, check Updates > Installed for v3.12.0.
    and when it last sampled fresh memory. Missed samples wait for
    idle time. On the original 3090 Ti hold, choose Faults by °C to
    see how often extra faults appeared at each core temperature.
+   The report shows where they occurred during discovery and monitoring.
+   Temperature can change with workload. Never heat the GPU to test it.
    View report compares local discoveries from the same model, mode
    and sample size. Earlier results never choose buffers for a hold.
 
@@ -199,7 +204,7 @@ After restarting, check Updates > Installed for v3.12.0.
    Privacy & backups > Clear journal. Delete exported backups separately.
 
 Status guide
-https://github.com/willnewcombe/vram-live/blob/v3.12.0/docs/status-guide.md
+https://github.com/willnewcombe/vram-live/blob/v3.13.0/docs/status-guide.md
 
 Windows ZIP checksums
-https://github.com/willnewcombe/vram-live/blob/v3.12.0/release/SHA256SUMS
+https://github.com/willnewcombe/vram-live/blob/v3.13.0/release/SHA256SUMS

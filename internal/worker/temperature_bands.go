@@ -11,10 +11,21 @@ type TemperatureBand struct {
 	Checks, Extra int
 }
 
+var coreBandLabels = [...]string{"Below 65 °C", "65–69 °C", "70–74 °C", "75 °C and up"}
+
+func coreBand(core int) int {
+	for i, limit := range [...]int{65, 70, 75} {
+		if core < limit {
+			return i
+		}
+	}
+	return len(coreBandLabels) - 1
+}
+
 func (a Stats) validBands() bool {
 	for _, b := range a.QuickBands {
 		if b.Checks < 0 || b.Checks > 10000000 || b.Extra < 0 || b.Extra > b.Checks ||
-			b.Checks > 0 && (a.ScanOnly || a.Learning || a.Pairs < 1 || a.HeldMiB != HeldBlocks*16) {
+			b.Checks > 0 && (a.Pairs < 1 || !a.OriginalHoldSize()) {
 			return false
 		}
 	}
@@ -25,17 +36,29 @@ func (a *Stats) recordQuickCheck(core, unexpected int) {
 	if core <= 0 || core >= HoldLimitC {
 		return
 	}
-	i := 0
-	for _, limit := range [...]int{65, 70, 75} {
-		if core >= limit {
-			i++
-		}
-	}
-	b := &a.QuickBands[i]
+	b := &a.QuickBands[coreBand(core)]
 	b.Checks++
 	if unexpected > 0 {
 		b.Extra++
 	}
+}
+
+// Only logProbe calls this after validating a complete quick check. Count
+// a buffer at most once per check even when several 1 MiB regions failed.
+// Never use the cumulative map, which also remembers earlier observations.
+func (s *test) recordQuickCheck(core int, seen []uint32) {
+	if core <= 0 || core >= HoldLimitC || len(seen) != len(s.held) ||
+		len(seen) < HeldBlocks || len(seen) > MaxOriginalBlocks || s.telemetry.ScanOnly || s.telemetry.Learning {
+		return
+	}
+	band, extra := coreBand(core), 0
+	for i, d := range s.held {
+		if s.selection.unexpectedBins(d, seen[i]) != 0 {
+			s.timeline.quickPositions[i][band]++
+			extra++
+		}
+	}
+	s.telemetry.recordQuickCheck(core, extra)
 }
 
 // Separate initial verification and recovery from quick checks. An
@@ -48,8 +71,15 @@ func (a Stats) writeBands(h *bytes.Buffer) {
 	if n == 0 {
 		return
 	}
-	printTo(h, `<section><div class="title"><h2>Extra faults by core temperature</h2><span class="tag">%s</span></div><p>Share of quick checks with unexpected errors inside the reservation. The main and predicted second patterns are excluded.</p><div class="bands">`, CountLabel(n, "check"))
-	for i, label := range [...]string{"Below 65 °C", "65–69 °C", "70–74 °C", "75 °C and up"} {
+	printTo(h, `<section><div class="title"><h2>Extra faults by core temperature</h2><span class="tag">%s</span></div>`, CountLabel(n, "check"))
+	b := a.QuickBands
+	below, above := b[0].Checks+b[1].Checks, b[2].Checks+b[3].Checks
+	if below > 0 && above > 0 {
+		printTo(h, `<p>Extra faults appeared in <strong>%d of %d</strong> quick checks below 70 °C and <strong>%d of %d</strong> at 70 °C or above.</p>`,
+			b[0].Extra+b[1].Extra, below, b[2].Extra+b[3].Extra, above)
+	}
+	h.WriteString(`<p>Each check counts once, even if several buffers failed. Expected main faults and the predicted second window are excluded.</p><div class="bands">`)
+	for i, label := range coreBandLabels {
 		b := a.QuickBands[i]
 		printTo(h, `<div><span>%s</span>`, label)
 		if b.Checks == 0 {
@@ -59,7 +89,7 @@ func (a Stats) writeBands(h *bytes.Buffer) {
 		rate := float64(b.Extra) * 100 / float64(b.Checks)
 		printTo(h, `<span class="bar"><i style="width:%.2f%%"></i></span><span><strong>%d / %d</strong> · %.0f%%</span></div>`, rate, b.Extra, b.Checks, rate)
 	}
-	h.WriteString(`</div><p>All quick checks in this session, grouped by core reading at completion. Workload and temperature can change together. These bands do not establish a cause or a safe limit.</p></section>`)
+	h.WriteString(`</div><p>Quick checks are grouped by GPU core temperature at completion. Memory temperature can differ. Workload and temperature can change together. These bands do not establish a cause or a safe limit.</p></section>`)
 }
 
 func (s *test) writeCheckTimes(h *bytes.Buffer) {

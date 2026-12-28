@@ -1,4 +1,4 @@
-# VRAM Live 3.12 status guide
+# VRAM Live 3.13 status guide
 
 [Setup and download](../README.md#first-run) · [Troubleshooting](troubleshooting.md) · [How the test works](how-it-works.md)
 
@@ -63,7 +63,7 @@ On a supported card other than the 3090 Ti, select **Scan only** in Controls or 
 Close games and other GPU tests. **Most cards start here automatically.** You can also choose **Learn & hold** in Controls or from the tray after a qualifying result. This releases any current hold and starts a fresh test.
 
 - **After Scan only**, the option also appears on **Overview** when you see **Errors detected**.
-- **On the 3090 Ti**, learning is available after a failed pattern selection with observed errors, a **Shifted hold**, a **Partial match** or **Both patterns matched**. You can keep a working hold without trying learning.
+- **On the 3090 Ti**, learning is available after a failed pattern selection with observed errors, a **Shifted hold**, an **Expanded hold**, a **Partial match** or **Both patterns matched**. You can keep a working hold without trying learning.
 - If a scan was clean or incomplete, the GPU overheated or a fresh sample failed, check the report. Learning cannot turn that result into a hold.
 
 | Heading | What to do |
@@ -117,13 +117,14 @@ Both states keep 2 GiB allocated, plus overhead. You can close the dashboard wit
 | Heading | What it means | Next step |
 | --- | --- | --- |
 | **Near temperature limit** | The GPU core reached 78 °C or the memory reached 92 °C. | Let the card cool. Scans and the 60-minute check still stop at 80 °C core or 96 °C memory. |
-| **Heat pause** | At 80 °C core during monitoring, testing pauses and 2 GiB stays reserved. Temperature checks continue. | Stop GPU work. Leave the app open. At 85 °C core or 96 °C memory the hold ends. |
+| **Heat pause** | At 80 °C core during monitoring, testing pauses and the full selection stays reserved. Temperature checks continue. | Stop GPU work. Leave the app open. At 85 °C core or 96 °C memory the hold ends. |
 | **Heat recheck** | The app checks the held buffers after 30 seconds at or below 75 °C core and below 92 °C memory when available. | Wait for a new status. Earlier faults can keep the session amber. [Why is it still paused?](troubleshooting.md#what-is-a-heat-pause) |
 | **Main pattern changed** | A check couldn't confirm enough of the original errors. | Leave GPU apps closed while the app checks again. Look for a new status. |
 | **New errors inside hold** | The app saw unexpected errors inside its reserved buffers. | Leave VRAM Live running and the GPU idle for a recheck. Review the report. |
 | **Shifted hold** | A repeated error beyond the usual range made the app select a different group of 128 buffers. | Open **View report**. Check **Discovery summary** for the range, then **Verification pairs** for repeat counts. This is a diagnostic result. |
+| **Expanded hold** | A shift needed more than 2 GiB. The app reserved the smallest fitting range, up to 2.5 GiB. | Keep games closed. Check **Discovery summary** for the extra amount and **Fresh memory** for the checks. This hold stays unverified. |
 
-**Extra errors keep the session unverified.** Even if a later check finds no errors in fresh memory, a shifted or otherwise unverified hold stays amber while active. A second group that was merely *unconfirmed* is different from an *unexpected* error. That is why a partial match can be teal.
+**Extra errors keep the session unverified.** Even if a later check finds no errors in fresh memory, a shifted, expanded or otherwise unverified hold stays amber while active. A second group that was merely *unconfirmed* is different from an *unexpected* error. That is why a partial match can be teal.
 
 ### Red · No active hold
 
@@ -135,7 +136,7 @@ Both states keep 2 GiB allocated, plus overhead. You can close the dashboard wit
 Common reasons for **No valid hold** include the following.
 
 - **No matching pattern.** The scan couldn't reproduce this particular pattern. A previous OCCT error still matters. If the scan found errors, check whether [Learn & hold](#learn-and-hold) is available.
-- **Errors outside the planned range.** The selection rules couldn't fit the evidence into a 2 GiB hold with the required margins, or an isolated error didn't qualify for a shift. A chunk number counts allocations within this scan. It cannot identify a damaged chip.
+- **Errors outside the planned range.** The selection rules couldn't fit the evidence and both margins within the 2.5 GiB maximum or the tested sample, or an isolated error didn't qualify for a shift. A chunk number counts allocations within this scan. It cannot identify a damaged chip.
 - **Fresh memory error.** Memory allocated separately from the hold returned a wrong value. Stop GPU work and inspect **Fresh memory** in the report.
 - **Sensor or device error.** Check the [hardware requirements](../README.md#will-it-work-on-my-pc) and the specific message. A memory sensor that was never available shows **N/A**. Losing a previously available reading stops the check.
 
@@ -148,7 +149,7 @@ Avoid repeatedly rescanning just to get teal. Keep important data backed up and 
 
 ## If the status changed mid-game
 
-Close the game if the app warned or the graphics glitched. Check **Controls → Open results folder**, choose the folder for the time you played and open `Report.html`. A new scan gets its own folder. In the original 3090 Ti mode, the session history lets you compare temperature rises with errors. Timing alone cannot explain the crash.
+Close the game if the app warned or the graphics glitched. Check **Controls → Open results folder**, choose the folder for the time you played and open `Report.html`. A new scan gets its own folder. In the original 3090 Ti mode, the session history lets you compare temperature rises with errors. Check **Where extra faults appeared during monitoring** for repeated errors in the same buffer. The report counts the completed checks in each temperature band, including quiet checks. Timing alone cannot explain the crash.
 
 Automatic alerts leave your game in focus. Windows may hide them. VRAM Live cannot stop a game for you. [What to share in a public issue](troubleshooting.md#where-are-my-logs-and-what-should-i-share)
 
@@ -162,7 +163,7 @@ Open **Updates** in the dashboard or from the tray menu. [Upgrading an older ver
 
 | Heading | What to do |
 | --- | --- |
-| **Update status** | Older versions may show a beta label during this one-time update. After restarting, look for `v3.12.0` in the top corner. Choose **Check now** to look for a newer version. |
+| **Update status** | Versions 3.8 to 3.11 update to 3.12 first. Check again after restarting to get 3.13. Look for `v3.13.0` in the top corner. Choose **Check now** to look for a newer version. |
 | **Checking for updates** or **Downloading update** | Keep the app open. Your VRAM scan or hold continues. |
 | **New version available** | Read **Release notes**. To get the update manually, choose **Download for next launch**. |
 | **Ready for next launch** | Close games and choose **Update and restart** to install now. Still playing? Leave it queued for installation on exit. **X** only hides the dashboard. |

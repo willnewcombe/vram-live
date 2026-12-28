@@ -12,6 +12,9 @@ func (d displayState) guideAdvice() (string, string) {
 	case "heat-pause":
 		return "Stop GPU work. Memory is reserved but unverified.", "Testing will restart on its own once the card cools."
 	case "heat-recheck":
+		if expandedHold(d.Stats) {
+			return "Stop GPU work. Keep VRAM Live open.", "A cool recheck cannot clear an expanded hold’s warning."
+		}
 		return "Stop GPU work. Keep VRAM Live open.", "Wait for the check to finish. Only teal means try cautiously."
 	}
 	if d.Hot && d.Status.code != "cooling" && d.Status.code != "failed" {
@@ -25,6 +28,9 @@ func (d displayState) guideAdvice() (string, string) {
 	case "partial":
 		return "You can try gaming cautiously. Leave VRAM Live running.", "The main pattern matched. The second is still unconfirmed."
 	case "unverified":
+		if expandedHold(d.Stats) {
+			return "Stop GPU work. The faulty areas needed a wider hold.", "This hold stays amber even if the next check looks clean."
+		}
 		if d.Stats.Shifted {
 			return "Stop GPU work. The hold shifted to include extra faults.", "This hold stays amber even if the next check looks clean."
 		}
@@ -46,6 +52,9 @@ func (d displayState) guideAdvice() (string, string) {
 	case "sleep":
 		return "Sleep ended the hold. Wait for a fresh result after wake.", "The scan starts again when the GPU is idle."
 	case "scan":
+		if expandedHold(d.Stats) {
+			return "Keep games closed. The errors needed more than 2 GiB.", "This expanded hold cannot turn teal. Review the report."
+		}
 		if d.Stats.Learning {
 			if d.Stats.Model != "RTX 3090 Ti" && d.Stats.Round < 2 {
 				return "Keep games closed until the scan finishes.", "Repeatable faults start a second round to verify the hold."
@@ -82,7 +91,7 @@ func (p *panel) guide(d displayState) {
 	p.text(39, 166, 446, 22, 14, 400, 0xcbd7e7, left, why)
 
 	title, question := "Can I play?", "What is a hold?"
-	answer := "The app keeps 2 GiB of VRAM reserved. Windows can move the data, so games can still hit faulty memory and crash."
+	answer := "A hold reserves 2 GiB, or up to 2.5 GiB for wider patterns. Windows can still move data into faulty memory."
 	rows := []guideRow{
 		{"Blue", "Wait for the scan. Keep games closed.", blue},
 		{"Teal", "Try cautiously. Stop if you see glitches.", mint},

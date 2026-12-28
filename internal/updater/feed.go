@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	CurrentTag = "v3.12.0"
+	CurrentTag = "v3.13.0"
 	Program    = "VRAM-Live.exe"
 	MaxExeSize = 32 << 20
 

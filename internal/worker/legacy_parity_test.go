@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"math/rand"
+	"strings"
 	"testing"
 )
 
@@ -47,7 +48,17 @@ func TestLegacyParity(t *testing.T) {
 		if i%8 == 7 {
 			ds[first].checks--
 		}
-		d, err := derivePlan(ds)
+		// Keep the original golden hash. Compare today's decisions with
+		// the same selector constrained to the old 128-buffer budget.
+		d, err := derivePlanWithin(ds, HeldBlocks)
+		now, changed := derivePlan(ds)
+		tooWide := err != nil && strings.Contains(err.Error(), "Only 128 fit in 2 GiB")
+		if !tooWide && (now != d || fmt.Sprint(changed) != fmt.Sprint(err)) {
+			t.Fatalf("case %d changed without a width refusal: %v %v", i, now, changed)
+		}
+		if tooWide && changed == nil && (now.count() <= HeldBlocks || now.count() > MaxOriginalBlocks || !now.shifted()) {
+			t.Fatalf("invalid expansion in case %d: %v", i, now)
+		}
 		p, err2 := learnPlan(ds, holdModel)
 		fmt.Fprintln(f, i, d, err, "|", p.indices, p.clusters, p.regions, err2)
 	}

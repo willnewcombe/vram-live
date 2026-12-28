@@ -289,6 +289,14 @@ func (c *controller) accept(u update, now time.Time) {
 			c.failClosed("GPU identity changed. Review before scanning again.")
 			return
 		}
+		// Expansion is decided once, at discovery. A worker can add fault
+		// observations, but cannot resize or replace a selected range.
+		old := c.stats
+		if (expandedHold(old) || expandedHold(v) && old.HeldMiB > 0) &&
+			(v.Session != old.Session || v.HeldMiB != old.HeldMiB || v.First != old.First) {
+			c.failClosed("The expanded hold changed. Stop GPU work and review the report.")
+			return
+		}
 		c.stats = v
 		if v.HeatPaused {
 			c.pauseProbes = v.Probes
@@ -328,12 +336,17 @@ func (c *controller) accept(u update, now time.Time) {
 		c.failClosed(u.detail)
 		return
 	case "held", "partial", "weak", "scan", "wait", "unverified":
+		if expandedHold(c.stats) && (u.code == "held" || u.code == "partial") {
+			u = update{"unverified", "Expanded hold. Stop GPU work and review the report."}
+		}
 		// Routine startup, scans and healthy probes are silent. Alert once
 		// when something changes that merits attention during a session.
 		if u.code == "unverified" && !c.flagged {
 			c.flagged = true
 			c.notice = "New errors inside the hold. Memory is still reserved. Close GPU apps for an idle check."
-			if c.stats.Shifted {
+			if expandedHold(c.stats) {
+				c.notice = fmt.Sprintf("Expanded hold. %d MiB reserved but unverified. Stop GPU work and check the report.", c.stats.HeldMiB)
+			} else if c.stats.Shifted {
 				c.notice = "Shifted hold. Extra errors found. Stop GPU work and check the report."
 			}
 		}
