@@ -1,6 +1,6 @@
 # VRAM Live 3.13
 
-> VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. Learn & hold finds repeatable VRAM errors on your own desktop NVIDIA GeForce RTX 30 or 40 series card. It reserves suspect allocations and a margin while you play. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
+> VRAM Live is a free Windows 11 x64 app that tries to keep games from using faulty video memory. Learn & hold starts automatically on supported desktop NVIDIA GeForce RTX 30 and 40 series cards except the RTX 3090 Ti, where it is optional. It looks for repeatable errors on the current card, tries to reserve the suspect allocations with a margin and tests fresh memory. Windows can move physical pages, so a hold cannot guarantee isolation, repair a card or prevent every crash.
 
 ## Supported hardware and results
 

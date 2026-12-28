@@ -1,6 +1,8 @@
 # VRAM Live
 
-**VRAM Live is a free video memory test for desktop NVIDIA GeForce RTX 30 and 40 series cards.** If errors repeat, it can try to keep games away from the faulty areas by reserving the suspect memory. That’s a **hold**.
+**VRAM Live tests your graphics card and tries to keep games away from faulty video memory.** It’s free for Windows 11 x64.
+
+**[Learn & hold](#learn-a-fault-pattern) starts automatically** on supported desktop NVIDIA GeForce RTX 30 and 40 series cards with 8 to 24 GB of VRAM, including the RTX 3060, 3080, 3090, 4070 and 4090. It looks for repeatable errors on your card, tries to reserve the affected areas and tests fresh memory. The **RTX 3090 Ti** keeps its original mode by default, with Learn & hold available in Controls.
 
 [**Download 3.13 for Windows 11 x64 (ZIP)**](https://github.com/willnewcombe/vram-live/releases/download/v3.13.0/VRAM-Live313-windows-amd64.zip) · [Setup guide](https://willnewcombe.github.io/vram-live/) · [Check my GPU](#will-it-work-on-my-pc) · [First run](#first-run) · [Read my result](#can-i-play-now)
 
@@ -17,8 +19,8 @@ In Task Manager (**Ctrl + Shift + Esc**), check **Performance → GPU** for the 
 
 | Desktop GPU | First scan |
 | --- | --- |
-| **RTX 3090 Ti, 24 GB** | **Original hold** looks for a pattern seen on one 3090 Ti. A match normally reserves 2 GiB and triggers a fresh memory test. A wider pattern can [need up to 2.5 GiB](docs/troubleshooting.md#why-did-selection-stop-or-move) and stays amber. |
-| **Other eligible RTX 30 and 40 series, 8 to 24 GB** | **Learn & hold** starts automatically. If the first 68 sweeps find a repeatable, local pattern, the app tries to hold it and checks fresh memory. |
+| **Supported RTX 30 and 40 series, 8 to 24 GB, except the 3090 Ti** | **Learn & hold** starts automatically. If the first 68 sweeps find repeatable errors that fit the memory budget, the app tries to reserve those areas and tests fresh memory. A clean first scan finishes with no hold. |
+| **RTX 3090 Ti, 24 GB** | **Original hold** looks for a pattern seen on one 3090 Ti. A match normally reserves 2 GiB and triggers a fresh memory test. A wider pattern can [need up to 2.5 GiB](docs/troubleshooting.md#why-did-selection-stop-or-move) and stays amber. [Learn & hold is optional](#learn-a-fault-pattern). |
 
 Prefer a one-off test? On cards other than the 3090 Ti, select [Scan only](#learn-a-fault-pattern) in Controls. Learning and heat pauses have only been tested in simulation.
 
@@ -62,11 +64,13 @@ Check **Overview** for the live result. **Overall progress** reaching 100% only 
 
 ## Learn a fault pattern
 
-**Most supported cards start here automatically.** Keep games closed. When every affected area fails repeatedly and fits within the budget, VRAM Live keeps those buffers and a margin. A single affected buffer usually reserves **272 MiB**. Larger patterns can use up to 10% of the tested sample, capped at 2 GiB.
+**Keep games closed and let the scan finish.** Learn & hold uses the errors it finds in this scan. Your card doesn’t have to match the original 3090 Ti pattern.
+
+When every affected area fails repeatedly and fits within the budget, VRAM Live keeps those buffers and a margin. For example, a single affected 16 MiB buffer on an RTX 4060 typically reserves **272 MiB** including the margin. Larger patterns can use up to 10% of the tested sample, capped at 2 GiB.
 
 **Learned hold active** means the errors repeated under load and in isolation, while a fresh sample stayed clean. An error-free first scan ends in blue, with no hold. Weak, scattered or changing errors can stop the attempt. [Why did learning stop?](docs/troubleshooting.md#why-did-learning-stop) · [How learning works](docs/how-it-works.md#automatic-fault-pattern-learning)
 
-- **Just testing?** On other cards, **Controls → Scan only** releases any hold and pauses. Choose **Resume scan** for one round and a local report. After **Errors detected**, choose **Learn & hold** to start over. Exiting and reopening the app restores automatic learning.
+- **Just testing?** On supported cards other than the 3090 Ti, **Controls → Scan only** releases any hold and pauses. Choose **Resume scan** for one round and a local report. After **Errors detected**, choose **Learn & hold** to start over. Exiting and reopening the app restores automatic learning.
 - **RTX 3090 Ti** keeps its original routine. Learning remains optional under **Controls** during a hold or after a failed pattern match with observed errors. Switching releases the hold. Use **Return to default → Resume scan** to restore the original routine.
 
 ## How long after waking my PC?

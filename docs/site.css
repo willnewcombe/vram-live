@@ -65,6 +65,7 @@ h1 {
 }
 h1 em { color: var(--aqua); font-style: normal }
 .intro > p { max-width: 46ch; font-size: clamp(17px, 1.38vw, 19px); line-height: 1.52 }
+.intro a[href="#learning"], .intro .scope b { white-space: nowrap }
 .intro .scope { font-size: 16px; color: var(--muted); max-width: 47ch }
 .actions { gap: 22px; flex-wrap: wrap; margin: 27px 0 14px; font-weight: 600 }
 .cta, .secondary { justify-content: center; gap: 12px; text-decoration: none; min-height: 48px }

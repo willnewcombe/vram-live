@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VRAM Live | Help games avoid faulty VRAM on NVIDIA RTX 30 and 40 series</title>
-<meta name="description" content="Test for VRAM errors on a desktop NVIDIA RTX 30 or 40 series card. Check your model, download the Windows 11 app and see what each result means.">
+<meta name="description" content="Learn &amp; hold can reserve faulty video memory on supported desktop NVIDIA RTX 30 and 40 series cards. Check your GPU and download VRAM Live for Windows 11.">
 <meta name="theme-color" content="#080d14">
 <link rel="canonical" href="https://willnewcombe.github.io/vram-live/">
 <meta property="og:title" content="VRAM Live · Help your games avoid faulty VRAM">
-<meta property="og:description" content="VRAM Live learns which parts of your graphics memory keep returning bad data and tries to keep them out of your games. Free Windows 11 app for supported desktop RTX 30 and 40 series cards.">
+<meta property="og:description" content="Learn &amp; hold checks for repeatable errors and tries to reserve faulty VRAM on supported desktop GeForce RTX 30 and 40 series cards. Free for Windows 11.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://willnewcombe.github.io/vram-live/">
 <meta property="og:image" content="https://willnewcombe.github.io/vram-live/preview.png?v=3.13">
@@ -67,8 +67,8 @@
       <span>3.13</span> What’s new <span aria-hidden="true">→</span>
     </a>
     <h1>Help games avoid<br> <em>faulty VRAM.</em></h1>
-    <p>Crashes or flickering textures? VRAM Live tests your graphics memory. If the same areas keep failing, it automatically tries to reserve them while you play.</p>
-    <p class="scope">For desktop NVIDIA GeForce <b>RTX 30 and 40 series</b> cards with 8 to 24 GB of VRAM.</p>
+    <p>Crashes or flickering textures? <a href="#learning">Learn &amp; hold</a> looks for repeatable errors and tries to reserve the affected memory while you play.</p>
+    <p class="scope">Starts automatically on <a href="#compatibility">supported desktop GPUs</a> in the RTX 30 and 40 series with 8 to 24 GB of VRAM. The <b>RTX 3090 Ti</b> keeps its original mode by default.</p>
     <div class="actions">
       <a class="cta" href="https://github.com/willnewcombe/vram-live/releases/download/v3.13.0/VRAM-Live313-windows-amd64.zip">
         <svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M0 0h9v9H0zM11 0h9v9h-9zM0 11h9v9H0zM11 11h9v9h-9z"/></svg>
@@ -152,16 +152,16 @@
     </div>
     <div role="status" aria-atomic="true">
       <div id="general">
-        <p>Most supported cards start with <a href="#learning">Learn &amp; hold</a>. A clean first scan ends in blue without reserving any memory.</p>
-        <p>The 24 GB RTX 3090 Ti normally reserves 2 GiB. A wider pattern can need up to 2.5 GiB.</p>
+        <p><a href="#learning">Learn &amp; hold</a> starts automatically on supported cards such as the RTX 3060, 3080, 3090 and 4070. A clean first scan ends in blue without reserving any memory.</p>
+        <p>The <b>RTX 3090 Ti</b> starts in its original mode. You can switch to Learn &amp; hold in Controls.</p>
       </div>
       <div id="original" hidden>
         <h3>Original 3090 Ti hold</h3>
-        <p>The app looks for a pattern seen on one card. A match normally reserves 2 GiB before fresh checks. An expanded hold can use up to 2.5 GiB and stays amber. Startup at sign-in defaults to On after device and sensor checks. Change it in <b>Controls</b>. <a href="#wake">What happens after sleep?</a></p>
+        <p>The app looks for a pattern seen on one card. A match normally reserves 2 GiB before fresh checks. An expanded hold can use up to 2.5 GiB and stays amber. <a href="#learning">Learn &amp; hold</a> is optional. Startup at sign-in defaults to On after device and sensor checks. Change it in <b>Controls</b>. <a href="#wake">What happens after sleep?</a></p>
       </div>
       <div id="automatic" hidden>
         <h3><span id="selected-model"></span> · Learn &amp; hold</h3>
-        <p>The first 68 sweeps look for a repeatable pattern. If the errors fit, the app tries to <a href="#learning">hold those buffers</a> and tests fresh memory. A single affected buffer typically needs 272 MiB.</p>
+        <p>Learning starts automatically when the GPU is idle. If the first 68 sweeps find a repeatable pattern that fits, the app tries to <a href="#learning">reserve those buffers</a> and tests fresh memory. A single affected buffer typically needs 272 MiB. A clean first scan ends without a hold.</p>
         <p>Prefer a one-off test? Choose <b>Controls → Scan only</b>, then <b>Resume scan</b>.</p>
       </div>
       <div id="unsupported" hidden>
@@ -191,7 +191,8 @@
   </details>
   <details id="learning">
     <summary>How does Learn &amp; hold start?</summary>
-    <p>On most supported cards, just leave games closed and let the first scan finish. If every affected area fails repeatedly and fits within the memory budget, VRAM Live keeps those buffers and a margin. It checks the same faults under load and in isolation. The fresh sample must stay clean. Wait for <b>Learned hold active</b> in teal before cautiously trying a game.</p>
+    <p>Leave games closed and let the first scan finish. Learn &amp; hold uses the errors it finds on your card. Your GPU doesn’t need to match the original 3090 Ti pattern.</p>
+    <p>If every affected area fails repeatedly and fits within the memory budget, VRAM Live keeps those buffers and a margin. It checks the same faults under load and in isolation. The fresh sample must stay clean. Wait for <b>Learned hold active</b> in teal before cautiously trying a game.</p>
     <p>On the RTX 3090 Ti, learning remains optional. Look under <b>Controls</b> during a hold or after a failed pattern selection with observed errors. Switching releases the current hold. Learning and heat pauses have only been tested in simulation.</p>
   </details>
 </section>
