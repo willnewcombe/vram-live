@@ -54,9 +54,13 @@ func (p *panel) learningControls(d displayState) {
 	p.wakeSwitch(d, 239, "Only an active hold restarts learning after sleep.")
 	p.text(38, 286, 448, 24, 13, 400, muted, left, "If a scan stops or you pause it, start again manually.")
 	p.box(38, 319, 448, 1, 0, stroke)
-	p.text(38, 333, 444, 23, 15, 600, ink, left, "Back to the default scan")
-	p.text(38, 360, 444, 60, 14, 400, muted, wrap, "Return to default releases memory and pauses. Choose Resume scan when ready. Your Windows sign-in setting stays unchanged.")
-	p.button(returnDefaultID, 20, 461, 236, "Return to default", d.CanReturn, false)
+	title, help := "Back to the default scan", "Return to default releases memory and pauses. Choose Resume scan when ready. Your Windows sign-in setting stays unchanged."
+	if a.Model != "RTX 3090 Ti" {
+		title, help = "Prefer a one-off test?", "Scan only releases any hold and pauses. Resume to test without holding memory. Reopen VRAM Live to restore automatic learning."
+	}
+	p.text(38, 333, 444, 23, 15, 600, ink, left, title)
+	p.text(38, 360, 444, 60, 14, 400, muted, wrap, help)
+	p.button(returnDefaultID, 20, 461, 236, returnLabel(a.Model), d.CanReturn, false)
 	p.button(3, 268, 461, 236, "Open results folder", true, false)
 	p.button(5, 20, 514, 236, "Status guide", true, false)
 	p.button(99, 268, 514, 236, "Exit & release memory", true, false)

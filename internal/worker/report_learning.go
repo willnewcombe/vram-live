@@ -119,6 +119,17 @@ func (s *test) writeLearnedSelection(h *bytes.Buffer, r roundSummary) {
 	if len(s.held) > 0 {
 		printTo(h, `<p><strong>%s</strong> &nbsp; · &nbsp; %s &nbsp; · &nbsp; %d × 16 MiB selected</p>`,
 			CountLabel(s.learned.clusters, "group"), CountLabel(s.learned.regions, "affected 1 MiB region"), len(s.held))
+		if s.telemetry.Model != holdModel {
+			var f learnedFootprint
+			for _, d := range s.held {
+				if d.hits > 0 {
+					f.include(d.index)
+				}
+			}
+			if f.required > 0 && f.reservation(s.telemetry.Model, s.learned.sample) == len(s.held) {
+				printTo(h, `<p>Of the %d MiB selected, %d MiB covers suspect buffers and their required neighbours. The remaining %d MiB adds nearby buffers. The limit for this sample is %d MiB. Neighbours follow allocation order, which can differ from physical placement.</p>`, len(s.held)*16, f.required*16, (len(s.held)-f.required)*16, min(holdLimit, s.learned.sample/10)*16)
+			}
+		}
 		h.WriteString(`<div class="cells" role="group" aria-label="Selected buffers in discovery order">`)
 		for _, d := range s.held {
 			class := "margin"

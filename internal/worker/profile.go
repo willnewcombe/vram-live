@@ -34,6 +34,17 @@ func deviceStats(name string, major, minor int, total uint64) (Stats, error) {
 	return Stats{Model: model, TotalMiB: int(total / mib), ScanOnly: model != holdModel}, nil
 }
 
+// Automatic learning is restricted to a fresh user launch or a manual
+// rescan. A previous login entry, wake or recovery never opts a GPU in.
+// Explicit Learn and LearnWake are pinned to a model by the supervisor.
+func (a Stats) forSession(origin Origin) (Stats, bool) {
+	automatic := a.ScanOnly && (origin == AppLaunch || origin == Manual)
+	if automatic || origin == Learn || origin == LearnWake {
+		a.Learning, a.ScanOnly = true, false
+	}
+	return a, automatic
+}
+
 // Half of reported VRAM rounded up to a whole buffer. Keep the same 2 GiB
 // desktop reserve even on an 8 GB card. The hold needs its original coverage.
 func (a Stats) minimumBlocks() int {

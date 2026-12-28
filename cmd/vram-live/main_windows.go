@@ -16,7 +16,7 @@ import (
 	"github.com/willnewcombe/vram-live/internal/worker"
 )
 
-const appTitle = "VRAM Live 3.11 beta 3"
+const appTitle = "VRAM Live 3.12"
 
 func reportPath(name string) string {
 	if !worker.ValidSessionName(name) {
@@ -61,10 +61,14 @@ func openReport(session string) error {
 	if path == "" {
 		return fmt.Errorf("No completed report available yet")
 	}
+	return openLocalPage(path)
+}
+
+func openLocalPage(path string) error {
 	verb, target := trayString("open"), trayString(path)
 	r, _, _ := trayDLL("shell32").NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(verb)), uintptr(unsafe.Pointer(target)), 0, 0, 1)
 	if int(r) <= 32 {
-		return fmt.Errorf("Could not open Report.html. Open it from the results folder.")
+		return fmt.Errorf("Could not open %s. Open it from the results folder.", filepath.Base(path))
 	}
 	return nil
 }
@@ -127,6 +131,14 @@ func application() {
 				}
 			case learnID:
 				kind = "learn"
+			case journalID:
+				path, err := worker.OpenJournalPath()
+				if err == nil {
+					err = openLocalPage(path)
+				}
+				if err != nil {
+					c.notice = err.Error()
+				}
 			case returnDefaultID:
 				kind = "default"
 			case 3:

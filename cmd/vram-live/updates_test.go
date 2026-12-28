@@ -37,7 +37,7 @@ func exampleUpdates(saved string) *updateExample {
 	for pos, value := range map[int]uint16{4: 0x8664, 6: 1, 20: 240, 22: 2, 24: 0x20b, 92: 2} {
 		binary.LittleEndian.PutUint16(h[pos:], value)
 	}
-	r := updater.Release{Tag: "v99.1.0-beta.2", ExeSHA256: fmt.Sprintf("%x", sha256.Sum256(b)), ZipSHA256: strings.Repeat("1", 64)}
+	r := updater.Release{Tag: "v99.1.2", ExeSHA256: fmt.Sprintf("%x", sha256.Sum256(b)), ZipSHA256: strings.Repeat("1", 64)}
 	return &updateExample{saved: saved, r: r, data: b}
 }
 
@@ -204,7 +204,7 @@ func TestUpdatesInterruptedShutdown(t *testing.T) {
 			case "unrecoverable":
 				e.installErr = updater.ErrRestore
 			case "newer release":
-				e.r.Tag = "v99.1.0-beta.3"
+				e.r.Tag = "v99.1.3"
 			}
 			rollback := next.open(e.backend(), path, true, updateNow)
 			if mode == "verified" {

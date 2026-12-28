@@ -103,7 +103,7 @@ func TestLearningChoice(t *testing.T) {
 	}
 	close(c.task.done)
 	c.dispatch("resume", now)
-	if *n != 2 || c.learning() || c.paused || c.origin != worker.Manual || c.status.code != "wait" {
+	if *n != 2 || c.learning() || c.paused || c.origin != worker.Diagnostic || c.status.code != "wait" {
 		t.Fatal("default mode did not restart")
 	}
 }
@@ -293,8 +293,8 @@ func TestTrayLearningProcess(t *testing.T) {
 	}
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv("SIM", "learn-small")
-	c := &controller{startJob: launchWorker}
-	c.dispatch("start", time.Now())
+	c := &controller{startJob: launchWorker, diagnosticOnly: true}
+	c.dispatch("rescan", time.Now())
 	defer func() { c.dispatch("stop", time.Now()) }()
 	wait := func(expected string) {
 		t.Helper()

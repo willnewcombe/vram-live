@@ -127,6 +127,7 @@ type controller struct {
 	interruption                                     string
 	timings                                          [3]scanTiming
 	learnCard                                        worker.Stats
+	diagnosticOnly                                   bool
 	learnOption                                      bool
 	startupHint                                      string
 	deviceReady, readyRequested                      bool
@@ -161,6 +162,8 @@ func (c *controller) queue(now time.Time, delay time.Duration, origin worker.Ori
 		if origin == worker.Wake {
 			c.origin = worker.LearnWake
 		}
+	} else if c.diagnosticOnly && origin == worker.Manual {
+		c.origin = worker.Diagnostic
 	}
 	c.readyRequested, c.learnOption = false, false
 	c.task.stop()
@@ -210,6 +213,9 @@ func (c *controller) accept(u update, now time.Time) {
 		return
 	}
 	c.task.heartbeat = now
+	if c.automaticEvent(u) {
+		return
+	}
 	if u.code == "desktop-interruption" {
 		c.desktopInterrupted(desktop.Reason(u.detail), now)
 		return

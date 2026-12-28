@@ -58,7 +58,9 @@ type comparisonRow struct {
 	total, shared, outside int
 }
 type priorScans struct {
-	rows []comparisonRow
+	rows                              []comparisonRow
+	samples, clean, exact, containing int
+	days, exactDays, seen, repeated   int
 }
 
 // Read only recognisable local folders, never archives, links or unfinished
@@ -105,8 +107,21 @@ func sameMode(dir string, a Stats) bool {
 	if !ok || label == "" {
 		return false
 	}
-	learn, scan := strings.HasPrefix(label, "Learn &amp; hold"), strings.HasPrefix(label, "Scan only")
-	return learn == a.Learning && scan == a.ScanOnly && (learn || scan || a.Model == holdModel)
+	switch {
+	case a.Learning && !a.ScanOnly:
+		return strings.HasPrefix(label, "Learn &amp; hold")
+	case a.ScanOnly && !a.Learning:
+		return strings.HasPrefix(label, "Scan only")
+	case !a.Learning && !a.ScanOnly && a.Model == holdModel:
+		// Historical dedicated reports label their state instead of the
+		// mode. Reject unrecognised modes even on the same GPU model.
+		state, _, _ := strings.Cut(label, " · ")
+		switch state {
+		case "Verifying", "Stopped", "Failed", "No active hold", "Unverified", "Degraded", "Temperature warning", "Active":
+			return true
+		}
+	}
+	return false
 }
 
 // Require the same fully checked discovery size. An early cancellation or
@@ -160,8 +175,9 @@ func readPattern(dir string, a Stats, n int) (scanPattern, bool) {
 
 func compareHistory(dir string, a Stats, now scanPattern, n int) *priorScans {
 	out := &priorScans{}
+	const sessionLayout = "20060102-150405.000"
 	current := filepath.Base(dir)
-	if !ValidSessionName(current) || architecture(a.Model) == 0 {
+	if _, err := time.Parse(sessionLayout, current); err != nil || !ValidSessionName(current) || architecture(a.Model) == 0 {
 		return out
 	}
 	parent := filepath.Dir(dir)
@@ -178,9 +194,13 @@ func compareHistory(dir string, a Stats, now scanPattern, n int) *priorScans {
 		}
 	}
 	slices.Sort(names)
-	for k := 0; k < min(24, len(names)) && len(out.rows) < 8; k++ {
+	// One bit per distinct date among at most 24 older folders. Bit zero
+	// represents earlier scans today. Drop all offsets after summarising.
+	lastDate, lastExactDate := current[:8], current[:8]
+	seenOn := make(map[int]uint32)
+	for k := 0; k < min(24, len(names)); k++ {
 		name := names[len(names)-1-k]
-		stamp, e := time.Parse("20060102-150405.000", name)
+		stamp, e := time.Parse(sessionLayout, name)
 		if e != nil {
 			continue
 		}
@@ -192,27 +212,96 @@ func compareHistory(dir string, a Stats, now scanPattern, n int) *priorScans {
 		if !ok {
 			continue
 		}
+		date := name[:8]
+		if date != lastDate {
+			out.days++
+			lastDate = date
+		}
+		out.samples++
 		row := comparisonRow{stamp: stamp.Format("02 Jan 2006 15:04"), total: len(p.bins), outside: p.outside}
 		for b := range p.bins {
 			if now.bins[b] {
 				row.shared++
+				if b != 0 { // Alignment forces the anchor to match.
+					seenOn[b] |= 1 << out.days
+				}
 			}
 		}
-		out.rows = append(out.rows, row)
+		if row.total == 0 {
+			out.clean++
+		} else if row.shared > 0 && row.shared == len(now.bins) {
+			out.containing++
+			if row.total == row.shared {
+				out.exact++
+				if date != lastExactDate {
+					out.exactDays++
+					lastExactDate = date
+				}
+			}
+		}
+		if len(out.rows) < 8 {
+			out.rows = append(out.rows, row)
+		}
+	}
+	out.seen = len(seenOn)
+	for _, dates := range seenOn {
+		if bits.OnesCount32(dates>>1) >= 2 {
+			out.repeated++
+		}
 	}
 	return out
 }
 
 const blockColumns = "round,index,checked,failed,incorrect_words,xor_hex,one_MiB_bins_hex,selected,role"
 
+func (p *priorScans) writeRecurrence(h *bytes.Buffer, regions int) {
+	printTo(h, `<p><strong>%s</strong> · %s before the current date · %s without errors</p>`, CountLabel(p.samples, "comparable scan"), CountLabel(p.days, "distinct date"), CountLabel(p.clean, "scan"))
+	switch regions {
+	case 0:
+		if p.samples != p.clean {
+			printTo(h, `<p>Errors appeared in %d of %d earlier scans. This clear sample cannot rule them out.</p>`, p.samples-p.clean, p.samples)
+		}
+	case 1:
+		printTo(h, `<p>Exactly one region failed in %d of %d earlier scans. A single region always aligns with the first failure, so there is no spacing to compare.</p>`, p.exact, p.samples)
+	default:
+		h.WriteString(`<p>Matches compare only the spacing of failing 1 MiB regions. The same spacing can occur at different error rates and in different physical memory.</p>`)
+		printTo(h, `<p><strong>Same relative pattern in %d of %d earlier scans.</strong>`, p.exact, p.samples)
+		if p.days > 0 {
+			printTo(h, ` An exact match appeared on %d of %d earlier dates.`, p.exactDays, p.days)
+		}
+		if p.containing > p.exact {
+			printTo(h, ` Another %s contained every current position plus other errors.`, CountLabel(p.containing-p.exact, "scan"))
+		}
+		h.WriteString(`</p>`)
+		printTo(h, `<p>Excluding the first aligned failure, %d of %d current positions appeared before.`, p.seen, regions-1)
+		if p.days >= 2 {
+			printTo(h, ` %d of %d appeared on at least two earlier dates. Each date counts once, even with several scans.`, p.repeated, regions-1)
+		} else {
+			h.WriteString(` At least two earlier dates are needed to assess recurrence across days.`)
+		}
+		h.WriteString(`</p>`)
+	}
+}
+
 func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
-	if len(rounds) == 0 || rounds[0].number != 1 || rounds[0].complete != len(rounds[0].blocks) || architecture(s.telemetry.Model) == 0 {
+	a := s.telemetry
+	if s.finishedWithoutHold {
+		a.Learning, a.ScanOnly = true, false
+	}
+	if architecture(a.Model) == 0 {
 		return
 	}
-	a := s.telemetry
 	original := !a.ScanOnly && !a.Learning
-	now, ok := patternOf(rounds[0].blocks, original)
+	if !original {
+		s.timeline.writeDiscoveryTemperatures(h)
+	}
+	var now scanPattern
+	var ok bool
+	if len(rounds) > 0 && rounds[0].number == 1 && rounds[0].complete == len(rounds[0].blocks) {
+		now, ok = patternOf(rounds[0].blocks, original)
+	}
 	if !ok {
+		h.WriteString(`<section class="comparison"><h2>Discovery pattern inconclusive</h2><p>There is no complete, consistent discovery sample. Classification and comparison require every buffer to finish all checks.</p></section>`)
 		return
 	}
 	if s.timeline.comparisons == nil {
@@ -220,11 +309,13 @@ func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
 	}
 	rows := s.timeline.comparisons.rows
 	printTo(h, `<section class="comparison"><div class="title"><h2>Compare discovery scans</h2><span class="tag">%.2f GiB sampled</span></div>`, float64(rounds[0].complete)/64)
+	writeFaultProfile(h, a, rounds[0].blocks, now)
 	printTo(h, `<p>Current discovery &nbsp; <strong>%s</strong> with errors. Comparing local scans with the same GPU model, mode and sample size.</p>`, CountLabel(len(now.bins), "1 MiB region"))
 	if len(rows) == 0 {
 		h.WriteString(`<p>No matching earlier scan found in recent results folders. Keep the local session folders to compare future scans.</p></section>`)
 		return
 	}
+	s.timeline.comparisons.writeRecurrence(h, len(now.bins))
 	h.WriteString(`<div class="scroller" tabindex="0" role="region" aria-label="Previous discovery scans"><table><thead><tr><th>Earlier scan</th><th>Regions then</th><th>In both</th><th>Earlier only</th><th>Current only</th><th>Comparison</th></tr></thead><tbody>`)
 	for _, r := range rows {
 		label := "Different pattern"
@@ -235,6 +326,8 @@ func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
 			label = "Earlier sample clean"
 		case len(now.bins) == 0:
 			label = "Current sample clean"
+		case r.total == 1 && len(now.bins) == 1:
+			label = "One region each"
 		case r.total == r.shared && len(now.bins) == r.shared:
 			label = "Same pattern"
 		}
@@ -243,9 +336,9 @@ func (s *test) writeComparisons(h *bytes.Buffer, rounds []roundSummary) {
 		}
 		printTo(h, `<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%s</td></tr>`, r.stamp, r.total, r.shared, r.total-r.shared, len(now.bins)-r.shared, label)
 	}
-	h.WriteString(`</tbody></table></div><p>Up to eight earlier completed discoveries. Counts compare relative positions of failing 1 MiB regions, aligned on the first failure`)
+	h.WriteString(`</tbody></table></div><p>Summary from up to 24 recent local folders. The table shows up to eight comparable scans. Counts compare relative positions of failing 1 MiB regions, aligned on the first failure`)
 	if original {
 		h.WriteString(` in the main cluster when present, otherwise the first failure in the scan`)
 	}
-	h.WriteString(`. A change in alignment can change overlap. Buffers can move, and a matching model may be a different card. Old results never choose memory or clear a warning.</p></section>`)
+	h.WriteString(`. The table counts the aligned region in both samples whenever both have errors. A change in alignment can change overlap. Buffers can move, and a matching model may be a different card. Old results never choose memory or clear a warning.</p></section>`)
 }

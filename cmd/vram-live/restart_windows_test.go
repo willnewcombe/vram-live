@@ -42,7 +42,7 @@ func main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := updater.Release{Tag: "v99.1.0-beta.1", ZipSHA256: strings.Repeat("a", 64), ExeSHA256: fmt.Sprintf("%x", sha256.Sum256(data))}
+	r := updater.Release{Tag: "v99.1.0", ZipSHA256: strings.Repeat("a", 64), ExeSHA256: fmt.Sprintf("%x", sha256.Sum256(data))}
 	if !updater.VerifyExecutable(r, data) {
 		t.Fatal("invalid local test image")
 	}

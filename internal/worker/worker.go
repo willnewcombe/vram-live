@@ -477,13 +477,18 @@ func runSession(stop chan os.Signal, request <-chan struct{}, origin Origin) {
 	s := &test{origin: origin, gpu: g, owners: map[uintptr]bool{}, stop: stop, request: request}
 	profile, err := g.profile()
 	must(err)
-	if origin == Learn || origin == LearnWake {
-		profile.Learning, profile.ScanOnly = true, false
-	}
+	profile, automatic := profile.forSession(origin)
 	s.telemetry = profile
-	s.sendStats()
-	if profile.ScanOnly && origin != AppLaunch && origin != Manual {
-		fail("Scan only on this card. Choose Rescan when idle to run a manual test.")
+	if automatic {
+		s.sendSnapshot("auto-learn")
+	} else {
+		s.sendStats()
+	}
+	if origin == Diagnostic && !profile.ScanOnly {
+		fail("GPU changed. Reopen VRAM Live to identify the card.")
+	}
+	if profile.ScanOnly && origin != Diagnostic {
+		fail("No automatic test at sign-in or recovery. Choose Rescan when idle to start Learn & hold.")
 	}
 	s.autoScan = true
 	if cooling {
@@ -533,6 +538,10 @@ func runSession(stop chan os.Signal, request <-chan struct{}, origin Origin) {
 			panic(v)
 		}
 		if s.telemetry.ScanOnly && s.diagnosticComplete {
+			if s.finishedWithoutHold {
+				s.sendSnapshot("sample-clean")
+				return
+			}
 			s.sendStats()
 			if s.diagnosticFailures > 0 {
 				signalUI("faults", "VRAM errors detected. Stop GPU work and review the report.")

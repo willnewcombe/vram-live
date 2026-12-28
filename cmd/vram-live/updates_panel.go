@@ -106,7 +106,7 @@ func (p *panel) updates(u updateView) {
 	case !u.Blocked:
 		p.text(38, 458, 448, 26, 14, 600, ink, left, "Or exit from the tray to install without reopening the app.")
 	}
-	p.text(38, 490, 448, 38, 13, 400, muted, wrap, "Betas are unsigned. VRAM Live checks GitHub’s SHA-256 hashes and sends no diagnostic data.")
+	p.text(38, 490, 448, 38, 13, 400, muted, wrap, "This build is unsigned. VRAM Live checks GitHub’s SHA-256 hashes and sends no diagnostic data.")
 
 	p.button(guideBack, 20, 546, 236, "Back to overview", true, false)
 	p.button(updateReleasesID, 268, 546, 236, "Release notes", true, false)
@@ -132,9 +132,9 @@ func (p *panel) automaticUpdates(u updateView, y int) {
 	}
 	p.box(413, y+12, 73, 37, 10, bg)
 	p.text(413, y+12, 73, 37, 14, 600, fg, centre, toggle)
-	hint := "When on, VRAM Live checks GitHub at launch and every 24 hours. It downloads new betas and installs them when you exit."
+	hint := "When on, VRAM Live checks GitHub at launch and every 24 hours. It downloads new versions and installs them when you exit."
 	if u.Blocked {
-		hint = "This copy cannot install updates. Choose Release notes to download a new beta from GitHub manually."
+		hint = "This copy cannot install updates. Choose Release notes to download a new version from GitHub manually."
 	}
 	p.text(38, y+56, 448, 57, 14, 400, muted, wrap, hint)
 }

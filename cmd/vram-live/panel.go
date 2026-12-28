@@ -386,7 +386,11 @@ func (p *panel) overviewActions(d displayState) {
 		if a.Learning {
 			name = "Learn & hold"
 		}
-		p.text(22, 491, 480, 27, 13, 500, muted, left, name+"    ·    2 rounds of 68 sweeps")
+		detail := name + "    ·    2 rounds of 68 sweeps"
+		if a.Learning && a.Model != "RTX 3090 Ti" {
+			detail = "Learn & hold    ·    Up to two rounds of 68 sweeps"
+		}
+		p.text(22, 491, 480, 27, 13, 500, muted, left, detail)
 	} else if d.Status.code == "heat-pause" {
 		p.text(22, 491, 480, 27, 13, 600, amber, left, fmt.Sprintf("Hold releases at %d °C core or %d °C memory if available.", worker.HoldLimitC, worker.MemoryLimitC))
 	} else if d.Status.code == "cooling" && d.LastStop != "" {
@@ -409,7 +413,7 @@ func (p *panel) holdActions(d displayState) {
 	if d.CanLearn && d.Status.code == "failed" {
 		p.button(learnID, 20, 530, 154, "Learn & hold", true, false)
 	} else if a.Learning && d.Status.code == "failed" {
-		p.button(returnDefaultID, 20, 530, 154, "Return to default", d.CanReturn, false)
+		p.button(returnDefaultID, 20, 530, 154, returnLabel(d.Stats.Model), d.CanReturn, false)
 	} else {
 		p.button(1, 20, 530, 154, pause, d.CanPause, d.paused())
 	}

@@ -412,7 +412,7 @@ func runTray(handle func(string, int) trayView, login bool, prepare func() bool)
 		if !older || desktop.GameBusy() {
 			return nil
 		}
-		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.11 again. Leave your sign-in choice unchanged.")
+		text := trayString("Another version is running. When you finish gaming, choose Exit and release memory from its tray icon, then open 3.12 again. Leave your sign-in choice unchanged.")
 		trayUser.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(caption)), 0x40)
 		return nil
 	}

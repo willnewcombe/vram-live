@@ -47,6 +47,9 @@ func (d displayState) guideAdvice() (string, string) {
 		return "Sleep ended the hold. Wait for a fresh result after wake.", "The scan starts again when the GPU is idle."
 	case "scan":
 		if d.Stats.Learning {
+			if d.Stats.Model != "RTX 3090 Ti" && d.Stats.Round < 2 {
+				return "Keep games closed until the scan finishes.", "Repeatable faults start a second round to verify the hold."
+			}
 			return "Keep games closed until both rounds finish.", "Wait for the app to verify the pattern on this card."
 		}
 		if !d.normalScan() {

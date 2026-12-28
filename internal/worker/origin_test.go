@@ -13,7 +13,7 @@ import (
 )
 
 func TestOriginProtocol(t *testing.T) {
-	for _, o := range []Origin{AppLaunch, SignIn, Wake, Manual, DesktopRetry, HoldRecovery, Learn, LearnWake, Cooling, CoolingMemory} {
+	for _, o := range []Origin{AppLaunch, SignIn, Wake, Manual, Diagnostic, DesktopRetry, HoldRecovery, Learn, LearnWake, Cooling, CoolingMemory} {
 		got, ok := parseOrigin("VRAM3 " + string(o) + "\n")
 		if !ok || got != o || o.label() == "" {
 			t.Fatal(o, got)
@@ -32,7 +32,7 @@ func TestDesktopInterruptionGuard(t *testing.T) {
 		s.checkDesktop(reason)
 		return nil
 	}
-	for _, o := range []Origin{AppLaunch, SignIn, Wake, Manual, DesktopRetry, HoldRecovery, Learn, LearnWake, Cooling, CoolingMemory} {
+	for _, o := range []Origin{AppLaunch, SignIn, Wake, Manual, Diagnostic, DesktopRetry, HoldRecovery, Learn, LearnWake, Cooling, CoolingMemory} {
 		s := &test{origin: o, telemetry: Stats{CoreC: 55}}
 		if got := interruption(s, desktop.Clear); got != nil {
 			t.Fatal("clear desktop interfered", o, got)

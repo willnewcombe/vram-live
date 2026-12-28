@@ -93,14 +93,51 @@ type learnedPlan struct {
 	indices                   []int
 	regions, faulty, clusters int
 	sample                    int
+	model                     string
 	baseline                  []block
 }
 
-func learnPlan(ds []*block) (learnedPlan, error) {
+// Count the union of mandatory +/-4 windows in ascending allocation order.
+// Overlapping windows only add the distance between the two failures.
+type learnedFootprint struct {
+	required, clusters, previous int
+}
+
+func (f *learnedFootprint) include(index int) {
+	const window = 2*edgeGuard + 1
+	if f.clusters == 0 || index-f.previous >= window {
+		f.clusters++
+		f.required += window
+	} else {
+		f.required += index - f.previous
+	}
+	f.previous = index
+}
+
+func (f learnedFootprint) reservation(model string, sample int) int {
+	limit := min(holdLimit, sample/10)
+	if f.required == 0 || f.required > limit {
+		return 0
+	}
+	if model == holdModel {
+		// Keep the original size even when manually learning on a 3090 Ti.
+		return limit
+	}
+	// A second guard's worth of headroom per group is a conservative
+	// sizing heuristic. Only these extra slots may shrink to fit the cap.
+	// The margin is in allocation order and makes no placement guarantee.
+	return min(limit, f.required+2*edgeGuard*f.clusters)
+}
+
+func learnPlan(ds []*block, model string) (learnedPlan, error) {
+	if architecture(model) == 0 {
+		return learnedPlan{}, fmt.Errorf("Learning requires a supported desktop GPU.")
+	}
 	if len(ds) == 0 || len(ds) > maxBlocks {
 		return learnedPlan{}, fmt.Errorf("Invalid learning sample size.")
 	}
-	p := learnedPlan{sample: len(ds)}
+	p := learnedPlan{sample: len(ds), model: model}
+	var footprint learnedFootprint
 	faults := make([]int, 0, maxLearnedFaulty)
 	seen := make(map[uintptr]bool, len(ds))
 	for i, d := range ds {
@@ -117,13 +154,12 @@ func learnPlan(ds []*block) (learnedPlan, error) {
 		if i < edgeGuard || i+edgeGuard >= len(ds) {
 			return learnedPlan{}, fmt.Errorf("Too little room around buffer %d for both margins. No hold.", i)
 		}
-		if len(faults) == 0 || i-faults[len(faults)-1] > 2*edgeGuard {
-			p.clusters++
-		}
+		footprint.include(i)
 		faults = append(faults, i)
 		p.regions += bits.OnesCount32(d.bins)
 	}
 	p.faulty = len(faults)
+	p.clusters = footprint.clusters
 	if p.faulty == 0 {
 		return learnedPlan{}, fmt.Errorf("No repeatable errors found. Nothing to hold.")
 	}
@@ -135,20 +171,16 @@ func learnPlan(ds []*block) (learnedPlan, error) {
 	// affected buffer and its four neighbours on either side first, then
 	// fill the remaining budget with nearest neighbours, lower index first.
 	// Leaving at least 90% for fresh allocations keeps round two comparable.
-	budget := min(holdLimit, len(ds)/10)
+	budget := footprint.reservation(model, len(ds))
+	if budget == 0 {
+		return learnedPlan{}, fmt.Errorf("Errors and their margins exceed the hold budget. No hold.")
+	}
 	order, distance := make([]int, len(ds)), make([]int, len(ds))
-	required := 0
 	for i := range ds {
 		order[i], distance[i] = i, len(ds)
 		for _, f := range faults {
 			distance[i] = min(distance[i], max(i-f, f-i))
 		}
-		if distance[i] <= edgeGuard {
-			required++
-		}
-	}
-	if required > budget {
-		return learnedPlan{}, fmt.Errorf("Errors and their margins exceed the hold budget. No hold.")
 	}
 	slices.SortStableFunc(order, func(i, j int) int { return distance[i] - distance[j] })
 	p.indices = order[:budget:budget]
@@ -164,12 +196,13 @@ func learnPlan(ds []*block) (learnedPlan, error) {
 // Compare each full probe with the original discovery independently.
 // Never train on verification errors, even if they also repeat later.
 func (p learnedPlan) verify(held []*block, traces []learningTrace) error {
-	if p.sample <= 0 || p.sample > maxBlocks || len(held) == 0 ||
-		len(held) != min(holdLimit, p.sample/10) || len(p.indices) != len(held) ||
+	if architecture(p.model) == 0 || p.sample <= 0 || p.sample > maxBlocks || len(held) == 0 ||
+		len(held) > min(holdLimit, p.sample/10) || len(p.indices) != len(held) ||
 		len(p.baseline) != len(held) || len(traces) != len(held) {
 		return fmt.Errorf("Incomplete learned hold or probe.")
 	}
-	regions, faulty, clusters, previous := 0, 0, 0, -1
+	var footprint learnedFootprint
+	regions, faulty := 0, 0
 	for k, d := range held {
 		if d == nil || !d.kept || *d != p.baseline[k] || d.index != p.indices[k] ||
 			d.index < 0 || d.index >= p.sample || (k > 0 && d.index <= p.indices[k-1]) {
@@ -182,10 +215,11 @@ func (p learnedPlan) verify(held []*block, traces []learningTrace) error {
 		if d.hits == 0 {
 			continue
 		}
-		if previous < 0 || d.index-previous > 2*edgeGuard {
-			clusters++
+		if k < edgeGuard || k+edgeGuard >= len(held) ||
+			p.indices[k-edgeGuard] != d.index-edgeGuard || p.indices[k+edgeGuard] != d.index+edgeGuard {
+			return fmt.Errorf("Missing learned margins around buffer %d.", d.index)
 		}
-		previous = d.index
+		footprint.include(d.index)
 		faulty++
 		regions += bits.OnesCount32(d.bins)
 		for b := d.bins; b != 0; b &= b - 1 {
@@ -196,7 +230,8 @@ func (p learnedPlan) verify(held []*block, traces []learningTrace) error {
 			}
 		}
 	}
-	if faulty == 0 || faulty != p.faulty || regions != p.regions || clusters != p.clusters {
+	if faulty == 0 || faulty != p.faulty || regions != p.regions || footprint.clusters != p.clusters ||
+		len(held) != footprint.reservation(p.model, p.sample) {
 		return fmt.Errorf("Invalid learned pattern counts.")
 	}
 	return nil

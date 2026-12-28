@@ -17,11 +17,12 @@ def check():
         if not condition:
             raise ValueError(message)
 
-    project = json.loads(read("release/vram-live.json"))
+    project = json.loads(read("release/stable.json"))
     info = project["release"]
     tag = info["tag"]
-    match = re.fullmatch(r"v(\d+)\.(\d+)\.\d+-beta\.\d+", tag)
-    require(match, "Expected a versioned beta tag")
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.\d+", tag)
+    require(match, "Expected a numbered release tag")
+    require(info["prerelease"] is False, "The stable updater requires a regular release")
     version = ".".join(match.groups())
     stem = "VRAM-Live" + version.replace(".", "")
     filename, program = stem + "-windows-amd64.zip", "VRAM-Live.exe"
@@ -43,6 +44,19 @@ def check():
         require(url in body, f"{name} needs a direct link to {filename}")
         require(program in body, f"{name} needs to identify {program}")
         require(checksums in body, f"{name} needs the tagged checksums")
+    # Only 3.12 serves as the bridge from the older prerelease-only parser.
+    # Later versions keep that file pinned so old clients can always upgrade.
+    if tag == "v3.12.0":
+        bridge = json.loads(read("release/vram-live.json"))
+        old = bridge["release"]
+        alias = "v3.12.0-beta.2"
+        require(bridge["repository"] == repo and bridge["name"] == project["name"] and
+                old["tag"] == alias and old["prerelease"] is True and
+                old["page"] == info["page"].replace(tag, alias) and
+                old["windows_zip"] == url.replace(tag, alias) and
+                all(old[key] == info[key] for key in
+                    ("published", "zip_sha256", "exe_sha256", "executable", "code_signed")),
+                "The one-time compatibility download must be identical to 3.12")
     site = read("docs/index.html")
     schema = json.loads(site.split('<script type="application/ld+json">', 1)[1].split("</script>", 1)[0])
     require(schema["downloadUrl"] == url and f'href="{url}"' in site, "Incorrect website download")
@@ -79,7 +93,9 @@ def check():
         require(name in sums and sums[name] == info[field] and info[field] != "0" * 64,
                 f"Missing or conflicting checksum for {name}")
     if len(sys.argv) > 1:
-        require(sys.argv[1] == tag, "Git tag differs from release metadata")
+        require(info["published"] is True, "Publish the release metadata before tagging")
+        require(sys.argv[1] == tag or (tag == "v3.12.0" and sys.argv[1] == alias),
+                "Git tag differs from release metadata")
         require(hashlib.sha256((root / program).read_bytes()).hexdigest() == sums[program],
                 "Windows build differs from published executable")
     print("Checked the Windows download, status guides and metadata for", tag)

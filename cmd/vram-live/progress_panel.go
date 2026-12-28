@@ -60,6 +60,10 @@ func (d displayState) progressHero(st stateStyle) (stateStyle, string, string, s
 			st.heading = "Learning your pattern"
 		}
 		body = "The first four checks take the longest. We’re looking for errors that repeat in the same places."
+		if a.Learning && a.Model != "RTX 3090 Ti" {
+			st.eyebrow = "DISCOVERY    /    KEEP GAMES CLOSED"
+			body = "A clean sample ends the scan here. The estimate includes extra checks if errors repeat."
+		}
 	}
 	return st, body, fmt.Sprintf("%d%%", v.percent), unit
 }

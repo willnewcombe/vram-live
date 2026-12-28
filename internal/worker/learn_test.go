@@ -45,13 +45,13 @@ func TestLearnSingleBitAndSparseGroups(t *testing.T) {
 		n, groups, budget int
 		faults            []int
 	}{
-		{256, 1, 25, []int{18}},
+		{256, 1, 17, []int{18}},
 		{256, 2, 25, []int{4, 251}},
-		{703, 2, 70, []int{26, 34, 144, 145}},
-		{1304, 4, 128, []int{17, 412, 942, 1284}},
+		{703, 2, 43, []int{26, 34, 144, 145}},
+		{1304, 4, 68, []int{17, 412, 942, 1284}},
 	} {
 		ds := patternSample(tc.n, tc.faults...)
-		p, err := learnPlan(ds)
+		p, err := learnPlan(ds, "RTX 4090")
 		if err != nil || len(p.indices) != tc.budget || p.clusters != tc.groups ||
 			p.faulty != len(tc.faults) || p.regions != len(tc.faults) {
 			t.Fatalf("sample %d, faults %v: held %d in %d groups, err %v", tc.n, tc.faults, len(p.indices), p.clusters, err)
@@ -63,7 +63,7 @@ func TestLearnSingleBitAndSparseGroups(t *testing.T) {
 				}
 			}
 		}
-		again, err := learnPlan(ds)
+		again, err := learnPlan(ds, "RTX 4090")
 		if err != nil || !slices.Equal(again.indices, p.indices) || !slices.IsSorted(p.indices) {
 			t.Fatal("selection changes with same input")
 		}
@@ -74,7 +74,7 @@ func TestLearnSingleBitAndSparseGroups(t *testing.T) {
 		}
 	}
 	ds := patternSample(260, 120)
-	p, err := learnPlan(ds)
+	p, err := learnPlan(ds, holdModel)
 	if err != nil || p.indices[0] != 107 || p.indices[len(p.indices)-1] != 132 {
 		t.Fatal("expected equal distances to prefer lower buffer index", err)
 	}
@@ -147,7 +147,7 @@ func TestLearnRejectIncompleteOrWeakEvidence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ds := patternSample(256, 32)
 			tc.damage(ds)
-			if p, err := learnPlan(ds); err == nil || len(p.indices) != 0 {
+			if p, err := learnPlan(ds, "RTX 4090"); err == nil || len(p.indices) != 0 {
 				t.Fatal("invalid learning sample retained")
 			}
 		})
@@ -166,7 +166,7 @@ func TestLearnRejectDiffuseOrUncovered(t *testing.T) {
 		patternSample(1304, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26),
 		bins,
 	} {
-		if p, err := learnPlan(ds); err == nil || len(p.indices) > 0 {
+		if p, err := learnPlan(ds, "RTX 4090"); err == nil || len(p.indices) > 0 {
 			t.Fatal("accepted diffuse or uncovered pattern", p.indices)
 		}
 	}
@@ -182,12 +182,12 @@ func TestLearnLimitsInclusive(t *testing.T) {
 			ds[i] = patternBlock(i, 0xff00, 1, 0x00000fff0000000f)
 		}
 	}
-	p, err := learnPlan(ds)
-	if err != nil || p.regions != 128 || p.faulty != 16 || p.clusters != 4 || len(p.indices) != 128 {
+	p, err := learnPlan(ds, "RTX 4090")
+	if err != nil || p.regions != 128 || p.faulty != 16 || p.clusters != 4 || len(p.indices) != 80 {
 		t.Fatal(err, p.regions, p.faulty, p.clusters, len(p.indices))
 	}
 	ds[4] = patternBlock(4, 0xff01, 1, 0x00000fff0000000f)
-	if _, err := learnPlan(ds); err == nil {
+	if _, err := learnPlan(ds, "RTX 4090"); err == nil {
 		t.Fatal("accepted the 129th region")
 	}
 }
@@ -218,6 +218,15 @@ func TestLearnVerify(t *testing.T) {
 		}},
 		{"incomplete", func(_ *learnedPlan, _ []*block, tr []learningTrace, k int) { tr[k+1].next-- }},
 		{"mutated selection", func(p *learnedPlan, _ []*block, _ []learningTrace, k int) { p.indices[k]++ }},
+		{"missing required neighbour", func(p *learnedPlan, held []*block, _ []learningTrace, k int) {
+			// Even if the baseline is replaced too, the fourth neighbour
+			// cannot be traded for a more distant reserve buffer.
+			for i := k + edgeGuard; i < len(held); i++ {
+				p.indices[i]++
+				p.baseline[i].index++
+				held[i].index++
+			}
+		}},
 		{"duplicate allocation", func(_ *learnedPlan, held []*block, _ []learningTrace, k int) { held[k].ptr = held[k-1].ptr }},
 		{"new allocation", func(_ *learnedPlan, held []*block, _ []learningTrace, k int) { held[k].ptr = 99 }},
 		{"released", func(_ *learnedPlan, held []*block, _ []learningTrace, k int) { held[k].kept = false }},
@@ -235,7 +244,7 @@ func TestLearnVerify(t *testing.T) {
 			d := ds[120]
 			d.hits += 2
 			d.errors += 2 // Host observed errors in the same locations.
-			p, err := learnPlan(ds)
+			p, err := learnPlan(ds, "RTX 4090")
 			if err != nil || p.regions != 3 {
 				t.Fatal(err, p.regions)
 			}
@@ -253,6 +262,11 @@ func TestLearnVerify(t *testing.T) {
 			}
 			if p.verify(held, probes[:len(probes)-1]) == nil || p.verify(held[1:], probes) == nil {
 				t.Fatal("accepted truncated data")
+			}
+			short := p
+			short.indices, short.baseline = p.indices[1:], p.baseline[1:]
+			if short.verify(held[1:], probes[1:]) == nil {
+				t.Fatal("accepted undersized hold with matching baseline")
 			}
 			tc.damage(&p, held, probes, k)
 			if p.verify(held, probes) == nil {

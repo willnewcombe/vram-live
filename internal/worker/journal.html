@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SCRIPT_DIGEST'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game journal | VRAM Live</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1220;--panel:#131e2f;--line:#2b4057;--text:#f2f8ff;--soft:#afc3d9;--mint:#62ebcd;--amber:#ffd186;--blue:#88c6ff}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 25% 0,#12304a,transparent 35rem),var(--bg);margin:0;color:var(--text);font:16px/1.52 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1160px;width:92%;margin:36px auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.05em}
+h2,summary{font-weight:650;font-size:21px;letter-spacing:-.025em}
+header b,.eyebrow{font-weight:700;color:var(--mint);font-size:12px;letter-spacing:.09em;text-transform:uppercase}
+p{margin:.5em 0 1em;max-width:85ch;color:var(--soft)}
+header p{font-size:14px;margin:0}
+small, .description{font-size:14px;color:var(--soft)}
+strong{color:var(--text)}
+.notice{color:var(--amber);border-left:3px solid #ffc66b;padding:8px 14px;background:#261f1c;max-width:none;font-size:14px}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2vw,26px);min-width:0}
+.columns{display:grid;grid-template-columns:minmax(275px,2fr) minmax(0,3fr);gap:18px}
+details,.columns{margin-top:18px}
+label{display:block;font-weight:600;font-size:14px;min-width:0}
+input:not([type=checkbox]),select,textarea{width:100%;min-width:0;margin-top:6px;padding:10px;border:1px solid #455c79;border-radius:7px;background:var(--bg);color:var(--text)}
+input,select,textarea,button{font:inherit}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields label:last-child:nth-child(odd){grid-column:1/-1}
+form{display:grid;gap:15px}
+button,a{font-weight:600;cursor:pointer;color:var(--mint)}
+button{background:#192d41;border:1px solid #38516b;border-radius:8px;padding:9px 14px;font-size:14px}
+button:hover{border-color:var(--mint)}
+.primary{background:var(--mint);color:#06201e;font-size:16px}
+.danger{color:#ffabae}
+:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+summary{cursor:pointer}
+summary::marker{color:var(--mint)}
+.observation{padding:14px 0;border-top:1px solid var(--line)}
+.observation b{font-size:17px}
+.observation small{display:block;margin:4px 0 8px}
+.bar{display:grid;grid-template-columns:70px minmax(26px,1fr) 64px;align-items:center;gap:10px;color:var(--soft);font-size:14px}
+.bar strong{text-align:right}
+meter{width:100%;height:12px;border:0;background:#273853;border-radius:8px;overflow:hidden;appearance:none}
+meter::-webkit-meter-bar{background:#273853;border:0}
+meter::-webkit-meter-optimum-value{background:var(--bar)}
+meter::-moz-meter-bar{background:var(--bar)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.history{overflow:auto;max-height:330px;margin-top:16px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+td,th{padding:10px 8px;border-bottom:1px solid var(--line);min-width:76px}
+th{position:sticky;top:0;background:#1a2b42;color:var(--soft)}
+textarea{resize:vertical;min-height:148px;display:block;font:14px/1.6 Consolas,monospace;margin:10px 0 14px}
+#message,#shareMessage{color:var(--mint);font-size:14px}
+#message:empty,#shareMessage:empty{display:none}
+#device:not([hidden]){display:flex;gap:14px;flex-wrap:wrap}
+#device label{width:min(100%,260px)}
+@media(max-width:830px){.columns{grid-template-columns:1fr}main{margin-top:20px}}
+@media(max-width:420px){.fields{grid-template-columns:1fr}.bar{grid-template-columns:53px minmax(14px,1fr) 60px;gap:6px;font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><b>VRAM Live · Private on this PC</b><h1>Game journal</h1></div><p id="snapshot"></p></header>
+<p>Record sessions you’ve already played. Nothing monitors your games, reads your activity or automatically shares results.</p>
+<p class="notice">Check Overview for live status. Stop if you see glitches, a driver reset or an amber or red warning. Never disable a working hold or repeat a crash to get a comparison.</p>
+<noscript>This optional tool needs JavaScript. The session report and scan work without it.</noscript>
+<div id="tool" hidden>
+<div id="device">
+<label>Desktop GPU<select id="model"><option value="">Choose a GPU</option></select></label>
+<label>Memory size<select id="capacity"><option value="">Choose GB</option></select></label>
+</div>
+<div class="columns">
+<section>
+<h2>Log a session</h2>
+<p class="description">Use one label per game and settings. For a different physical card of the same model, choose a new label.</p>
+<form id="session" autocomplete="off">
+<label>Private workload label<input id="workload" required maxlength="48" spellcheck="false" list="workloads" placeholder="Game A · 1440p high"></label>
+<datalist id="workloads"></datalist>
+<label>Mode while playing<select id="mode" required>
+<option value="">Choose a mode</option>
+<option value="baseline">Without a hold</option>
+<option value="learned">Learn &amp; hold</option>
+<option value="original">Original 3090 Ti hold</option>
+</select></label>
+<div class="fields">
+<label>Hours<input type="number" id="hours" min="0" max="24" required value="0"></label>
+<label>Minutes<input type="number" id="minutes" min="0" max="59" required value="0"></label>
+<label>Crashes<input type="number" id="crashes" min="0" max="999" required value="0"></label>
+<label>Visual glitches<input type="number" id="glitches" min="0" max="999" required value="0"></label>
+</div>
+<small>Record time in a single mode. Split a mixed session into entries. Include short sessions that ended in a crash.</small>
+<button class="primary" id="log">Add session</button>
+</form>
+<p id="message" role="status"></p>
+</section>
+<section>
+<div class="eyebrow">Events per 10 hours</div>
+<h2>Compare like for like</h2>
+<p class="description">Only entries for this GPU model, memory size and workload are compared. Rates use total play time in each mode.</p>
+<label>Saved workload<select id="compare"></select></label>
+<p id="empty">Log a session to see your first rates.</p>
+<div id="rates" aria-live="polite"></div>
+<small id="caution"></small>
+</section>
+</div>
+<details id="sharing">
+<summary>Share a compatibility result</summary>
+<p id="contextHelp">Open <strong>View report → Game journal &amp; compatibility</strong> to prepare a summary for that scan.</p>
+<div id="compose" hidden>
+<p>This optional summary comes from the report you opened. It may be out of date. The game name, private label, dates, paths, IDs and raw readings stay out.</p>
+<label><input type="checkbox" id="include" autocomplete="off"> Include totals for the selected workload, without its name</label>
+<label for="preview">Review the exact text before copying</label>
+<textarea id="preview" readonly spellcheck="false"></textarea>
+<div class="actions">
+<button type="button" id="copy">Copy summary</button>
+<a id="issue" rel="noopener noreferrer" target="_blank" href="https://github.com/willnewcombe/vram-live/issues/new?template=card_report.md">Open GitHub issue form ↗</a>
+</div>
+<p id="shareMessage" role="status"></p>
+<p class="description">Only paste the text you want to post. GitHub opens a blank template and publicly identifies your account if you submit. Never upload a journal backup, report or ZIP.</p>
+</div>
+</details>
+<details id="history">
+<summary id="historyTitle">Saved sessions</summary>
+<p>All cards and workloads, newest entries first. Removing an entry changes the rates for that workload.</p>
+<div id="rows" class="history" tabindex="0" role="region" aria-label="Saved gaming sessions"></div>
+</details>
+<details id="storage">
+<summary>Privacy &amp; backups</summary>
+<p id="persistence"></p>
+<p>Backups include <strong>private labels and all entries</strong>. Keep them on your own PC. Restoring a backup replaces this browser’s journal after confirmation.</p>
+<div class="actions">
+<button id="save">Export backup</button>
+<button id="restore">Restore backup</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<button id="clear" class="danger">Clear journal</button>
+</div>
+<p id="storageMessage" role="status"></p>
+</details>
+</div>
+</main>
+<script>JOURNAL_SCRIPT</script>
+</body>
+</html>

@@ -17,7 +17,7 @@ type displayState struct {
 	Progress                                       scanView
 	Updates                                        updateView
 	Status                                         update
-	CanLearn, CanReturn                            bool
+	CanLearn, CanReturn, AutoDiscovery             bool
 	Stats                                          worker.Stats
 	History                                        [45]int
 	Samples                                        int
@@ -140,7 +140,7 @@ func (d displayState) scanOnly() bool {
 
 func (d displayState) stateStyle() stateStyle {
 	if d.scanOnly() {
-		return diagnosticStyle(d.visualCode())
+		return d.resultStyle(d.visualCode())
 	}
 	return style(d.visualCode())
 }
@@ -159,6 +159,8 @@ func (c *controller) display(signIn, report bool) displayState {
 	d := displayState{Status: c.status, CanLearn: c.canLearn(), CanReturn: c.learning() && !c.asleep, SignIn: signIn && !c.learning(), Report: report, CanCheck: c.canCheck(),
 		CanRescan: !c.asleep && !c.paused && c.status.code != "scan" && c.status.code != "wait" && c.status.code != "queued" && c.status.code != "cooling",
 		CanPause:  !c.asleep, LastStop: c.lastStop, StartupHint: c.startupHint}
+	d.AutoDiscovery = !c.diagnosticOnly && c.stats.ScanOnly && c.stats.Faulty == 0 &&
+		(c.status.code == "clear" || c.status.code == "paused" || c.status.code == "sleep" || c.status.code == "failed")
 	d.CanNotify, d.Notify = c.canRequestReady() && (c.holdProfile() || c.learning()), c.readyRequested
 	// A completed diagnostic has no running worker. Keep the result but
 	// never present temperatures, usage or reservations as live afterwards.
@@ -264,6 +266,9 @@ func (d displayState) hero() (st stateStyle, body, number, unit string) {
 		}
 	case "paused":
 		body = "Resume starts both rounds from the beginning when the GPU is idle. Sleep keeps the app paused."
+		if a.Learning && a.Model != "RTX 3090 Ti" {
+			body = "Resume starts Learn & hold again when the GPU is idle. Sleep keeps the app paused."
+		}
 		number, unit = "II", "Offline"
 	case "sleep":
 		number, unit = "II", "Offline"

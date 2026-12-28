@@ -59,3 +59,21 @@ func TestDiagnosticBudget(t *testing.T) {
 		t.Fatal("relaxed 3090 Ti coverage")
 	}
 }
+
+func TestDefaultProfileByOrigin(t *testing.T) {
+	for _, model := range []string{"RTX 3090 Ti", "RTX 3090", "RTX 3060", "RTX 4060", "RTX 4090"} {
+		a, err := deviceStats("NVIDIA GeForce "+model, 8, architecture(model), 24576*mib)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, origin := range []Origin{AppLaunch, SignIn, Wake, Manual, DesktopRetry, HoldRecovery, Learn, LearnWake, Cooling, CoolingMemory, Diagnostic} {
+			p, auto := a.forSession(origin)
+			want := model != "RTX 3090 Ti" && (origin == AppLaunch || origin == Manual)
+			learn := want || origin == Learn || origin == LearnWake
+			if auto != want || p.Learning != learn || p.ScanOnly != (model != "RTX 3090 Ti" && !learn) ||
+				p.Model != model || p.TotalMiB != a.TotalMiB || model == "RTX 3090 Ti" && !learn && p != a {
+				t.Fatalf("%s / %s: unexpected profile %+v", model, origin, p)
+			}
+		}
+	}
+}

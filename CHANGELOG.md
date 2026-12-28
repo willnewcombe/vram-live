@@ -1,5 +1,15 @@
 # VRAM Live changes
 
+## [3.12](https://github.com/willnewcombe/vram-live/releases/tag/v3.12.0)
+
+- Version numbers now appear without a beta label. Older installations may still show the old label during this update. Both hold modes remain experimental.
+- Supported desktop cards other than the RTX 3090 Ti start **Learn & hold** automatically. Repeatable, local errors can proceed directly to verification. A clean first round ends in blue without a hold. Choose **Scan only** in Controls or the tray, then **Resume scan** for a one-off test.
+- A learned hold on those cards now adapts to the current sample. A single affected buffer typically reserves 272 MiB. No failing buffer or required neighbour can be dropped to fit the 10% or 2 GiB limits.
+- The RTX 3090 Ti keeps its original default routine, 2 GiB hold, sign-in behaviour and separate manual learning option.
+- Reports describe the discovery pattern and compare relative error positions across earlier dates. Learn & hold and Scan only reports also group errors by GPU core temperature. Earlier results never choose new buffers.
+- The optional **game journal** compares crashes and visual glitches per 10 hours of self-reported play. Entries stay in your browser profile. You can preview a compatibility summary before choosing whether to share it.
+- The new behaviour has simulation coverage. Native Windows behaviour and results on real cards still need testing.
+
 ## [3.11 beta 3](https://github.com/willnewcombe/vram-live/releases/tag/v3.11.0-beta.3)
 
 - The original RTX 3090 Ti mode can retry once after desktop activity interrupts an automatic scan. Overview shows the reason and the interrupted stage. Pause cancels the retry. A stop, fault or temperature warning cannot request this retry.
